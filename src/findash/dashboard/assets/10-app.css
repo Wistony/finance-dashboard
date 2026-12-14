@@ -1,0 +1,5 @@
+body { background: #ffffff; color: #1f2328; }
+.filter-bar .form-label { margin-bottom: 0.15rem; color: #59636e; }
+.kpi-card { border: 1px solid #e3e5e8; border-radius: 8px; padding: 0.9rem 1rem; }
+.kpi-value { font-size: 1.6rem; font-weight: 600; line-height: 1.2; }
+.kpi-sub { font-size: 0.8rem; color: #59636e; }
