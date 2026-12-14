@@ -153,3 +153,37 @@ def test_top_categories_without_previous_period(tmp_path):
     f = Filters.from_store(_store("2024-10-01", "2024-12-31", "2024-12-10"))
     top = ov.top_categories(f.rows(tx), None, "uah", n=1)
     assert top["category"].tolist() == ["Food"] and top["change"].isna().all()
+
+
+def _store_cats(start, end, last, categories):
+    return {**_store(start, end, last), "categories": categories}
+
+
+def test_expense_only_categories_switch_to_expense_view(tmp_path):
+    tx = _tx(tmp_path, BODY)
+    assert ov.expense_only(Filters.from_store(_store_cats("2024-11-01", "2024-12-31", "2024-12-10", ["Food"])), tx)
+    assert not ov.expense_only(Filters.from_store(_store_cats("2024-11-01", "2024-12-31", "2024-12-10",
+                                                              ["Food", "Salary"])), tx)
+    assert not ov.expense_only(Filters.from_store(_store("2024-11-01", "2024-12-31", "2024-12-10")), tx)
+
+
+def test_shares_use_all_income_and_expenses(tmp_path):
+    tx = _tx(tmp_path, BODY)
+    f = Filters.from_store(_store_cats("2024-11-01", "2024-11-30", "2024-12-10", ["Food"]))
+    sh = ov.shares(f, tx, f.start, f.end)
+    assert (sh.expense, sh.all_expense, sh.income) == (800.0, 800.0, 1000.0)
+    assert sh.of_expenses == 1.0 and sh.of_income == pytest.approx(0.8)
+    assert ov.Shares(10.0, 0.0, 0.0).of_income is None
+
+
+def test_render_expense_view_has_no_income_or_net(tmp_path):
+    tx = _tx(tmp_path, BODY)
+    out = ov.render(_store_cats("2024-11-01", "2024-12-31", "2024-12-10", ["Food"]), tx)
+    caption, cards, title, fig, _, s_title, s_fig, top_title, _ = out
+    assert "лише категорії витрат" in caption
+    assert [c.id for c in cards] == ["overview-kpi-expense", "overview-kpi-share",
+                                     "overview-kpi-income-share", "overview-kpi-avg"]
+    assert [t.name for t in fig.data] == ["Витрати"]
+    # Food share of all expenses: November 100%, December 200 of 1200
+    assert list(s_fig.data[0].y) == pytest.approx([1.0, 200 / 1200])
+    assert top_title == "Вибрані категорії"
