@@ -86,7 +86,7 @@ def test_change_is_not_shown_across_zero(now, before, expected):
 
 def test_render_in_usd_marks_the_partial_month(tmp_path):
     tx = _tx(tmp_path, BODY)
-    caption, cards, title, fig, table = ov.render(_store("2024-10-01", "2024-12-31", "2024-12-10", "usd"), tx)
+    caption, cards, title, fig, table, *_ = ov.render(_store("2024-10-01", "2024-12-31", "2024-12-10", "usd"), tx)
     assert "10.12.2024" in caption
     assert len(cards) == 4
     names = [t.name for t in fig.data]
@@ -97,9 +97,12 @@ def test_render_in_usd_marks_the_partial_month(tmp_path):
 
 def test_render_with_no_rows(tmp_path):
     tx = _tx(tmp_path, BODY)
-    _, cards, title, fig, _ = ov.render(_store("2024-06-01", "2024-06-30", "2024-12-10"), tx)
-    assert len(cards) == 4 and len(fig.data) == 0
+    _, cards, title, fig, _, s_title, s_fig, top_title, top = ov.render(
+        _store("2024-06-01", "2024-06-30", "2024-12-10"), tx)
+    assert len(cards) == 4 and len(fig.data) == 0 and len(s_fig.data) == 0
     assert title == "Доходи і витрати по місяцях"
+    assert s_title == "Норма заощаджень по місяцях"
+    assert top_title == "Найбільші категорії витрат"
 
 
 def test_layout_ids_use_the_page_prefix():
@@ -114,3 +117,39 @@ def test_layout_ids_use_the_page_prefix():
                 walk(child)
     walk(ov.layout())
     assert ids and all(i.startswith("overview-") for i in ids)
+
+
+def test_three_month_savings_rate_weights_by_income():
+    table = pd.DataFrame({"month": pd.date_range("2024-01-01", periods=3, freq="MS"),
+                          "income": [1000.0, 100.0, 1000.0], "net": [500.0, -400.0, 500.0]})
+    table["savings_rate"] = table["net"] / table["income"]
+    st = ov.savings_table(table)
+    assert st["avg3"].isna().tolist() == [True, True, False]
+    assert st["avg3"].iloc[2] == pytest.approx(600 / 2100)
+
+
+def test_savings_axis_is_cut_for_extreme_months():
+    table = pd.DataFrame({"month": pd.date_range("2024-01-01", periods=2, freq="MS"),
+                          "income": [1000.0, 100.0], "net": [500.0, -500.0]})
+    table["savings_rate"] = table["net"] / table["income"]
+    fig = ov.savings_figure(ov.savings_table(table), None)
+    assert fig.layout.yaxis.range[0] == pytest.approx(-1.05)
+    assert "обрізано" in fig.layout.annotations[0].text
+
+
+def test_top_categories_with_change(tmp_path):
+    tx = _tx(tmp_path, BODY)
+    f = Filters.from_store(_store("2024-12-01", "2024-12-31", "2024-12-10"))
+    c = ov.compare(f, tx, pd.Timestamp("2024-12-10"))
+    top = ov.top_categories(f.rows(tx), c.previous_rows, "uah")
+    assert top["category"].tolist() == ["Renovation", "Food"]
+    assert top["previous"].tolist() == [0.0, 300.0]
+    assert top["change"].tolist() == [1000.0, -100.0]
+    assert ov.top_title(top, c.current.expense) == "Топ-2 категорій - це 100% усіх витрат"
+
+
+def test_top_categories_without_previous_period(tmp_path):
+    tx = _tx(tmp_path, BODY)
+    f = Filters.from_store(_store("2024-10-01", "2024-12-31", "2024-12-10"))
+    top = ov.top_categories(f.rows(tx), None, "uah", n=1)
+    assert top["category"].tolist() == ["Food"] and top["change"].isna().all()
