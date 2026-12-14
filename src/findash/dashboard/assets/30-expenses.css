@@ -9,3 +9,9 @@
 .expenses-table th { position: sticky; top: 0; background: var(--surface); font-weight: 600; color: var(--text-2);
                      font-size: 0.8rem; }
 .expenses-table td { font-size: 0.85rem; }
+.drill-bar { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: .5rem; }
+.drill-category { width: 17rem; }
+.drill-scope { font-size: .85rem; white-space: nowrap; }
+.drill-reset { font-size: .85rem; padding: 0; color: var(--expense); text-decoration: none; }
+.drill-reset:hover { color: var(--text); text-decoration: underline; }
+.drill-sort-label { font-size: .85rem; color: var(--text-2); }
