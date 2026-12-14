@@ -16,7 +16,7 @@ import plotly.graph_objects as go
 from dash import Input, Output, State, ctx, dcc, html, no_update
 
 from ...metrics import by_category, category_change, category_month, previous_period, totals
-from ..filters import Filters
+from ..filters import Filters, _segmented
 from ..fmt import money, percent
 from ..theme import T, money_axis, themed
 
@@ -138,7 +138,7 @@ def category_months(rows: pd.DataFrame, category: str, currency: str, months: li
     avg = series.mean()
     fig.add_hline(y=avg, line=dict(color=T.text_2, width=1, dash="dot"),
                   annotation_text=f"в середньому {money(avg, currency, compact=True)}",
-                  annotation_position="top left", annotation_font=dict(size=11, color=T.text_2))
+                  annotation_position="top right", annotation_font=dict(size=11, color=T.text_2))
     fig.update_layout(_layout_base(height=220, bargap=0.3, margin=dict(l=8, r=8, t=8, b=8)))
     fig.update_yaxes(gridcolor=T.grid, zeroline=False, tickfont=dict(color=T.text_2, size=11))
     money_axis(fig, 0.0, float(series.max()), currency)
@@ -248,16 +248,17 @@ def layout():
             html.Div([dcc.Graph(id="expenses-heatmap", config=GRAPH_CONFIG),
                       html.Div(id="expenses-heatmap-note", className="small text-muted")]))),
         _card("Деталізація", "", html.Div([
-            dbc.Row(className="g-2 align-items-end mb-2", children=[
-                dbc.Col(md=4, children=[dbc.Label("Категорія", className="small mb-0"),
-                                        dcc.Dropdown(id="expenses-drill-category", placeholder="Вибери категорію",
-                                                     labels={"search": "Пошук"})]),
-                dbc.Col(md="auto", children=html.Div(id="expenses-drill-month-label", className="small")),
-                dbc.Col(md="auto", children=dbc.Button("Увесь період", id="expenses-drill-reset", size="sm",
-                                                       color="secondary", outline=True)),
-                dbc.Col(md="auto", className="ms-auto", children=dbc.RadioItems(
-                    id="expenses-sort", inline=True, value="date", className="small",
-                    options=[{"label": "За датою", "value": "date"}, {"label": "За сумою", "value": "amount"}])),
+            # One row on one baseline, styled like the global filter bar.
+            html.Div(className="drill-bar", children=[
+                html.Div(className="drill-category", children=dcc.Dropdown(
+                    id="expenses-drill-category", placeholder="Вибери категорію", labels={"search": "Пошук"})),
+                html.Div(id="expenses-drill-month-label", className="drill-scope"),
+                dbc.Button("Показати весь період", id="expenses-drill-reset", className="drill-reset d-none",
+                           color="link", size="sm"),
+                html.Div(className="filter-spacer"),
+                html.Span("Сортування", className="drill-sort-label"),
+                _segmented("expenses-sort", [{"label": "За датою", "value": "date"},
+                                             {"label": "За сумою", "value": "amount"}], "date"),
             ]),
             dcc.Graph(id="expenses-drill-chart", config=GRAPH_CONFIG),
             html.Div(id="expenses-drill-table"),
@@ -329,17 +330,18 @@ def register(app, data):
         return no_update, month
 
     @app.callback(Output("expenses-drill-chart", "figure"), Output("expenses-drill-table", "children"),
-                  Output("expenses-drill-month-label", "children"),
+                  Output("expenses-drill-month-label", "children"), Output("expenses-drill-reset", "className"),
                   Input("filters", "data"), Input("expenses-drill-category", "value"),
                   Input("expenses-drill-month", "data"), Input("expenses-sort", "value"))
     @themed
     def update_drill(store, category, month, sort):
+        hidden = "drill-reset d-none"
         if not store:
-            return no_update, no_update, no_update
+            return no_update, no_update, no_update, no_update
         f = Filters.from_store(store)
         if not category:
             return (empty_figure("Вибери категорію в списку або клікни по графіку вище", height=80),
-                    html.Div(), "")
+                    html.Div(), "", hidden)
         rows = f.rows(tx)
         rows = rows[(rows["kind"] == "expense") & (rows["category"] == category)]
         month_ts = pd.Timestamp(month) if month else None
@@ -347,6 +349,8 @@ def register(app, data):
         if month_ts is not None:
             rows = rows[rows["month"] == month_ts]
             label = html.Span(["Місяць: ", html.Strong(month_label(month_ts))])
+            reset = "drill-reset"
         else:
-            label = html.Span("Увесь вибраний період", className="text-muted")
-        return fig, transactions_table(rows, f.currency, sort), label
+            label = html.Span("Увесь вибраний період · клік по стовпчику - один місяць", className="text-muted")
+            reset = hidden
+        return fig, transactions_table(rows, f.currency, sort), label, reset
