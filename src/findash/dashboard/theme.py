@@ -1,0 +1,154 @@
+"""Design tokens: one place for colours, fonts and chart styling.
+
+There is one theme today (editorial); tokens keep a dark mode or another theme
+a small change later. The CSS reads the same tokens as CSS variables (set on
+the app's root element), so a chart and the card around it never disagree. Plotly can't read CSS
+variables, so charts take colours from ``T`` directly.
+
+Series colours were checked with the dataviz palette validator (lightness band,
+chroma, colour-blind separation, contrast) against the theme's surface.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import plotly.graph_objects as go
+
+
+def _mix(a: str, b: str, t: float) -> str:
+    """Blend two hex colours: t=0 -> a, t=1 -> b."""
+    ca = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
+    cb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(ca, cb))
+
+
+@dataclass(frozen=True)
+class Theme:
+    name: str
+    dark: bool
+    # surfaces and text
+    bg: str
+    surface: str
+    surface_2: str          # hover, track, inactive segment
+    border: str
+    text: str
+    text_2: str
+    grid: str
+    axis: str
+    # meaning
+    income: str
+    expense: str
+    accent: str             # active nav item, selected segment
+    accent_text: str        # text on top of accent
+    good: str               # better than before (KPI deltas)
+    bad: str                # worse than before
+    less: str               # diverging: spent less than before
+    more: str               # diverging: spent more than before
+    # type and shape
+    font: str
+    heading_font: str
+    radius: int
+    card_border: bool
+    card_shadow: str
+    extra_css: dict = field(default_factory=dict)
+
+    @property
+    def one_off(self) -> str:
+        return _mix(self.expense, self.surface, 0.55)
+
+    @property
+    def muted(self) -> str:
+        """An unselected bar: the series hue pushed towards the surface."""
+        return _mix(self.expense, self.surface, 0.68)
+
+    @property
+    def net(self) -> str:
+        return self.text
+
+    def sequential(self, steps: int = 8) -> list[str]:
+        """One hue (expenses), surface -> full -> darker, for magnitude (heat map)."""
+        far = _mix(self.expense, "#000000" if not self.dark else "#ffffff", 0.35)
+        out = []
+        for i in range(steps):
+            t = i / (steps - 1)
+            out.append(_mix(self.surface_2, self.expense, t / 0.7) if t <= 0.7
+                       else _mix(self.expense, far, (t - 0.7) / 0.3))
+        return out
+
+    def css_vars(self) -> dict:
+        v = {
+            "--bg": self.bg, "--surface": self.surface, "--surface-2": self.surface_2,
+            "--border": self.border, "--grid": self.grid, "--text": self.text, "--text-2": self.text_2,
+            "--income": self.income, "--expense": self.expense, "--accent": self.accent,
+            "--accent-text": self.accent_text, "--good": self.good, "--bad": self.bad,
+            "--less": self.less, "--more": self.more,
+            "--font": self.font, "--heading-font": self.heading_font, "--radius": f"{self.radius}px",
+            "--card-border": f"1px solid {self.border}" if self.card_border else "1px solid transparent",
+            "--card-shadow": self.card_shadow,
+        }
+        v.update(self.extra_css)
+        return v
+
+
+# Warm editorial: cream paper, serif headings and numbers, navy income / terracotta expenses,
+# hairline rules instead of boxed cards. Series colours pass the dataviz palette validator
+# against the cream surface (lightness band, chroma, colour-blind separation, 3:1 contrast).
+EDITORIAL = Theme(
+    name="editorial", dark=False,
+    bg="#fbf8f3", surface="#fbf8f3", surface_2="#f1ece3", border="#ddd5c8",
+    text="#1c1917", text_2="#6b625a", grid="#ebe5da", axis="#c9bfb0",
+    income="#2a64a6", expense="#cf5f3a", accent="#1c1917", accent_text="#fbf8f3",
+    good="#2f7d32", bad="#b3361b", less="#2a64a6", more="#cf5f3a",
+    font="'Inter', system-ui, 'Segoe UI', sans-serif",
+    heading_font="'Source Serif 4', Georgia, 'Times New Roman', serif",
+    radius=0, card_border=False, card_shadow="none",
+    extra_css={"--num-font": "'Source Serif 4', Georgia, serif"},
+)
+
+T: Theme = EDITORIAL
+
+
+def style_figure(fig: go.Figure, **layout) -> go.Figure:
+    """The shared chart look: theme fonts and colours, recessive grid, unified hover label."""
+    fig.update_layout(
+        template="plotly_dark" if T.dark else "plotly_white",
+        paper_bgcolor=T.surface, plot_bgcolor=T.surface,
+        font={"family": T.font, "size": 12, "color": T.text},
+        hoverlabel={"bgcolor": T.surface, "bordercolor": T.border, "font": {"color": T.text, "family": T.font}},
+        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "left", "x": 0,
+                "font": {"color": T.text_2}},
+        separators=", ", dragmode=False,
+    )
+    fig.update_xaxes(showgrid=False, linecolor=T.axis, tickfont={"color": T.text_2}, zerolinecolor=T.axis)
+    fig.update_yaxes(gridcolor=T.grid, zerolinecolor=T.axis, tickfont={"color": T.text_2}, linecolor=T.axis)
+    if layout:
+        fig.update_layout(**layout)
+    return fig
+
+
+def nice_ticks(low: float, high: float, count: int = 6) -> list[float]:
+    """Round tick values (1, 2, 2.5, 5 x 10^n) covering [low, high], always including 0."""
+    import math
+    low, high = min(low, 0.0), max(high, 0.0)
+    span = high - low
+    if span <= 0:
+        return [0.0]
+    raw = span / count
+    mag = 10 ** math.floor(math.log10(raw))
+    step = next(m * mag for m in (1, 2, 2.5, 5, 10) if m * mag >= raw)
+    start = math.floor(low / step) * step
+    ticks, v = [], start
+    while v <= high + step * 0.5:
+        ticks.append(round(v, 10))
+        v += step
+    return ticks
+
+
+def money_axis(fig: go.Figure, low: float, high: float, currency: str, axis: str = "y") -> go.Figure:
+    """Short money ticks ("200 тис. грн", "$5 тис.") instead of "200 000 грн" on every line."""
+    from .fmt import money
+    ticks = nice_ticks(low, high)
+    text = [money(v, currency, compact=True) if abs(v) >= 10_000 else money(v, currency) for v in ticks]
+    getattr(fig, f"update_{axis}axes")(tickmode="array", tickvals=ticks, ticktext=text)
+    return fig
