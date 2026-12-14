@@ -29,7 +29,16 @@ pip install -r requirements.txt
 Copy-Item config.example.yaml config.yaml
 ```
 
-Відкрий `config.yaml` і вкажи в `spendee_dir` і `rates_file` шлях до папки з експортами Spendee і до файлу курсів НБУ.
+Відкрий `config.yaml` і вкажи шляхи до даних. Якщо репозиторій лежить поруч із папкою `data`
+(`Finance Dash\finance-dashboard` і `Finance Dash\data`), то так:
+
+```yaml
+spendee_dir: ../data/spendee
+rates_file: ../data/nbu_rates_usd_eur.csv
+reference_dir: ../data/reference
+cache_dir: cache
+timezone: Europe/Kyiv
+```
 
 ## Зібрати дані і подивитись звіт про якість
 
