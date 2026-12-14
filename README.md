@@ -49,6 +49,16 @@ python -m findash summary
 
 Чисті таблиці зберігаються в `cache/` (Parquet), повний звіт - у `cache/quality_report.txt`.
 
+## Запустити дашборд
+
+```powershell
+pip install -r requirements.txt
+$env:PYTHONPATH = "src"
+python -m findash.dashboard
+```
+
+Відкрий http://127.0.0.1:8050 у браузері. Зупинити - `Ctrl+C`.
+
 ## Тести
 
 ```powershell
@@ -66,3 +76,30 @@ python -m pytest
 | `wallets.csv` | валюта і роль гаманця (card, cash, savings, business, loan) |
 | `labels.csv` | словник міток: тип (subcategory, subscription, person, merchant, trip, event, income_source, cashback), зрозуміла назва, дати поїздок. Мітки з однаковою назвою рахуються як одна поїздка чи подія |
 | `one_offs.yaml` | разові витрати, які показуються біля перемикача "без разових витрат" |
+
+## Сторінки дашборда
+
+Каркас (`src/findash/dashboard/app.py`) малює бічне меню, панель глобальних фільтрів і підставляє сторінку за адресою.
+Кожна сторінка - окремий модуль у `src/findash/dashboard/pages/`, зареєстрований у `pages/__init__.py` (`PAGES`).
+Сторінки не залежать одна від одної, тож їх можна робити паралельно.
+
+Що має модуль сторінки:
+
+| Ім'я | Що робить |
+| --- | --- |
+| `TITLE` | назва в меню |
+| `layout()` | статична розмітка сторінки (без даних). Усі `id` елементів починаються з назви сторінки, напр. `expenses-...` |
+| `register(app, data)` | реєструє callbacks сторінки. `data` - `Dataset` з `findash.pipeline` |
+
+Що сторінка отримує:
+
+- Глобальні фільтри - `Input("filters", "data")`. Перетвори на об'єкт: `f = Filters.from_store(store)` (`dashboard/filters.py`).
+  Поля: `start`, `end` (дати за Києвом, цілі місяці для пресетів), `categories`, `wallets` (порожньо = усі),
+  `currency` (`"uah"` або `"usd"`), `exclude_one_offs`. У сховищі є ще `last_date` - остання дата в даних (щоб позначити неповний місяць).
+- Рядки: `f.rows(data.transactions)` - доходи й витрати за фільтрами, перекази вже виключені;
+  `f.previous_rows(...)` - той самий вибір за попередній період такої ж довжини.
+- Розрахунки - лише з `findash.metrics` (`totals`, `monthly`, `by_category`, `category_change`, `category_month`, `yearly_summary`),
+  щоб усі сторінки рахували однаково. Суми додатні, колонка суми - `amount_uah` або `amount_usd`.
+- Формат чисел - `dashboard/fmt.py` (`money`, `percent`, `currency_label`).
+
+Сторінка не змінює глобальні фільтри і не читає файли напряму.
