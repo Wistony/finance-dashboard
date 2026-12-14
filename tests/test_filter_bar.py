@@ -1,0 +1,45 @@
+from findash.dashboard.filters import PRESETS, filter_bar
+from conftest import make_settings
+from findash.pipeline import build
+
+
+def _ids(component, found=None):
+    found = {} if found is None else found
+    cid = getattr(component, "id", None)
+    if cid:
+        found[cid] = component
+    children = getattr(component, "children", None)
+    if isinstance(children, (list, tuple)):
+        for child in children:
+            _ids(child, found)
+    elif children is not None and hasattr(children, "to_plotly_json"):
+        _ids(children, found)
+    return found
+
+
+def _bar(tmp_path, basic_rates, one_offs=("Item A", "Item B")):
+    body = "2024-03-10T12:00:00+00:00,Card,Expense,Food,-5.0,UAH,,,A\n"
+    tx = build(make_settings(tmp_path, {"card": body}, basic_rates)).transactions
+    return filter_bar(tx, list(one_offs))
+
+
+def test_filter_bar_has_every_control(tmp_path, basic_rates):
+    ids = _ids(_bar(tmp_path, basic_rates))
+    for cid in ("f-preset", "f-dates", "f-period-text", "f-categories", "f-wallets", "f-currency",
+                "f-one-offs", "filters"):
+        assert cid in ids, cid
+
+
+def test_period_presets_are_short_segmented_buttons(tmp_path, basic_rates):
+    preset = _ids(_bar(tmp_path, basic_rates))["f-preset"]
+    assert [o["value"] for o in preset.options] == list(PRESETS)
+    assert all(len(label) <= 12 for label in PRESETS.values())
+    assert preset.value == "12m"
+    assert "seg" in preset.className
+
+
+def test_one_off_list_is_visible_next_to_switch(tmp_path, basic_rates):
+    bar = _bar(tmp_path, basic_rates)
+    switch = _ids(bar)["f-one-offs"]
+    assert "(2)" in switch.label
+    assert "Item A, Item B" in str(bar.to_plotly_json())
