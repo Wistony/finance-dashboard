@@ -49,7 +49,9 @@ body { margin: 0; }
 .filter-select { width: 14rem; }
 .filter-select .dash-dropdown { min-height: 34px; font-size: .875rem; }
 .filter-oneoff { display: flex; align-items: center; gap: .75rem; flex: 1 1 22rem; min-width: 0; margin-left: .75rem; }
-.filter-oneoff .form-check { margin: 0; white-space: nowrap; font-size: .875rem; }
+.filter-oneoff-title { font-size: .85rem; font-weight: 600; white-space: nowrap; }
+/* "Без разових" switched on is a filter that changes every number: make it impossible to miss */
+.app .seg-oneoff .form-check:last-child .seg-btn.active { background: var(--expense); color: #fff; }
 .filter-oneoff-list { font-size: .75rem; color: var(--text-2); line-height: 1.3; }
 
 /* segmented control built from radios */
