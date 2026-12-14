@@ -17,6 +17,7 @@ from dash.exceptions import PreventUpdate
 
 from .. import fmt
 from ..filters import Filters
+from ..theme import T, money_axis, style_figure
 from ...metrics import Totals, by_category, category_change, filter_tx, monthly, previous_period, totals
 
 TITLE = "Огляд"
@@ -25,8 +26,8 @@ MONTHS = ["січ", "лют", "бер", "кві", "тра", "чер", "лип", 
 
 # Colour carries identity only: income, expenses, one-off expenses, net. Green/red
 # are reserved for "better/worse" in the KPI deltas.
-COLORS = {"income": "#257de0", "expense": "#f47230", "one_off": "#f9b591", "net": "#1f2328",
-          "rate": "#257de0", "rate_avg": "#1f2328", "grid": "#e9ebee", "text": "#59636e"}
+COLORS = {"income": T.income, "expense": T.expense, "one_off": T.one_off, "net": T.net,
+          "rate": T.income, "rate_avg": T.text, "grid": T.grid, "text": T.text_2}
 TOP_N = 5
 
 
@@ -117,13 +118,14 @@ def _card(label: str, value: str, delta: html.Span, hint: str, card_id: str) -> 
     return html.Div(className="overview-kpi", id=card_id, children=[
         html.Div(label, className="overview-kpi-label"),
         html.Div(value, className="overview-kpi-value"),
-        html.Div([delta, html.Span(f" {hint}", className="overview-kpi-hint")], className="overview-kpi-sub"),
+        html.Div([delta, html.Span(f" {hint}", className="overview-kpi-hint") if hint else None],
+                 className="overview-kpi-sub"),
     ])
 
 
 def kpi_cards(c: Comparison, currency: str) -> list:
     prev = c.previous
-    hint = f"до {period_text(c.prev_start, c.prev_end)}"
+    hint = ""  # the comparison period is stated once, in the page caption
     cur = c.current
     cards = [
         _card("Доходи", fmt.money(cur.income, currency, compact=True),
@@ -183,8 +185,7 @@ def monthly_figure(table: pd.DataFrame, currency: str, partial_month: pd.Timesta
 
     x = [month_label(m) for m in table["month"]]
     is_partial = [partial_month is not None and m == partial_month for m in table["month"]]
-    pattern = {"shape": ["/" if p else "" for p in is_partial], "fgcolor": "#ffffff", "solidity": 0.25}
-    sym = fmt.currency_label(currency)
+    pattern = {"shape": ["/" if p else "" for p in is_partial], "fgcolor": T.surface, "solidity": 0.25}
 
     def custom(values):
         return [fmt.money(v, currency) for v in values]
@@ -201,7 +202,7 @@ def monthly_figure(table: pd.DataFrame, currency: str, partial_month: pd.Timesta
                     marker={"color": COLORS["one_off"], "pattern": pattern},
                     customdata=custom(table["one_off"]), hovertemplate="%{customdata}")
     fig.add_scatter(name="Нетто", x=x, y=table["net"], mode="lines+markers",
-                    line={"color": COLORS["net"], "width": 2}, marker={"size": 8, "line": {"color": "#fff", "width": 2}},
+                    line={"color": COLORS["net"], "width": 2}, marker={"size": 8, "line": {"color": T.surface, "width": 2}},
                     customdata=custom(table["net"]), hovertemplate="%{customdata}")
     if any(is_partial):
         fig.add_annotation(x=x[-1], y=1, yref="paper", yanchor="bottom", showarrow=False,
@@ -210,21 +211,13 @@ def monthly_figure(table: pd.DataFrame, currency: str, partial_month: pd.Timesta
     if len(x) < 6:  # keep bars narrow when only a few months are selected
         pad = (6 - len(x)) / 2
         fig.update_xaxes(range=[-0.5 - pad, len(x) - 0.5 + pad])
-    fig.update_yaxes(title=None, ticksuffix="" if currency == "usd" else f" {sym}",
-                     tickprefix="$" if currency == "usd" else "", tickformat=",.0f")
+    fig.update_yaxes(title=None)
+    money_axis(fig, min(0.0, table["net"].min()), max(table["income"].max(), table["expense"].max()), currency)
     return _style(fig)
 
 
 def _style(fig: go.Figure, height: int = 360) -> go.Figure:
-    fig.update_layout(
-        template="plotly_white", height=height, margin={"l": 10, "r": 10, "t": 30, "b": 10},
-        font={"family": "system-ui, -apple-system, 'Segoe UI', sans-serif", "size": 12, "color": "#1f2328"},
-        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "left", "x": 0},
-        separators=", ", plot_bgcolor="#ffffff", paper_bgcolor="#ffffff",
-    )
-    fig.update_xaxes(showgrid=False, linecolor=COLORS["grid"], tickfont={"color": COLORS["text"]})
-    fig.update_yaxes(gridcolor=COLORS["grid"], zerolinecolor="#c9ced4", tickfont={"color": COLORS["text"]})
-    return fig
+    return style_figure(fig, height=height, margin={"l": 10, "r": 10, "t": 30, "b": 10})
 
 
 def table_view(table: pd.DataFrame, currency: str, partial_month: pd.Timestamp | None) -> html.Table:
@@ -282,7 +275,7 @@ def savings_figure(st: pd.DataFrame, partial_month: pd.Timestamp | None) -> go.F
     pct = [fmt.percent(None if pd.isna(v) else v) for v in st["savings_rate"]]
     fig.add_scatter(name="За місяць", x=x, y=st["savings_rate"], mode="lines+markers",
                     line={"color": COLORS["rate"], "width": 2},
-                    marker={"size": 8, "color": ["#ffffff" if p else COLORS["rate"] for p in partial],
+                    marker={"size": 8, "color": [T.surface if p else COLORS["rate"] for p in partial],
                             "line": {"color": COLORS["rate"], "width": 2}},
                     customdata=[t + (" (неповний місяць)" if p else "") for t, p in zip(pct, partial)],
                     hovertemplate="%{customdata}")
@@ -360,9 +353,12 @@ def render(store: dict | None, tx: pd.DataFrame):
     if partial_month is not None and not (table["month"] == partial_month).any():
         partial_month = None
     shown_end = min(f.end, last_date)
-    caption = f"Період: {f.start:%d.%m.%Y} - {shown_end:%d.%m.%Y}"
+    parts = [f"{f.start:%d.%m.%Y} - {shown_end:%d.%m.%Y}"]
+    if c.previous is not None:
+        parts.append(f"зміни - до {period_text(c.prev_start, c.prev_end)}")
     if c.partial_to is not None:
-        caption += f" (дані є по {last_date:%d.%m.%Y}, порівняння з тією ж кількістю днів)"
+        parts.append(f"дані по {last_date:%d.%m.%Y}")
+    caption = " · ".join(parts)
     st = savings_table(table)
     top = top_categories(rows, c.previous_rows, f.currency)
     return (caption, kpi_cards(c, f.currency), monthly_title(table, partial_month),
@@ -375,7 +371,7 @@ def render(store: dict | None, tx: pd.DataFrame):
 
 def layout():
     return html.Div(id="overview-body", children=[
-        html.H4("Огляд", className="mb-0"),
+        html.H1("Огляд", className="page-title"),
         html.Div(id="overview-period", className="overview-caption mb-3"),
         html.Div(id="overview-kpis", className="overview-kpis mb-4"),
         html.Div(className="overview-panel", children=[
