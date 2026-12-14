@@ -9,17 +9,13 @@ from dash import Dash, Input, Output, State, dcc, html
 from ..pipeline import Dataset
 from .filters import filter_bar, resolve_period
 from .pages import PAGES
-
-SIDEBAR_STYLE = {"position": "fixed", "top": 0, "left": 0, "bottom": 0, "width": "13rem",
-                 "padding": "1.5rem 1rem", "background": "#f6f7f9", "borderRight": "1px solid #e3e5e8"}
-CONTENT_STYLE = {"marginLeft": "14rem", "padding": "1.5rem 2rem"}
-
+from .theme import T
 
 def _quality_badge(data: Dataset) -> html.Div:
     errors = [i for i in data.report.issues if i.severity == "error"]
     warnings = [i for i in data.report.issues if i.severity == "warning"]
     if not errors and not warnings:
-        return html.Div("Дані без зауважень", className="small text-success mt-4")
+        return html.Div([html.Span(className="dot-ok"), "Дані без зауважень"], className="sidebar-status")
     color = "danger" if errors else "warning"
     return dbc.Alert(className="small mt-4 p-2", color=color, children=[
         html.Div(f"Помилок: {len(errors)}, попереджень: {len(warnings)}"),
@@ -34,20 +30,33 @@ def create_app(data: Dataset) -> Dash:
 
     app = Dash(__name__, suppress_callback_exceptions=True,
                title="Фінанси")
-    sidebar = html.Div(style=SIDEBAR_STYLE, children=[
-        html.H5("Фінанси", className="mb-1"),
-        html.Div(f"Дані: {first:%d.%m.%Y} - {last:%d.%m.%Y}", className="small text-muted mb-3"),
-        dbc.Nav(vertical=True, pills=True, children=[
+    sidebar = html.Div(className="sidebar", children=[
+        html.Div(className="brand", children=["Фінанси", html.Span("доходи і витрати", className="brand-sub")]),
+        dbc.Nav(vertical=True, className="side-nav", children=[
             dbc.NavLink(page.TITLE, href=path, active="exact") for path, page in PAGES.items()
         ]),
-        _quality_badge(data),
+        html.Div(className="sidebar-foot", children=[
+            html.Div(f"Дані: {first:%d.%m.%Y} - {last:%d.%m.%Y}"),
+            _quality_badge(data),
+        ]),
     ])
-    app.layout = html.Div([
+    app.layout = html.Div(className=f"app theme-{T.name}", style=T.css_vars(), children=[
         dcc.Location(id="url"),
         sidebar,
-        html.Div(style=CONTENT_STYLE, children=[filter_bar(tx, one_off_names), html.Hr(),
-                                                html.Div(id="page")]),
+        html.Main(className="content", children=[filter_bar(tx, one_off_names),
+                                                 html.Div(id="page", className="page")]),
     ])
+
+    @app.callback(Output("f-period-text", "children"), Output("f-dates-wrap", "className"),
+                  Output("f-period-text", "className"), Input("filters", "data"), Input("f-preset", "value"))
+    def show_period(store, preset):
+        custom = preset == "custom"
+        if not store:
+            return "", "filter-dates" + ("" if custom else " d-none"), "filter-period-text"
+        start, end = pd.Timestamp(store["start"]), min(pd.Timestamp(store["end"]), pd.Timestamp(last).normalize())
+        text = f"{start:%d.%m.%Y} - {end:%d.%m.%Y}"
+        return (text, "filter-dates" + ("" if custom else " d-none"),
+                "filter-period-text" + (" d-none" if custom else ""))
 
     @app.callback(Output("f-dates", "start_date"), Output("f-dates", "end_date"),
                   Input("f-preset", "value"))
