@@ -1,13 +1,353 @@
-"""Expenses page: categories, category x month, drill-down to transactions (placeholder)."""
+"""Expenses page: where the money goes, how categories change, drill-down to transactions.
 
-from dash import html
+Blocks, top to bottom:
+- KPI tiles: expenses for the period vs the previous one, average per month, largest category.
+- Expenses by category (bars) and the change against the previous period (diverging bars).
+- Category x month heat map.
+- Drill-down: monthly expenses of one category and its transactions. Opened by a click on a bar
+  or a heat-map cell, or chosen in the dropdown.
+"""
+
+from __future__ import annotations
+
+import dash_bootstrap_components as dbc
+import pandas as pd
+import plotly.graph_objects as go
+from dash import Input, Output, State, ctx, dcc, html, no_update
+
+from ...metrics import by_category, category_change, category_month, previous_period, totals
+from ..filters import Filters
+from ..fmt import money, percent
 
 TITLE = "Витрати"
 
+# Colors: one hue for magnitude, blue <-> red for "less / more than before" (dataviz reference palette).
+BLUE = "#257de0"
+RED = "#ec4647"
+MUTED = "#b6d5f8"
+TEXT = "#1f2328"
+TEXT_2 = "#59636e"
+GRID = "#eceef1"
+SEQUENTIAL = ["#f4f8fd", "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
+MONTHS_UA = ["січ", "лют", "бер", "квіт", "трав", "черв", "лип", "серп", "вер", "жовт", "лист", "груд"]
+TOP_CHANGES = 10
+MAX_TABLE_ROWS = 200
+GRAPH_CONFIG = {"displayModeBar": False, "locale": "uk"}
+
+
+def month_label(month: pd.Timestamp) -> str:
+    return f"{MONTHS_UA[month.month - 1]} {month.year % 100:02d}"
+
+
+def _layout_base(**kw) -> dict:
+    base = dict(margin=dict(l=8, r=8, t=8, b=8), paper_bgcolor="white", plot_bgcolor="white",
+                font=dict(family="system-ui, -apple-system, 'Segoe UI', sans-serif", size=12, color=TEXT),
+                hoverlabel=dict(bgcolor="white", bordercolor=GRID, font=dict(color=TEXT)), showlegend=False,
+                dragmode=False, separators=",\u00a0")
+    base.update(kw)
+    return base
+
+
+def empty_figure(message: str, height: int = 200) -> go.Figure:
+    fig = go.Figure(layout=_layout_base(height=height, xaxis=dict(visible=False), yaxis=dict(visible=False)))
+    fig.add_annotation(text=message, showarrow=False, font=dict(color=TEXT_2, size=13))
+    return fig
+
+
+def months_in_period(f: Filters, last_date: pd.Timestamp | None) -> int:
+    """Calendar months from the start to the end of the period, not counting months after the data ends."""
+    end = min(f.end, last_date) if last_date is not None else f.end
+    if end < f.start:
+        return 0
+    return (end.year - f.start.year) * 12 + end.month - f.start.month + 1
+
+
+# ---------- figures (pure functions, tested on synthetic data) ----------
+
+def category_bars(cats: pd.DataFrame, currency: str, selected: str | None = None) -> go.Figure:
+    if cats.empty:
+        return empty_figure("Немає витрат за вибраний період")
+    cats = cats.iloc[::-1]  # largest on top
+    colors = [BLUE if not selected or c == selected else MUTED for c in cats["category"]]
+    labels = [f"{money(a, currency, compact=True)} · {percent(s)}" for a, s in zip(cats["amount"], cats["share"])]
+    hover = [f"<b>{c}</b><br>{money(a, currency)} · {percent(s)} витрат<br>Транзакцій: {n}"
+             for c, a, s, n in zip(cats["category"], cats["amount"], cats["share"], cats["transactions"])]
+    fig = go.Figure(go.Bar(
+        x=cats["amount"], y=cats["category"], orientation="h", marker=dict(color=colors, cornerradius=4),
+        text=labels, textposition="outside", cliponaxis=False, textfont=dict(color=TEXT_2, size=11),
+        customdata=cats["category"], hovertext=hover, hoverinfo="text"))
+    fig.update_layout(_layout_base(height=max(220, 26 * len(cats) + 20), bargap=0.25,
+                                   margin=dict(l=8, r=110, t=4, b=4)))
+    fig.update_xaxes(visible=False, range=[0, cats["amount"].max() * 1.02])
+    fig.update_yaxes(automargin=True, ticks="", tickfont=dict(size=12))
+    return fig
+
+
+def change_bars(change: pd.DataFrame, currency: str, top: int = TOP_CHANGES) -> go.Figure:
+    change = change[change["change"].round(2) != 0].head(top)
+    if change.empty:
+        return empty_figure("Без змін проти попереднього періоду")
+    change = change.iloc[::-1]
+    colors = [RED if v > 0 else BLUE for v in change["change"]]
+    labels = [("+" if v > 0 else "") + money(v, currency, compact=True) for v in change["change"]]
+    hover = [f"<b>{c}</b><br>Зараз: {money(cur, currency)}<br>Раніше: {money(prev, currency)}<br>"
+             f"Різниця: {lab}" for c, cur, prev, lab in
+             zip(change["category"], change["current"], change["previous"], labels)]
+    span = change["change"].abs().max()
+    fig = go.Figure(go.Bar(
+        x=change["change"], y=change["category"], orientation="h", marker=dict(color=colors, cornerradius=4),
+        text=labels, textposition="outside", cliponaxis=False, textfont=dict(color=TEXT_2, size=11),
+        customdata=change["category"], hovertext=hover, hoverinfo="text"))
+    fig.update_layout(_layout_base(height=max(220, 26 * len(change) + 40), bargap=0.25,
+                                   margin=dict(l=8, r=70, t=4, b=4)))
+    fig.update_xaxes(range=[-span * 1.35, span * 1.35], zeroline=True, zerolinecolor="#8c959f",
+                     zerolinewidth=1, showgrid=False, showticklabels=False)
+    fig.update_yaxes(automargin=True, ticks="")
+    return fig
+
+
+def heatmap(matrix: pd.DataFrame, currency: str, partial_month: pd.Timestamp | None = None) -> go.Figure:
+    if matrix.empty:
+        return empty_figure("Немає витрат за вибраний період")
+    months = list(matrix.columns)
+    x = [month_label(m) + ("*" if partial_month is not None and m == partial_month else "") for m in months]
+    cats = list(matrix.index)
+    z = matrix.values
+    hover = [[f"<b>{c}</b><br>{month_label(m)}: {money(v, currency)}" for m, v in zip(months, row)]
+             for c, row in zip(cats, z)]
+    show_text = len(months) <= 12
+    text = [[money(v, currency, compact=True).replace("\u00a0грн", "") if v else "" for v in row] for row in z]
+    fig = go.Figure(go.Heatmap(
+        z=z, x=x, y=cats, customdata=[[m.isoformat() for m in months]] * len(cats),
+        colorscale=[[i / (len(SEQUENTIAL) - 1), c] for i, c in enumerate(SEQUENTIAL)],
+        hovertext=hover, hoverinfo="text", xgap=2, ygap=2, showscale=False,
+        text=text if show_text else None, texttemplate="%{text}" if show_text else None,
+        textfont=dict(size=10)))
+    fig.update_layout(_layout_base(height=max(240, 24 * len(cats) + 60), margin=dict(l=8, r=8, t=4, b=8)))
+    fig.update_yaxes(autorange="reversed", automargin=True, ticks="")
+    fig.update_xaxes(side="top", ticks="", tickangle=0 if len(months) <= 18 else -45, automargin=True)
+    return fig
+
+
+def category_months(rows: pd.DataFrame, category: str, currency: str, months: list[pd.Timestamp],
+                    selected_month: pd.Timestamp | None = None) -> go.Figure:
+    sel = rows[(rows["kind"] == "expense") & (rows["category"] == category)]
+    if sel.empty or not months:
+        return empty_figure("Немає витрат у цій категорії за період")
+    series = sel.groupby("month")[f"amount_{currency}"].sum().abs().reindex(months, fill_value=0.0)
+    colors = [BLUE if selected_month is None or m == selected_month else MUTED for m in series.index]
+    fig = go.Figure(go.Bar(
+        x=[month_label(m) for m in series.index], y=series.values, marker=dict(color=colors, cornerradius=4),
+        customdata=[m.isoformat() for m in series.index],
+        hovertext=[f"{month_label(m)}: {money(v, currency)}" for m, v in series.items()], hoverinfo="text"))
+    avg = series.mean()
+    fig.add_hline(y=avg, line=dict(color=TEXT_2, width=1, dash="dot"),
+                  annotation_text=f"в середньому {money(avg, currency, compact=True)}",
+                  annotation_position="top left", annotation_font=dict(size=11, color=TEXT_2))
+    fig.update_layout(_layout_base(height=220, bargap=0.3, margin=dict(l=8, r=8, t=8, b=8)))
+    fig.update_yaxes(gridcolor=GRID, zeroline=False, tickfont=dict(color=TEXT_2, size=11),
+                     tickformat=",.0f")
+    fig.update_xaxes(ticks="", tickangle=0 if len(months) <= 18 else -45)
+    return fig
+
+
+def original_amount(value: float, code: str) -> str:
+    """The amount in the wallet's own currency, e.g. "€12" or "$5"."""
+    if code in ("UAH", "USD"):
+        return money(value, code.lower())
+    return f"{value:,.0f}".replace(",", "\u00a0") + f"\u00a0{code}"
+
+
+def transactions_table(rows: pd.DataFrame, currency: str, sort: str = "date") -> html.Div:
+    if rows.empty:
+        return html.Div("Немає транзакцій.", className="text-muted small")
+    col = f"amount_{currency}"
+    rows = rows.assign(abs_amount=rows[col].abs())
+    rows = rows.sort_values("abs_amount" if sort == "amount" else "date", ascending=False)
+    shown = rows.head(MAX_TABLE_ROWS)
+    body = []
+    for r in shown.itertuples(index=False):
+        original = "" if r.currency.lower() == currency else original_amount(abs(r.amount), r.currency)
+        body.append(html.Tr([
+            html.Td(f"{r.date:%d.%m.%Y}", className="text-nowrap"),
+            html.Td(r.category),
+            html.Td(r.wallet),
+            html.Td(r.note if isinstance(r.note, str) else ""),
+            html.Td(r.labels_raw if isinstance(r.labels_raw, str) else "", className="text-muted"),
+            html.Td(original, className="text-end text-muted text-nowrap"),
+            html.Td(money(r.abs_amount, currency), className="text-end text-nowrap fw-semibold"),
+        ]))
+    head = html.Thead(html.Tr([html.Th("Дата"), html.Th("Категорія"), html.Th("Гаманець"), html.Th("Нотатка"),
+                               html.Th("Мітки"), html.Th("Оригінал", className="text-end"),
+                               html.Th("Сума", className="text-end")]))
+    note = (f"Показано {len(shown)} з {len(rows)} транзакцій." if len(rows) > len(shown)
+            else f"Транзакцій: {len(rows)}, разом {money(rows['abs_amount'].sum(), currency)}.")
+    return html.Div([
+        html.Div(note, className="small text-muted mb-1"),
+        html.Div(dbc.Table([head, html.Tbody(body)], size="sm", hover=True, className="expenses-table mb-0"),
+                 className="expenses-table-wrap"),
+    ])
+
+
+# ---------- KPI tiles ----------
+
+def _tile(title: str, value: str, sub, tile_id: str) -> dbc.Col:
+    return dbc.Col(md=4, children=html.Div(className="kpi-card", id=tile_id, children=[
+        html.Div(title, className="kpi-sub"), html.Div(value, className="kpi-value"),
+        html.Div(sub, className="kpi-sub")]))
+
+
+def kpi_tiles(rows: pd.DataFrame, prev: pd.DataFrame, f: Filters, last_date: pd.Timestamp | None) -> dbc.Row:
+    cur = f.currency
+    now = totals(rows, cur).expense
+    before = totals(prev, cur).expense
+    if before:
+        diff = (now - before) / before
+        word = "більше" if diff > 0 else "менше"
+        cmp = html.Span([html.Span("▲ " if diff > 0 else "▼ ", className="expenses-up" if diff > 0
+                                   else "expenses-down"),
+                         f"на {percent(abs(diff))} {word}, ніж за попередній період ({money(before, cur)})"])
+    else:
+        cmp = "За попередній період даних немає"
+    n_months = months_in_period(f, last_date)
+    avg = now / n_months if n_months else None
+    partial = last_date is not None and f.end > last_date and f.start <= last_date
+    avg_sub = f"за {n_months} міс." + (f", останній неповний (дані до {last_date:%d.%m.%Y})" if partial else "")
+    cats = by_category(rows, cur)
+    if cats.empty:
+        top_value, top_sub = "-", "Немає витрат"
+    else:
+        top = cats.iloc[0]
+        top_value, top_sub = top["category"], f"{money(top['amount'], cur)} · {percent(top['share'])} витрат"
+    return dbc.Row(className="g-3 mb-3", children=[
+        _tile("Витрати за період", money(now, cur), cmp, "expenses-kpi-total"),
+        _tile("В середньому на місяць", money(avg, cur), avg_sub, "expenses-kpi-avg"),
+        _tile("Найбільша категорія", top_value, top_sub, "expenses-kpi-top"),
+    ])
+
+
+# ---------- layout and callbacks ----------
+
+def _card(title: str, hint: str, body) -> html.Div:
+    return html.Div(className="expenses-card", children=[
+        html.Div(className="expenses-card-head", children=[html.H6(title, className="mb-0"),
+                                                          html.Span(hint, className="small text-muted")]),
+        body,
+    ])
+
 
 def layout():
-    return html.Div("Сторінка в розробці.", id="expenses-body")
+    return html.Div(id="expenses-body", children=[
+        html.Div(id="expenses-kpis"),
+        dbc.Row(className="g-3 mb-3", children=[
+            dbc.Col(lg=6, children=_card("Витрати за категоріями", "клік по категорії - деталізація",
+                                         dcc.Graph(id="expenses-by-category", config=GRAPH_CONFIG))),
+            dbc.Col(lg=6, children=_card("Зміна проти попереднього періоду", "",
+                                         html.Div([html.Div(id="expenses-change-caption",
+                                                            className="small text-muted mb-1"),
+                                                   dcc.Graph(id="expenses-change", config=GRAPH_CONFIG)]))),
+        ]),
+        html.Div(className="mb-3", children=_card(
+            "Категорії по місяцях", "клік по клітинці - транзакції цього місяця",
+            html.Div([dcc.Graph(id="expenses-heatmap", config=GRAPH_CONFIG),
+                      html.Div(id="expenses-heatmap-note", className="small text-muted")]))),
+        _card("Деталізація", "", html.Div([
+            dbc.Row(className="g-2 align-items-end mb-2", children=[
+                dbc.Col(md=4, children=[dbc.Label("Категорія", className="small mb-0"),
+                                        dcc.Dropdown(id="expenses-drill-category", placeholder="Вибери категорію")]),
+                dbc.Col(md="auto", children=html.Div(id="expenses-drill-month-label", className="small")),
+                dbc.Col(md="auto", children=dbc.Button("Увесь період", id="expenses-drill-reset", size="sm",
+                                                       color="secondary", outline=True)),
+                dbc.Col(md="auto", className="ms-auto", children=dbc.RadioItems(
+                    id="expenses-sort", inline=True, value="date", className="small",
+                    options=[{"label": "За датою", "value": "date"}, {"label": "За сумою", "value": "amount"}])),
+            ]),
+            dcc.Graph(id="expenses-drill-chart", config=GRAPH_CONFIG),
+            html.Div(id="expenses-drill-table"),
+        ])),
+        dcc.Store(id="expenses-drill-month"),
+    ])
+
+
+def _last_date(store: dict) -> pd.Timestamp | None:
+    return pd.Timestamp(store["last_date"]) if store.get("last_date") else None
+
+
+def _period_months(f: Filters, last_date: pd.Timestamp | None) -> list[pd.Timestamp]:
+    end = min(f.end, last_date) if last_date is not None else f.end
+    return list(pd.date_range(f.start.replace(day=1), end, freq="MS")) if end >= f.start else []
 
 
 def register(app, data):
-    pass
+    tx = data.transactions
+
+    @app.callback(Output("expenses-kpis", "children"), Output("expenses-by-category", "figure"),
+                  Output("expenses-change", "figure"), Output("expenses-change-caption", "children"),
+                  Output("expenses-heatmap", "figure"), Output("expenses-heatmap-note", "children"),
+                  Output("expenses-drill-category", "options"),
+                  Input("filters", "data"), Input("expenses-drill-category", "value"))
+    def update_overview(store, selected):
+        if not store:
+            return (no_update,) * 7
+        f = Filters.from_store(store)
+        last = _last_date(store)
+        rows, prev = f.rows(tx), f.previous_rows(tx)
+        cats = by_category(rows, f.currency)
+        if prev[prev["kind"] == "expense"].empty:
+            change_fig, caption = empty_figure("За попередній період даних немає"), ""
+        else:
+            p_start, p_end = previous_period(f.start, f.end)
+            change_fig = change_bars(category_change(rows, prev, f.currency), f.currency)
+            caption = (f"Попередній період: {p_start:%d.%m.%Y} - {p_end:%d.%m.%Y}. "
+                       f"Червоне - витратили більше, синє - менше. Топ-{TOP_CHANGES} за розміром зміни.")
+        matrix = category_month(rows, f.currency)
+        partial = last.replace(day=1) if last is not None and f.end > last else None
+        if partial is not None and not matrix.empty and partial in matrix.columns:
+            note = f"* неповний місяць: дані до {last:%d.%m.%Y}."
+        else:
+            note = ""
+        return (kpi_tiles(rows, prev, f, last), category_bars(cats, f.currency, selected), change_fig, caption,
+                heatmap(matrix, f.currency, partial), note, list(cats["category"]))
+
+    @app.callback(Output("expenses-drill-category", "value"), Output("expenses-drill-month", "data"),
+                  Input("expenses-by-category", "clickData"), Input("expenses-change", "clickData"),
+                  Input("expenses-heatmap", "clickData"), Input("expenses-drill-chart", "clickData"),
+                  Input("expenses-drill-reset", "n_clicks"), Input("expenses-drill-category", "value"),
+                  State("expenses-drill-month", "data"), prevent_initial_call=True)
+    def select(bar_click, change_click, heat_click, drill_click, _reset, category, month):
+        trigger = ctx.triggered_id
+        if trigger in ("expenses-by-category", "expenses-change") and (bar_click or change_click):
+            point = (bar_click if trigger == "expenses-by-category" else change_click)["points"][0]
+            return point["customdata"], None
+        if trigger == "expenses-heatmap" and heat_click:
+            point = heat_click["points"][0]
+            return point["y"], point["customdata"]
+        if trigger == "expenses-drill-chart" and drill_click:
+            return no_update, drill_click["points"][0]["customdata"]
+        if trigger == "expenses-drill-reset":
+            return no_update, None
+        if trigger == "expenses-drill-category":
+            return no_update, None
+        return no_update, month
+
+    @app.callback(Output("expenses-drill-chart", "figure"), Output("expenses-drill-table", "children"),
+                  Output("expenses-drill-month-label", "children"),
+                  Input("filters", "data"), Input("expenses-drill-category", "value"),
+                  Input("expenses-drill-month", "data"), Input("expenses-sort", "value"))
+    def update_drill(store, category, month, sort):
+        if not store:
+            return no_update, no_update, no_update
+        f = Filters.from_store(store)
+        if not category:
+            return (empty_figure("Вибери категорію в списку або клікни по графіку вище", height=80),
+                    html.Div(), "")
+        rows = f.rows(tx)
+        rows = rows[(rows["kind"] == "expense") & (rows["category"] == category)]
+        month_ts = pd.Timestamp(month) if month else None
+        fig = category_months(rows, category, f.currency, _period_months(f, _last_date(store)), month_ts)
+        if month_ts is not None:
+            rows = rows[rows["month"] == month_ts]
+            label = html.Span(["Місяць: ", html.Strong(month_label(month_ts))])
+        else:
+            label = html.Span("Увесь вибраний період", className="text-muted")
+        return fig, transactions_table(rows, f.currency, sort), label
