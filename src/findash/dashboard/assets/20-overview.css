@@ -1,28 +1,25 @@
 /* Overview page. Classes start with "overview-" so they don't clash with other pages. */
-.overview-caption { font-size: 0.85rem; color: #59636e; }
-.overview-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
+.overview-caption { font-size: 0.85rem; color: var(--text-2); }
+.overview-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; }
 @media (max-width: 992px) { .overview-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 576px) { .overview-kpis { grid-template-columns: 1fr; } }
-.overview-kpi { border: 1px solid #e3e5e8; border-radius: 8px; padding: 0.9rem 1rem; background: #fff; }
-.overview-kpi-label { font-size: 0.85rem; color: #59636e; }
-.overview-kpi-value { font-size: 1.75rem; font-weight: 600; line-height: 1.25; margin: 0.15rem 0; }
 .overview-kpi-sub { font-size: 0.8rem; }
-.overview-kpi-hint { color: #59636e; }
+.overview-kpi-hint { color: var(--text-2); }
 .overview-delta { font-weight: 600; white-space: nowrap; }
-.overview-delta-good { color: #1a7f37; }
-.overview-delta-bad { color: #cf222e; }
-.overview-delta-neutral { color: #59636e; font-weight: 400; }
-.overview-panel { border: 1px solid #e3e5e8; border-radius: 8px; padding: 1rem 1rem 0.5rem; margin-bottom: 1.5rem; }
-.overview-chart-title { font-weight: 600; margin-bottom: 0.25rem; }
-.overview-details summary { font-size: 0.85rem; color: #59636e; cursor: pointer; margin: 0.25rem 0 0.5rem; }
+.overview-delta-good { color: var(--good); }
+.overview-delta-bad { color: var(--bad); }
+.overview-delta-neutral { color: var(--text-2); font-weight: 400; }
+.overview-panel { margin-bottom: 2rem; }
+.overview-chart-title { font-weight: 700; font-size: 1.2rem; font-family: var(--heading-font); letter-spacing: -.005em; margin-bottom: 0.25rem; }
+.overview-details summary { font-size: 0.85rem; color: var(--text-2); cursor: pointer; margin: 0.25rem 0 0.5rem; }
 .overview-table { font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .overview-table td:not(:first-child), .overview-table th:not(:first-child) { text-align: right; }
-.overview-row { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 1rem; }
+.overview-row { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 2.5rem; }
 @media (max-width: 992px) { .overview-row { grid-template-columns: 1fr; } }
-.overview-cat { margin-bottom: 0.85rem; }
+.overview-cat { padding: .55rem 0; border-bottom: 1px solid var(--grid, var(--border)); }
 .overview-cat-head { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.9rem; }
 .overview-cat-name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .overview-cat-value { white-space: nowrap; font-variant-numeric: tabular-nums; }
-.overview-cat-track { height: 8px; background: #f1f3f5; border-radius: 4px; margin: 0.25rem 0; }
-.overview-cat-bar { height: 8px; background: #f47230; border-radius: 4px; }
+.overview-cat-track { height: 6px; background: var(--surface-2); margin: 0.25rem 0; }
+.overview-cat-bar { height: 6px; background: var(--expense); }
 .overview-cat-sub { font-size: 0.8rem; }
