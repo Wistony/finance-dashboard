@@ -1,0 +1,93 @@
+"""Expenses page on synthetic data: figures, KPI tiles, drill-down table."""
+
+import pandas as pd
+
+from conftest import make_settings
+from findash.dashboard.filters import Filters
+from findash.dashboard.pages import expenses
+from findash.metrics import by_category, category_change, category_month
+from findash.pipeline import build
+
+BODY = ("2024-02-10T12:00:00+00:00,Card,Expense,Food,-50.0,UAH,,,A\n"
+        "2024-03-10T12:00:00+00:00,Card,Expense,Food,-80.0,UAH,lunch,,A\n"
+        "2024-03-11T12:00:00+00:00,Card,Expense,Taxi,-40.0,UAH,,,A\n"
+        "2024-03-11T13:00:00+00:00,Card,Income,Salary,1000.0,UAH,,,A\n")
+RATES = [(f"{d:%d.%m.%Y}", c, r) for d in pd.date_range("2024-02-01", "2024-03-31")
+         for c, r in (("USD", 40.0), ("EUR", 44.0))]
+
+
+def _data(tmp_path):
+    return build(make_settings(tmp_path, {"card": BODY}, RATES))
+
+
+def _filters(currency="uah"):
+    return Filters.from_store({"start": "2024-03-01", "end": "2024-03-31", "categories": [], "wallets": [],
+                               "currency": currency, "exclude_one_offs": False})
+
+
+def test_category_bars_largest_on_top_and_clickable(tmp_path):
+    rows = _filters().rows(_data(tmp_path).transactions)
+    fig = expenses.category_bars(by_category(rows, "uah"), "uah", selected="Taxi")
+    bar = fig.data[0]
+    assert list(bar.y) == ["Taxi", "Food"]          # plotly draws bottom-up, so Food is on top
+    assert list(bar.customdata) == ["Taxi", "Food"]
+    assert bar.marker.color[0] == expenses.BLUE and bar.marker.color[1] == expenses.MUTED
+
+
+def test_change_bars_color_by_direction(tmp_path):
+    tx = _data(tmp_path).transactions
+    f = _filters()
+    change = category_change(f.rows(tx), f.previous_rows(tx), "uah")
+    bar = expenses.change_bars(change, "uah").data[0]
+    colors = dict(zip(bar.y, bar.marker.color))
+    assert colors == {"Food": expenses.RED, "Taxi": expenses.RED}
+
+
+def test_heatmap_marks_partial_month(tmp_path):
+    rows = _filters().rows(_data(tmp_path).transactions)
+    fig = expenses.heatmap(category_month(rows, "uah"), "uah", partial_month=pd.Timestamp("2024-03-01"))
+    assert list(fig.data[0].x) == ["бер 24*"]
+    assert fig.data[0].customdata[0][0].startswith("2024-03-01")
+
+
+def test_empty_selection_gives_message_not_error():
+    empty = pd.DataFrame(columns=["category", "amount", "transactions", "share"])
+    fig = expenses.category_bars(empty, "uah")
+    assert fig.layout.annotations[0].text.startswith("Немає витрат")
+
+
+def test_kpis_use_selected_currency(tmp_path):
+    tx = _data(tmp_path).transactions
+    f = _filters("usd")
+    tiles = str(expenses.kpi_tiles(f.rows(tx), f.previous_rows(tx), f, pd.Timestamp("2024-03-15")))
+    assert "$3" in tiles                 # 120 UAH / 40 = $3
+    assert "останній неповний" in tiles  # data ends mid-month
+    assert "Food" in tiles
+
+
+def test_months_in_period_stops_at_last_date():
+    f = Filters.from_store({"start": "2024-01-01", "end": "2024-12-31", "currency": "uah"})
+    assert expenses.months_in_period(f, pd.Timestamp("2024-03-15")) == 3
+    assert expenses.months_in_period(f, None) == 12
+
+
+def test_transactions_table_sorts_and_shows_original_currency(tmp_path):
+    rows = _filters().rows(_data(tmp_path).transactions)
+    rows = rows[rows["kind"] == "expense"]
+    table = str(expenses.transactions_table(rows, "usd", sort="amount"))
+    assert table.index("$2") < table.index("$1")  # 80 UAH before 40 UAH
+    assert "грн" in table                         # original amount in UAH next to USD
+
+
+def test_layout_ids_have_page_prefix():
+    ids = []
+
+    def walk(node):
+        if getattr(node, "id", None):
+            ids.append(node.id)
+        children = getattr(node, "children", None)
+        for child in children if isinstance(children, list) else [children]:
+            if child is not None and hasattr(child, "to_plotly_json"):
+                walk(child)
+    walk(expenses.layout())
+    assert ids and all(i.startswith("expenses-") for i in ids)
