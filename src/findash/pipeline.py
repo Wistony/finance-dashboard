@@ -1,0 +1,80 @@
+"""Builds the clean tables the dashboard reads.
+
+    from findash.pipeline import build
+    data = build()
+    data.transactions   # one row per transaction, with amount_uah / amount_usd
+    data.report.to_text()
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pandas as pd
+
+from .config import Settings, load_settings
+from .loading import clean_transactions, explode_labels, read_spendee
+from .quality import QualityReport
+from .rates import convert, read_rates
+from .reference import mark_one_offs, read_labels, read_one_offs, read_wallets
+from .transfers import exchange_costs, pair_transfers
+
+
+@dataclass
+class Dataset:
+    transactions: pd.DataFrame   # all rows, transfers included (filter with is_transfer)
+    labels: pd.DataFrame         # id, label - one row per label on a transaction
+    label_dictionary: pd.DataFrame
+    wallets: pd.DataFrame
+    one_off_rules: list[dict]
+    exchanges: pd.DataFrame      # currency exchanges between own wallets and their cost vs NBU
+    report: QualityReport
+
+
+def build(settings: Settings | None = None) -> Dataset:
+    settings = settings or load_settings()
+    report = QualityReport()
+
+    raw = read_spendee(settings.spendee_dir, report)
+    tx = clean_transactions(raw, settings.timezone, report)
+    labels = explode_labels(tx, report)
+
+    rates = read_rates(settings.rates_file, report)
+    tx = convert(tx, rates, report)
+    tx = pair_transfers(tx, report)
+
+    ref = settings.reference_dir
+    for name in ("wallets.csv", "labels.csv", "one_offs.yaml"):
+        if not (ref / name).exists():
+            raise FileNotFoundError(
+                f"Немає довідника {ref / name}. Скопіюй шаблон з config/examples і заповни його.")
+    wallets = read_wallets(ref / "wallets.csv", tx, report)
+    tx = tx.merge(wallets[["wallet", "role"]].rename(columns={"role": "wallet_role"}), on="wallet", how="left")
+    roles = dict(zip(wallets["wallet"], wallets["role"]))
+    tx["is_loan"] = tx["is_transfer"] & (
+        (tx["wallet_role"] == "loan") | tx["transfer_counterparty"].map(roles).eq("loan")
+    )
+
+    label_dictionary = read_labels(ref / "labels.csv", labels, report)
+    rules = read_one_offs(ref / "one_offs.yaml")
+    tx = mark_one_offs(tx, rules, report)
+
+    tx["kind"] = tx["type"].map({"Income": "income", "Expense": "expense"}).fillna("transfer")
+    tx["month"] = tx["date"].dt.to_period("M").dt.to_timestamp()
+
+    report.stats = {
+        "Транзакцій": len(tx),
+        "Період": f"{tx['date'].min():%d.%m.%Y} - {tx['date'].max():%d.%m.%Y}",
+        "Гаманців": tx["wallet"].nunique(),
+        **report.stats,
+    }
+    return Dataset(tx, labels, label_dictionary, wallets, rules, exchange_costs(tx), report)
+
+
+def save_cache(data: Dataset, settings: Settings | None = None) -> None:
+    settings = settings or load_settings()
+    settings.cache_dir.mkdir(parents=True, exist_ok=True)
+    data.transactions.to_parquet(settings.cache_dir / "transactions.parquet", index=False)
+    data.labels.to_parquet(settings.cache_dir / "transaction_labels.parquet", index=False)
+    data.exchanges.to_parquet(settings.cache_dir / "exchanges.parquet", index=False)
+    (settings.cache_dir / "quality_report.txt").write_text(data.report.to_text(max_details=1000), encoding="utf-8")
