@@ -104,9 +104,11 @@ def filter_bar(tx: pd.DataFrame, one_off_names: list[str]) -> html.Div:
             html.Div(className="filter-select", children=dcc.Dropdown(
                 id="f-wallets", options=wallets, multi=True, placeholder="Усі гаманці",
                 labels=DROPDOWN_LABELS, maxHeight=360)),
-            # Max asked for the list of one-offs to be visible next to the toggle, not hidden.
+            # The list of one-offs is shown right next to the toggle, never hidden.
             html.Div(className="filter-oneoff", children=[
-                dbc.Switch(id="f-one-offs", label=f"Без разових витрат ({len(one_off_names)})", value=False),
+                html.Span(f"Разові витрати ({len(one_off_names)})", className="filter-oneoff-title"),
+                _segmented("f-one-offs", [{"label": "Враховувати", "value": "include"},
+                                          {"label": "Без разових", "value": "exclude"}], "include", "seg-oneoff"),
                 html.Div(one_off_text, className="filter-oneoff-list", title=one_off_text),
             ]),
         ]),

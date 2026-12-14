@@ -91,7 +91,7 @@ def create_app(data: Dataset) -> Dash:
     def collect_filters(preset, d_start, d_end, categories, wallets, currency, one_offs, theme):
         start, end = resolve_period("custom" if d_start and d_end else preset, last, first, d_start, d_end)
         return {"start": start.isoformat(), "end": end.isoformat(), "categories": categories or [],
-                "wallets": wallets or [], "currency": currency, "exclude_one_offs": bool(one_offs),
+                "wallets": wallets or [], "currency": currency, "exclude_one_offs": one_offs == "exclude",
                 "last_date": pd.Timestamp(last).isoformat(), "theme": theme or DEFAULT_THEME}
 
     @app.callback(Output("page", "children"), Input("url", "pathname"))

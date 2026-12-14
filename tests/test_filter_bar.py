@@ -41,5 +41,7 @@ def test_period_presets_are_short_segmented_buttons(tmp_path, basic_rates):
 def test_one_off_list_is_visible_next_to_switch(tmp_path, basic_rates):
     bar = _bar(tmp_path, basic_rates)
     switch = _ids(bar)["f-one-offs"]
-    assert "(2)" in switch.label
-    assert "Item A, Item B" in str(bar.to_plotly_json())
+    assert [o["value"] for o in switch.options] == ["include", "exclude"]
+    assert switch.value == "include"
+    text = str(bar.to_plotly_json())
+    assert "Разові витрати (2)" in text and "Item A, Item B" in text
