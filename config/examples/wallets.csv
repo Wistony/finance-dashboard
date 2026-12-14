@@ -1,0 +1,6 @@
+wallet,currency,role,comment
+Card,UAH,card,основна картка
+Cash,UAH,cash,
+Savings,USD,savings,
+Card - EUR,EUR,card,валютний рахунок
+Loans,EUR,loan,позики іншим людям: показуються окремо як борг
