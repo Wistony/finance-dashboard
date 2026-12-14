@@ -1,0 +1,14 @@
+# Copy this file to config.yaml (it is ignored by git) and set your paths.
+# Relative paths are resolved from the repository root.
+
+# Folder with Spendee exports, one CSV per wallet.
+spendee_dir: data/spendee
+# NBU rates file (USD and EUR).
+rates_file: data/nbu_rates_usd_eur.csv
+# Personal reference files: wallets.csv, labels.csv, one_offs.yaml.
+# Templates are in config/examples. Keep the real ones here, outside git.
+reference_dir: data/reference
+# Where the prepared tables are cached.
+cache_dir: cache
+# Time zone used to turn UTC timestamps into the transaction date.
+timezone: Europe/Kyiv
