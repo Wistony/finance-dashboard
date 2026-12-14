@@ -1,6 +1,12 @@
-"""Shared calculations, so every page of the dashboard counts the same way."""
+"""Shared calculations, so every page of the dashboard counts the same way.
+
+All amounts are returned as positive numbers: income is money in, expenses
+are money out. ``currency`` is "uah" or "usd".
+"""
 
 from __future__ import annotations
+
+from dataclasses import dataclass
 
 import pandas as pd
 
@@ -11,6 +17,108 @@ def income_expense(tx: pd.DataFrame, exclude_one_offs: bool = False) -> pd.DataF
     if exclude_one_offs:
         out = out[~out["is_one_off"]]
     return out
+
+
+def filter_tx(tx: pd.DataFrame, start=None, end=None, categories=None, wallets=None,
+              exclude_one_offs: bool = False) -> pd.DataFrame:
+    """Income and expense rows within [start, end] (Kyiv dates), optional category / wallet lists."""
+    out = income_expense(tx, exclude_one_offs)
+    if start is not None:
+        out = out[out["date"] >= pd.Timestamp(start)]
+    if end is not None:
+        out = out[out["date"] <= pd.Timestamp(end)]
+    if categories:
+        out = out[out["category"].isin(categories)]
+    if wallets:
+        out = out[out["wallet"].isin(wallets)]
+    return out
+
+
+def _amount(rows: pd.DataFrame, kind: str, currency: str) -> float:
+    return float(abs(rows.loc[rows["kind"] == kind, f"amount_{currency}"].sum()))
+
+
+@dataclass
+class Totals:
+    income: float
+    expense: float
+
+    @property
+    def net(self) -> float:
+        return self.income - self.expense
+
+    @property
+    def savings_rate(self) -> float | None:
+        return self.net / self.income if self.income else None
+
+
+def totals(rows: pd.DataFrame, currency: str) -> Totals:
+    return Totals(_amount(rows, "income", currency), _amount(rows, "expense", currency))
+
+
+def previous_period(start, end) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """The period of the same length right before [start, end].
+
+    Whole calendar months map to the same number of months before them
+    (e.g. Jan-Mar -> Oct-Dec), other ranges to the same number of days.
+    """
+    start, end = pd.Timestamp(start), pd.Timestamp(end)
+    if start.day == 1 and (end + pd.Timedelta(days=1)).day == 1:
+        months = (end.year - start.year) * 12 + end.month - start.month + 1
+        prev_start = start - pd.DateOffset(months=months)
+        return prev_start, start - pd.Timedelta(days=1)
+    length = end - start
+    prev_end = start - pd.Timedelta(days=1)
+    return prev_end - length, prev_end
+
+
+def monthly(rows: pd.DataFrame, currency: str) -> pd.DataFrame:
+    """One row per month: income, expense, net, savings_rate. Months with no data are filled with 0."""
+    col = f"amount_{currency}"
+    if rows.empty:
+        return pd.DataFrame(columns=["month", "income", "expense", "net", "savings_rate"])
+    piv = rows.pivot_table(index="month", columns="kind", values=col, aggfunc="sum").abs()
+    months = pd.date_range(rows["month"].min(), rows["month"].max(), freq="MS")
+    piv = piv.reindex(months).fillna(0.0)
+    out = pd.DataFrame({
+        "month": months,
+        "income": piv.get("income", pd.Series(0.0, index=months)).values,
+        "expense": piv.get("expense", pd.Series(0.0, index=months)).values,
+    })
+    out["net"] = out["income"] - out["expense"]
+    out["savings_rate"] = out["net"] / out["income"].where(out["income"] > 0)
+    return out
+
+
+def by_category(rows: pd.DataFrame, currency: str, kind: str = "expense") -> pd.DataFrame:
+    """Total and share per category, largest first."""
+    sel = rows[rows["kind"] == kind]
+    out = (sel.groupby("category")[f"amount_{currency}"].agg(["sum", "count"]).abs()
+           .rename(columns={"sum": "amount", "count": "transactions"})
+           .sort_values("amount", ascending=False).reset_index())
+    total = out["amount"].sum()
+    out["share"] = out["amount"] / total if total else 0.0
+    return out
+
+
+def category_change(current: pd.DataFrame, previous: pd.DataFrame, currency: str) -> pd.DataFrame:
+    """Expense per category now vs the previous period, sorted by the size of the change."""
+    a = by_category(current, currency).set_index("category")["amount"]
+    b = by_category(previous, currency).set_index("category")["amount"]
+    out = pd.DataFrame({"current": a, "previous": b}).fillna(0.0)
+    out["change"] = out["current"] - out["previous"]
+    return out.reindex(out["change"].abs().sort_values(ascending=False).index).reset_index(names="category")
+
+
+def category_month(rows: pd.DataFrame, currency: str) -> pd.DataFrame:
+    """Expense matrix: categories x months (for the heat map)."""
+    sel = rows[rows["kind"] == "expense"]
+    if sel.empty:
+        return pd.DataFrame()
+    piv = sel.pivot_table(index="category", columns="month", values=f"amount_{currency}", aggfunc="sum").abs()
+    months = pd.date_range(sel["month"].min(), sel["month"].max(), freq="MS")
+    piv = piv.reindex(columns=months).fillna(0.0)
+    return piv.loc[piv.sum(axis=1).sort_values(ascending=False).index]
 
 
 def yearly_summary(tx: pd.DataFrame, exclude_one_offs: bool = False) -> pd.DataFrame:
