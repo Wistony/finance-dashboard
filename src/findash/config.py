@@ -1,0 +1,73 @@
+"""Settings: where the data lives and which reference files to use.
+
+Settings come from ``config.yaml`` in the repository root (ignored by git).
+Each value can be overridden with an environment variable, which is handy
+for tests and one-off runs:
+
+- ``FINDASH_SPENDEE_DIR``
+- ``FINDASH_RATES_FILE``
+- ``FINDASH_CACHE_DIR``
+- ``FINDASH_REFERENCE_DIR``
+
+Personal reference files (one-off expenses, label dictionary, wallets) live
+next to the data, outside git. ``config/examples`` holds templates only.
+"""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+EXAMPLES_DIR = REPO_ROOT / "config" / "examples"
+
+_DEFAULTS = {
+    "spendee_dir": "data/spendee",
+    "rates_file": "data/nbu_rates_usd_eur.csv",
+    "cache_dir": "cache",
+    "reference_dir": "data/reference",
+    "timezone": "Europe/Kyiv",
+}
+
+_ENV = {
+    "spendee_dir": "FINDASH_SPENDEE_DIR",
+    "rates_file": "FINDASH_RATES_FILE",
+    "cache_dir": "FINDASH_CACHE_DIR",
+    "reference_dir": "FINDASH_REFERENCE_DIR",
+}
+
+
+@dataclass(frozen=True)
+class Settings:
+    spendee_dir: Path
+    rates_file: Path
+    cache_dir: Path
+    timezone: str
+    reference_dir: Path
+
+
+def _resolve(value: str) -> Path:
+    path = Path(value).expanduser()
+    return path if path.is_absolute() else REPO_ROOT / path
+
+
+def load_settings(config_file: Path | None = None) -> Settings:
+    """Read settings from config.yaml, then apply environment overrides."""
+    values = dict(_DEFAULTS)
+    config_file = config_file or REPO_ROOT / "config.yaml"
+    if config_file.exists():
+        with open(config_file, encoding="utf-8") as fh:
+            values.update({k: v for k, v in (yaml.safe_load(fh) or {}).items() if v is not None})
+    for key, env in _ENV.items():
+        if os.environ.get(env):
+            values[key] = os.environ[env]
+    return Settings(
+        spendee_dir=_resolve(values["spendee_dir"]),
+        rates_file=_resolve(values["rates_file"]),
+        cache_dir=_resolve(values["cache_dir"]),
+        reference_dir=_resolve(values["reference_dir"]),
+        timezone=values["timezone"],
+    )
