@@ -17,7 +17,7 @@ from dash.exceptions import PreventUpdate
 
 from .. import fmt
 from ..filters import Filters
-from ..theme import T, money_axis, style_figure
+from ..theme import T, money_axis, style_figure, themed
 from ...metrics import Totals, by_category, category_change, filter_tx, monthly, previous_period, totals
 
 TITLE = "Огляд"
@@ -26,8 +26,15 @@ MONTHS = ["січ", "лют", "бер", "кві", "тра", "чер", "лип", 
 
 # Colour carries identity only: income, expenses, one-off expenses, net. Green/red
 # are reserved for "better/worse" in the KPI deltas.
-COLORS = {"income": T.income, "expense": T.expense, "one_off": T.one_off, "net": T.net,
-          "rate": T.income, "rate_avg": T.text, "grid": T.grid, "text": T.text_2}
+class _Colors:
+    """Series colours of the active theme, looked up when a figure is drawn."""
+
+    def __getitem__(self, key: str) -> str:
+        return {"income": T.income, "expense": T.expense, "one_off": T.one_off, "net": T.net,
+                "rate": T.income, "rate_avg": T.text, "grid": T.grid, "text": T.text_2}[key]
+
+
+COLORS = _Colors()
 TOP_N = 5
 
 
@@ -406,5 +413,6 @@ def register(app, data):
                   Output("overview-savings-title", "children"), Output("overview-savings", "figure"),
                   Output("overview-top-title", "children"), Output("overview-top", "children"),
                   Input("filters", "data"))
+    @themed
     def update(store):
         return render(store, tx)

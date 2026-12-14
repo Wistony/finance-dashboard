@@ -44,3 +44,38 @@ def test_style_figure_applies_theme():
     fig = style_figure(go.Figure(), height=200)
     assert fig.layout.paper_bgcolor == T.surface
     assert fig.layout.height == 200
+
+
+def test_use_theme_switches_and_restores():
+    from findash.dashboard.theme import CLEAN, EDITORIAL, use_theme
+    assert T.name == "editorial"
+    with use_theme("clean"):
+        assert T.surface == CLEAN.surface
+        assert style_figure(go.Figure()).layout.paper_bgcolor == CLEAN.surface
+    assert T.surface == EDITORIAL.surface
+
+
+def test_unknown_theme_falls_back_to_default():
+    from findash.dashboard.theme import use_theme
+    with use_theme("no-such-theme"):
+        assert T.name == "editorial"
+    with use_theme(None):
+        assert T.name == "editorial"
+
+
+def test_themed_callback_reads_theme_from_store():
+    from findash.dashboard.theme import themed
+
+    @themed
+    def callback(store, extra):
+        return T.name, extra
+    assert callback({"theme": "clean"}, 1) == ("clean", 1)
+    assert callback(None, 2) == ("editorial", 2)
+
+
+def test_both_themes_have_valid_tokens():
+    from findash.dashboard.theme import THEMES
+    for theme in THEMES.values():
+        for key, value in theme.css_vars().items():
+            if key not in ("--font", "--heading-font", "--num-font", "--radius", "--card-border", "--card-shadow"):
+                assert value.startswith("#") and len(value) == 7, (theme.name, key)

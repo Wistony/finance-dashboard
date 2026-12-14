@@ -1,6 +1,7 @@
 /* App shell, filters and shared pieces. Every colour is a theme token (see theme.py).
-   Editorial look: cream paper, serif headings and numbers, hairline rules instead of boxes. */
-body { margin: 0; background: #fbf8f3; }
+   Shared rules first, then the two looks: .theme-editorial (cream paper, serif, hairlines)
+   and .theme-clean (white cards on grey, Inter, soft shadows). */
+body { margin: 0; }
 .app {
   min-height: 100vh; background: var(--bg); color: var(--text); font-family: var(--font); font-size: .95rem;
   font-feature-settings: "tnum" 1; -webkit-font-smoothing: antialiased;
@@ -20,18 +21,18 @@ body { margin: 0; background: #fbf8f3; }
 .sidebar { position: fixed; inset: 0 auto 0 0; width: 13.5rem; padding: 1.75rem 1.25rem; display: flex;
            flex-direction: column; gap: 1.75rem; background: var(--bg); border-right: 1px solid var(--border); }
 .brand { font-family: var(--heading-font); font-weight: 700; font-size: 1.5rem; letter-spacing: -.01em;
-         line-height: 1; padding-bottom: .9rem; border-bottom: 2px solid var(--text); }
+         line-height: 1; padding-bottom: .9rem; }
 .brand-sub { display: block; margin-top: .45rem; font-family: var(--font); font-weight: 600; font-size: .66rem;
              letter-spacing: .12em; text-transform: uppercase; color: var(--text-2); }
-.side-nav .nav-link { color: var(--text-2); padding: .5rem 0; font-weight: 500; border-radius: 0;
-                      border-bottom: 1px solid var(--grid); }
+.side-nav .nav-link { color: var(--text-2); font-weight: 500; }
 .side-nav .nav-link:hover { color: var(--text); }
-.side-nav .nav-link.active { color: var(--text); font-weight: 600; background: none; }
-.side-nav .nav-link.active::before { content: "→ "; color: var(--expense); }
+.side-nav .nav-link.active { color: var(--text); font-weight: 600; }
 .sidebar-foot { margin-top: auto; font-size: .75rem; color: var(--text-2); }
 .sidebar-status { display: flex; align-items: center; gap: .4rem; margin-top: .35rem; }
 .dot-ok { width: .45rem; height: .45rem; border-radius: 50%; background: var(--good); }
-.sidebar-foot .alert { font-size: .75rem; border-radius: 0; }
+.sidebar-foot .alert { font-size: .75rem; border-radius: var(--radius); }
+.sidebar-label { text-transform: uppercase; letter-spacing: .08em; font-size: .66rem; font-weight: 600; margin-bottom: .35rem; }
+.seg-theme .seg-btn { padding: .25rem .6rem; font-size: .78rem; }
 
 /* ---------- content ---------- */
 .content { margin-left: 13.5rem; padding: 0 2.5rem 3rem; }
@@ -49,43 +50,80 @@ body { margin: 0; background: #fbf8f3; }
 .filter-select .dash-dropdown { min-height: 34px; font-size: .875rem; }
 .filter-oneoff { display: flex; align-items: center; gap: .75rem; flex: 1 1 22rem; min-width: 0; margin-left: .75rem; }
 .filter-oneoff .form-check { margin: 0; white-space: nowrap; font-size: .875rem; }
-.filter-oneoff-list { font-size: .75rem; color: var(--text-2); line-height: 1.3; font-style: italic; }
+.filter-oneoff-list { font-size: .75rem; color: var(--text-2); line-height: 1.3; }
 
 /* segmented control built from radios */
-.seg { display: inline-flex; border: 1px solid var(--border); background: var(--surface); }
+.seg { display: inline-flex; }
 .seg .form-check { margin: 0; padding: 0; }
-.seg .form-check + .form-check .seg-btn { border-left: 1px solid var(--border); }
 .seg-btn { display: block; padding: .32rem .75rem; font-size: .83rem; font-weight: 500; color: var(--text-2);
            cursor: pointer; white-space: nowrap; user-select: none; transition: background .12s, color .12s; }
-.seg-btn:hover { color: var(--text); background: var(--surface-2); }
-.seg-btn.active { background: var(--text); color: var(--bg); font-weight: 600; }
+.seg-btn:hover { color: var(--text); }
 .btn-check:focus-visible + .seg-btn { outline: 2px solid var(--expense); outline-offset: 1px; }
 
 /* Dash 4 dropdown */
-.app .dash-dropdown { background: var(--surface); color: var(--text); border-color: var(--border); border-radius: 0; }
+.app .dash-dropdown { background: var(--surface); color: var(--text); border-color: var(--border);
+                      border-radius: calc(var(--radius) * .7); }
 .app .dash-dropdown-placeholder { color: var(--text-2); }
 
-/* ---------- panels and KPI: rules, not boxes ---------- */
-.overview-panel, .expenses-card { background: none; border: 0; border-top: 2px solid var(--text);
-                                  border-radius: 0; padding: .9rem 0 .5rem; }
-.overview-kpis, #expenses-kpis > .row { border-top: 2px solid var(--text); border-bottom: 1px solid var(--border);
-                                        margin-left: 0; margin-right: 0; }
-#expenses-kpis > .row > * { padding: 0; }
-.overview-kpi, .kpi-card { background: none; border: 0; border-left: 1px solid var(--border); border-radius: 0;
-                           padding: .9rem 1.25rem 1rem; height: 100%; }
-.overview-kpi:first-child, #expenses-kpis .row > :first-child .kpi-card { border-left: 0; padding-left: 0; }
-.overview-kpi-label, .kpi-card > .kpi-sub:first-child { text-transform: uppercase; letter-spacing: .08em;
-                                                         font-size: .7rem; font-weight: 600; color: var(--text-2); }
-.overview-kpi-value, .kpi-value { font-family: var(--num-font); font-weight: 600; font-size: 2.25rem;
-                                  line-height: 1.15; letter-spacing: -.01em; margin: .2rem 0 .15rem;
+/* KPI pieces shared by both looks */
+.overview-kpi-label, .kpi-card > .kpi-sub:first-child { font-size: .78rem; font-weight: 500; color: var(--text-2); }
+.overview-kpi-value, .kpi-value { font-family: var(--num-font, var(--font)); font-weight: 700; font-size: 2rem;
+                                  line-height: 1.15; letter-spacing: -.015em; margin: .2rem 0 .15rem;
                                   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .kpi-sub { font-size: .8rem; color: var(--text-2); }
 
-/* bootstrap bits on the cream surface */
+/* bootstrap bits on themed surfaces */
 .app .table { color: var(--text); }
 .app .table > :not(caption) > * > * { border-bottom-color: var(--border); }
-.app .btn-outline-secondary { color: var(--text-2); border-color: var(--border); border-radius: 0; }
+.app .btn-outline-secondary { color: var(--text-2); border-color: var(--border); border-radius: calc(var(--radius) * .7); }
 .app .btn-outline-secondary:hover { background: var(--surface-2); color: var(--text); }
 .app .form-check-input { background-color: var(--surface-2); border-color: var(--border); }
 .app .form-check-input:checked { background-color: var(--text); border-color: var(--text); }
 .app .form-switch .form-check-input:focus { box-shadow: none; border-color: var(--text-2); }
+
+/* ================= editorial: cream paper, serif, rules instead of boxes ================= */
+.theme-editorial .brand { border-bottom: 2px solid var(--text); }
+.theme-editorial .side-nav .nav-link { padding: .5rem 0; border-radius: 0; border-bottom: 1px solid var(--grid); }
+.theme-editorial .side-nav .nav-link.active { background: none; }
+.theme-editorial .side-nav .nav-link.active::before { content: "→ "; color: var(--expense); }
+.theme-editorial .filter-oneoff-list { font-style: italic; }
+.theme-editorial .seg { border: 1px solid var(--border); background: var(--surface); }
+.theme-editorial .seg .form-check + .form-check .seg-btn { border-left: 1px solid var(--border); }
+.theme-editorial .seg-btn:hover { background: var(--surface-2); }
+.theme-editorial .seg-btn.active { background: var(--text); color: var(--bg); font-weight: 600; }
+.theme-editorial .overview-panel, .theme-editorial .expenses-card {
+  background: none; border: 0; border-top: 2px solid var(--text); border-radius: 0; padding: .9rem 0 .5rem; }
+.theme-editorial .overview-kpis, .theme-editorial #expenses-kpis > .row {
+  border-top: 2px solid var(--text); border-bottom: 1px solid var(--border); margin-left: 0; margin-right: 0; gap: 0; }
+.theme-editorial #expenses-kpis > .row > * { padding: 0; }
+.theme-editorial .overview-kpi, .theme-editorial .kpi-card {
+  background: none; border: 0; border-left: 1px solid var(--border); border-radius: 0; padding: .9rem 1.25rem 1rem; height: 100%; }
+.theme-editorial .overview-kpi:first-child, .theme-editorial #expenses-kpis .row > :first-child .kpi-card {
+  border-left: 0; padding-left: 0; }
+.theme-editorial .overview-kpi-label, .theme-editorial .kpi-card > .kpi-sub:first-child {
+  text-transform: uppercase; letter-spacing: .08em; font-size: .7rem; font-weight: 600; }
+.theme-editorial .overview-kpi-value, .theme-editorial .kpi-value { font-weight: 600; font-size: 2.25rem; letter-spacing: -.01em; }
+
+/* ================= clean: white cards on cool grey, soft depth ================= */
+.theme-clean .sidebar { background: var(--surface); }
+.theme-clean .brand-sub { letter-spacing: .1em; }
+.theme-clean .side-nav .nav-link { padding: .5rem .75rem; border-radius: 10px; margin-bottom: 2px; }
+.theme-clean .side-nav .nav-link:hover { background: var(--surface-2); }
+.theme-clean .side-nav .nav-link.active { background: var(--surface-2); box-shadow: inset 3px 0 0 var(--expense); }
+.theme-clean .seg { padding: 3px; gap: 2px; background: #e9ecf0; border-radius: 10px; }
+.theme-clean .seg-btn { border-radius: 8px; }
+.theme-clean .seg-btn.active { background: var(--surface); color: var(--text); font-weight: 600;
+                               box-shadow: 0 1px 2px rgba(16,24,40,.1), 0 0 0 1px var(--border); }
+.theme-clean .overview-panel, .theme-clean .expenses-card {
+  background: var(--surface); border: 0; border-radius: var(--radius); box-shadow: var(--card-shadow);
+  padding: 1.1rem 1.35rem .7rem; }
+.theme-clean .overview-kpis { gap: 1rem; }
+.theme-clean .overview-kpi, .theme-clean .kpi-card {
+  background: var(--surface); border-radius: var(--radius); box-shadow: var(--card-shadow); padding: 1.1rem 1.25rem; height: 100%; }
+.theme-clean #overview-kpi-income .overview-kpi-label::before,
+.theme-clean #overview-kpi-expense .overview-kpi-label::before {
+  content: ""; display: inline-block; width: .55rem; height: .55rem; border-radius: 2px; margin-right: .4rem;
+  background: var(--income); vertical-align: .05rem; }
+.theme-clean #overview-kpi-expense .overview-kpi-label::before { background: var(--expense); }
+.theme-clean .page-title { font-size: 1.85rem; letter-spacing: -.02em; }
+.theme-clean .overview-cat-track, .theme-clean .overview-cat-bar { border-radius: 3px; }

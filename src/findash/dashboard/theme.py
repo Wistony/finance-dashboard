@@ -1,8 +1,12 @@
 """Design tokens: one place for colours, fonts and chart styling.
 
-There is one theme today (editorial); tokens keep a dark mode or another theme
-a small change later. The CSS reads the same tokens as CSS variables (set on
-the app's root element), so a chart and the card around it never disagree. Plotly can't read CSS
+Two themes, switchable at runtime: "editorial" (default) and "clean". The CSS
+reads the same tokens as CSS variables (set on the app's root element), so a
+chart and the card around it never disagree.
+
+``T`` always points at the active theme. A callback picks it with
+``use_theme(name)``; it is a context variable, so parallel requests with
+different themes don't mix. Plotly can't read CSS
 variables, so charts take colours from ``T`` directly.
 
 Series colours were checked with the dataviz palette validator (lightness band,
@@ -11,6 +15,8 @@ chroma, colour-blind separation, contrast) against the theme's surface.
 
 from __future__ import annotations
 
+import contextvars
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 import plotly.graph_objects as go
@@ -106,7 +112,47 @@ EDITORIAL = Theme(
     extra_css={"--num-font": "'Source Serif 4', Georgia, serif"},
 )
 
-T: Theme = EDITORIAL
+# Clean light: white cards floating on cool grey, Inter everywhere, teal income / orange expenses.
+CLEAN = Theme(
+    name="clean", dark=False,
+    bg="#f4f5f7", surface="#ffffff", surface_2="#f0f2f5", border="#e6e8ec",
+    text="#101828", text_2="#667085", grid="#eef0f3", axis="#d0d5dd",
+    income="#0c9a8a", expense="#e8590c", accent="#101828", accent_text="#ffffff",
+    good="#067647", bad="#d92d20", less="#0c9a8a", more="#e8590c",
+    font="'Inter', system-ui, 'Segoe UI', sans-serif", heading_font="'Inter', system-ui, sans-serif",
+    radius=14, card_border=False,
+    card_shadow="0 1px 2px rgba(16,24,40,.05), 0 4px 16px rgba(16,24,40,.04)",
+)
+
+THEMES = {"editorial": EDITORIAL, "clean": CLEAN}
+THEME_LABELS = {"editorial": "Редакційний", "clean": "Clean"}
+DEFAULT_THEME = "editorial"
+
+_active: contextvars.ContextVar[Theme] = contextvars.ContextVar("findash_theme", default=EDITORIAL)
+
+
+def get_theme(name: str | None) -> Theme:
+    return THEMES.get(name or DEFAULT_THEME, THEMES[DEFAULT_THEME])
+
+
+@contextmanager
+def use_theme(name: str | None):
+    """Make ``T`` point at the named theme for the code inside the ``with`` block."""
+    token = _active.set(get_theme(name))
+    try:
+        yield _active.get()
+    finally:
+        _active.reset(token)
+
+
+class _ActiveTheme:
+    """Attribute access goes to the theme that is active right now."""
+
+    def __getattr__(self, name):
+        return getattr(_active.get(), name)
+
+
+T = _ActiveTheme()
 
 
 def style_figure(fig: go.Figure, **layout) -> go.Figure:
@@ -152,3 +198,14 @@ def money_axis(fig: go.Figure, low: float, high: float, currency: str, axis: str
     text = [money(v, currency, compact=True) if abs(v) >= 10_000 else money(v, currency) for v in ticks]
     getattr(fig, f"update_{axis}axes")(tickmode="array", tickvals=ticks, ticktext=text)
     return fig
+
+
+def themed(callback):
+    """Run a Dash callback whose first argument is the filters store under the theme stored in it."""
+    import functools
+
+    @functools.wraps(callback)
+    def wrapper(store, *args):
+        with use_theme((store or {}).get("theme")):
+            return callback(store, *args)
+    return wrapper

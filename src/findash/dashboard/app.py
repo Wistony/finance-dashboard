@@ -7,9 +7,10 @@ import pandas as pd
 from dash import Dash, Input, Output, State, dcc, html
 
 from ..pipeline import Dataset
-from .filters import filter_bar, resolve_period
+from .filters import _segmented, filter_bar, resolve_period
 from .pages import PAGES
-from .theme import T
+from .theme import DEFAULT_THEME, THEME_LABELS, get_theme
+
 
 def _quality_badge(data: Dataset) -> html.Div:
     errors = [i for i in data.report.issues if i.severity == "error"]
@@ -21,6 +22,15 @@ def _quality_badge(data: Dataset) -> html.Div:
         html.Div(f"Помилок: {len(errors)}, попереджень: {len(warnings)}"),
         html.Ul([html.Li(i.message) for i in errors + warnings], className="mb-0 ps-3"),
     ])
+
+
+def _theme_switch() -> dbc.RadioItems:
+    """Editorial or clean look; remembered in the browser between visits."""
+    switch = _segmented("f-theme", [{"label": v, "value": k} for k, v in THEME_LABELS.items()],
+                        DEFAULT_THEME, "seg-theme")
+    switch.persistence = True
+    switch.persistence_type = "local"
+    return switch
 
 
 def create_app(data: Dataset) -> Dash:
@@ -36,16 +46,24 @@ def create_app(data: Dataset) -> Dash:
             dbc.NavLink(page.TITLE, href=path, active="exact") for path, page in PAGES.items()
         ]),
         html.Div(className="sidebar-foot", children=[
-            html.Div(f"Дані: {first:%d.%m.%Y} - {last:%d.%m.%Y}"),
+            html.Div("Стиль", className="sidebar-label"),
+            _theme_switch(),
+            html.Div(f"Дані: {first:%d.%m.%Y} - {last:%d.%m.%Y}", className="mt-3"),
             _quality_badge(data),
         ]),
     ])
-    app.layout = html.Div(className=f"app theme-{T.name}", style=T.css_vars(), children=[
+    default = get_theme(DEFAULT_THEME)
+    app.layout = html.Div(id="app-root", className=f"app theme-{default.name}", style=default.css_vars(), children=[
         dcc.Location(id="url"),
         sidebar,
         html.Main(className="content", children=[filter_bar(tx, one_off_names),
                                                  html.Div(id="page", className="page")]),
     ])
+
+    @app.callback(Output("app-root", "className"), Output("app-root", "style"), Input("f-theme", "value"))
+    def apply_theme(name):
+        theme = get_theme(name)
+        return f"app theme-{theme.name}", theme.css_vars()
 
     @app.callback(Output("f-period-text", "children"), Output("f-dates-wrap", "className"),
                   Output("f-period-text", "className"), Input("filters", "data"), Input("f-preset", "value"))
@@ -69,12 +87,12 @@ def create_app(data: Dataset) -> Dash:
     @app.callback(Output("filters", "data"),
                   Input("f-preset", "value"), Input("f-dates", "start_date"), Input("f-dates", "end_date"),
                   Input("f-categories", "value"), Input("f-wallets", "value"),
-                  Input("f-currency", "value"), Input("f-one-offs", "value"))
-    def collect_filters(preset, d_start, d_end, categories, wallets, currency, one_offs):
+                  Input("f-currency", "value"), Input("f-one-offs", "value"), Input("f-theme", "value"))
+    def collect_filters(preset, d_start, d_end, categories, wallets, currency, one_offs, theme):
         start, end = resolve_period("custom" if d_start and d_end else preset, last, first, d_start, d_end)
         return {"start": start.isoformat(), "end": end.isoformat(), "categories": categories or [],
                 "wallets": wallets or [], "currency": currency, "exclude_one_offs": bool(one_offs),
-                "last_date": pd.Timestamp(last).isoformat()}
+                "last_date": pd.Timestamp(last).isoformat(), "theme": theme or DEFAULT_THEME}
 
     @app.callback(Output("page", "children"), Input("url", "pathname"))
     def route(path):
