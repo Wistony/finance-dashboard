@@ -128,13 +128,13 @@ def test_three_month_savings_rate_weights_by_income():
     assert st["avg3"].iloc[2] == pytest.approx(600 / 2100)
 
 
-def test_savings_axis_is_cut_for_extreme_months():
+def test_savings_axis_shows_extreme_months_in_full():
     table = pd.DataFrame({"month": pd.date_range("2024-01-01", periods=2, freq="MS"),
                           "income": [1000.0, 100.0], "net": [500.0, -500.0]})
     table["savings_rate"] = table["net"] / table["income"]
     fig = ov.savings_figure(ov.savings_table(table), None)
-    assert fig.layout.yaxis.range[0] == pytest.approx(-1.05)
-    assert "обрізано" in fig.layout.annotations[0].text
+    assert fig.layout.yaxis.range is None  # autorange: -500% is drawn where it is
+    assert not fig.layout.annotations
 
 
 def test_top_categories_with_change(tmp_path):

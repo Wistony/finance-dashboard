@@ -292,13 +292,6 @@ def savings_figure(st: pd.DataFrame, partial_month: pd.Timestamp | None) -> go.F
                         customdata=[fmt.percent(None if pd.isna(v) else v) for v in st["avg3"]],
                         hovertemplate="%{customdata}")
     fig.update_layout(hovermode="x unified")
-    # A month with almost no income can show -500%: keep the axis readable and say so.
-    low = shown["savings_rate"].min()
-    if low < -1:
-        fig.update_yaxes(range=[-1.05, max(1.0, shown["savings_rate"].max()) + 0.05])
-        fig.add_annotation(text="нижче -100% обрізано, точне значення - у підказці",
-                           x=1, xref="paper", y=1, yref="paper", yanchor="bottom", xanchor="right",
-                           showarrow=False, font={"size": 11, "color": COLORS["text"]})
     fig.update_yaxes(tickformat=".0%", zeroline=True)
     fig.update_xaxes(tickangle=0, nticks=7)
     if len(x) < 6:
