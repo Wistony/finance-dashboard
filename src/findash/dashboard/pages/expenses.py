@@ -18,19 +18,11 @@ from dash import Input, Output, State, ctx, dcc, html, no_update
 from ...metrics import by_category, category_change, category_month, previous_period, totals
 from ..filters import Filters
 from ..fmt import money, percent
-from ..theme import T, money_axis
+from ..theme import T, money_axis, themed
 
 TITLE = "Витрати"
 
-# Colors come from the theme: expense hue for magnitude, less <-> more for the change vs before.
-BLUE = T.expense
-RED = T.more
-LESS = T.less
-MUTED = T.muted
-TEXT = T.text
-TEXT_2 = T.text_2
-GRID = T.grid
-SEQUENTIAL = T.sequential()
+# Colors come from the active theme (T): expense hue for magnitude, less <-> more for the change.
 MONTHS_UA = ["січ", "лют", "бер", "квіт", "трав", "черв", "лип", "серп", "вер", "жовт", "лист", "груд"]
 TOP_CHANGES = 10
 MAX_TABLE_ROWS = 200
@@ -43,8 +35,8 @@ def month_label(month: pd.Timestamp) -> str:
 
 def _layout_base(**kw) -> dict:
     base = dict(margin=dict(l=8, r=8, t=8, b=8), paper_bgcolor=T.surface, plot_bgcolor=T.surface,
-                font=dict(family=T.font, size=12, color=TEXT),
-                hoverlabel=dict(bgcolor=T.surface, bordercolor=T.border, font=dict(color=TEXT, family=T.font)),
+                font=dict(family=T.font, size=12, color=T.text),
+                hoverlabel=dict(bgcolor=T.surface, bordercolor=T.border, font=dict(color=T.text, family=T.font)),
                 showlegend=False, dragmode=False, separators=",\u00a0",
                 template="plotly_dark" if T.dark else "plotly_white")
     base.update(kw)
@@ -53,7 +45,7 @@ def _layout_base(**kw) -> dict:
 
 def empty_figure(message: str, height: int = 200) -> go.Figure:
     fig = go.Figure(layout=_layout_base(height=height, xaxis=dict(visible=False), yaxis=dict(visible=False)))
-    fig.add_annotation(text=message, showarrow=False, font=dict(color=TEXT_2, size=13))
+    fig.add_annotation(text=message, showarrow=False, font=dict(color=T.text_2, size=13))
     return fig
 
 
@@ -71,13 +63,13 @@ def category_bars(cats: pd.DataFrame, currency: str, selected: str | None = None
     if cats.empty:
         return empty_figure("Немає витрат за вибраний період")
     cats = cats.iloc[::-1]  # largest on top
-    colors = [BLUE if not selected or c == selected else MUTED for c in cats["category"]]
+    colors = [T.expense if not selected or c == selected else T.muted for c in cats["category"]]
     labels = [f"{money(a, currency, compact=True)} · {percent(s)}" for a, s in zip(cats["amount"], cats["share"])]
     hover = [f"<b>{c}</b><br>{money(a, currency)} · {percent(s)} витрат<br>Транзакцій: {n}"
              for c, a, s, n in zip(cats["category"], cats["amount"], cats["share"], cats["transactions"])]
     fig = go.Figure(go.Bar(
         x=cats["amount"], y=cats["category"], orientation="h", marker=dict(color=colors, cornerradius=2),
-        text=labels, textposition="outside", cliponaxis=False, textfont=dict(color=TEXT_2, size=11),
+        text=labels, textposition="outside", cliponaxis=False, textfont=dict(color=T.text_2, size=11),
         customdata=cats["category"], hovertext=hover, hoverinfo="text"))
     fig.update_layout(_layout_base(height=max(220, 26 * len(cats) + 20), bargap=0.4,
                                    margin=dict(l=8, r=110, t=4, b=4)))
@@ -91,7 +83,7 @@ def change_bars(change: pd.DataFrame, currency: str, top: int = TOP_CHANGES) -> 
     if change.empty:
         return empty_figure("Без змін проти попереднього періоду")
     change = change.iloc[::-1]
-    colors = [RED if v > 0 else LESS for v in change["change"]]
+    colors = [T.more if v > 0 else T.less for v in change["change"]]
     labels = [("+" if v > 0 else "") + money(v, currency, compact=True) for v in change["change"]]
     hover = [f"<b>{c}</b><br>Зараз: {money(cur, currency)}<br>Раніше: {money(prev, currency)}<br>"
              f"Різниця: {lab}" for c, cur, prev, lab in
@@ -99,7 +91,7 @@ def change_bars(change: pd.DataFrame, currency: str, top: int = TOP_CHANGES) -> 
     span = change["change"].abs().max()
     fig = go.Figure(go.Bar(
         x=change["change"], y=change["category"], orientation="h", marker=dict(color=colors, cornerradius=2),
-        text=labels, textposition="outside", cliponaxis=False, textfont=dict(color=TEXT_2, size=11),
+        text=labels, textposition="outside", cliponaxis=False, textfont=dict(color=T.text_2, size=11),
         customdata=change["category"], hovertext=hover, hoverinfo="text"))
     fig.update_layout(_layout_base(height=max(220, 26 * len(change) + 40), bargap=0.4,
                                    margin=dict(l=8, r=70, t=4, b=4)))
@@ -122,7 +114,7 @@ def heatmap(matrix: pd.DataFrame, currency: str, partial_month: pd.Timestamp | N
     text = [[money(v, currency, compact=True).replace("\u00a0грн", "") if v else "" for v in row] for row in z]
     fig = go.Figure(go.Heatmap(
         z=z, x=x, y=cats, customdata=[[m.isoformat() for m in months]] * len(cats),
-        colorscale=[[i / (len(SEQUENTIAL) - 1), c] for i, c in enumerate(SEQUENTIAL)],
+        colorscale=[[i / (len(T.sequential()) - 1), c] for i, c in enumerate(T.sequential())],
         hovertext=hover, hoverinfo="text", xgap=2, ygap=2, showscale=False,
         text=text if show_text else None, texttemplate="%{text}" if show_text else None,
         textfont=dict(size=10)))
@@ -138,17 +130,17 @@ def category_months(rows: pd.DataFrame, category: str, currency: str, months: li
     if sel.empty or not months:
         return empty_figure("Немає витрат у цій категорії за період")
     series = sel.groupby("month")[f"amount_{currency}"].sum().abs().reindex(months, fill_value=0.0)
-    colors = [BLUE if selected_month is None or m == selected_month else MUTED for m in series.index]
+    colors = [T.expense if selected_month is None or m == selected_month else T.muted for m in series.index]
     fig = go.Figure(go.Bar(
         x=[month_label(m) for m in series.index], y=series.values, marker=dict(color=colors, cornerradius=2),
         customdata=[m.isoformat() for m in series.index],
         hovertext=[f"{month_label(m)}: {money(v, currency)}" for m, v in series.items()], hoverinfo="text"))
     avg = series.mean()
-    fig.add_hline(y=avg, line=dict(color=TEXT_2, width=1, dash="dot"),
+    fig.add_hline(y=avg, line=dict(color=T.text_2, width=1, dash="dot"),
                   annotation_text=f"в середньому {money(avg, currency, compact=True)}",
-                  annotation_position="top left", annotation_font=dict(size=11, color=TEXT_2))
+                  annotation_position="top left", annotation_font=dict(size=11, color=T.text_2))
     fig.update_layout(_layout_base(height=220, bargap=0.3, margin=dict(l=8, r=8, t=8, b=8)))
-    fig.update_yaxes(gridcolor=GRID, zeroline=False, tickfont=dict(color=TEXT_2, size=11))
+    fig.update_yaxes(gridcolor=T.grid, zeroline=False, tickfont=dict(color=T.text_2, size=11))
     money_axis(fig, 0.0, float(series.max()), currency)
     fig.update_xaxes(ticks="", tickangle=0 if len(months) <= 18 else -45)
     return fig
@@ -291,6 +283,7 @@ def register(app, data):
                   Output("expenses-heatmap", "figure"), Output("expenses-heatmap-note", "children"),
                   Output("expenses-drill-category", "options"),
                   Input("filters", "data"), Input("expenses-drill-category", "value"))
+    @themed
     def update_overview(store, selected):
         if not store:
             return (no_update,) * 7
@@ -339,6 +332,7 @@ def register(app, data):
                   Output("expenses-drill-month-label", "children"),
                   Input("filters", "data"), Input("expenses-drill-category", "value"),
                   Input("expenses-drill-month", "data"), Input("expenses-sort", "value"))
+    @themed
     def update_drill(store, category, month, sort):
         if not store:
             return no_update, no_update, no_update

@@ -5,6 +5,7 @@ import pandas as pd
 from conftest import make_settings
 from findash.dashboard.filters import Filters
 from findash.dashboard.pages import expenses
+from findash.dashboard.theme import T
 from findash.metrics import by_category, category_change, category_month
 from findash.pipeline import build
 
@@ -31,7 +32,7 @@ def test_category_bars_largest_on_top_and_clickable(tmp_path):
     bar = fig.data[0]
     assert list(bar.y) == ["Taxi", "Food"]          # plotly draws bottom-up, so Food is on top
     assert list(bar.customdata) == ["Taxi", "Food"]
-    assert bar.marker.color[0] == expenses.BLUE and bar.marker.color[1] == expenses.MUTED
+    assert bar.marker.color[0] == T.expense and bar.marker.color[1] == T.muted
 
 
 def test_change_bars_color_by_direction(tmp_path):
@@ -40,7 +41,7 @@ def test_change_bars_color_by_direction(tmp_path):
     change = category_change(f.rows(tx), f.previous_rows(tx), "uah")
     bar = expenses.change_bars(change, "uah").data[0]
     colors = dict(zip(bar.y, bar.marker.color))
-    assert colors == {"Food": expenses.RED, "Taxi": expenses.RED}
+    assert colors == {"Food": T.more, "Taxi": T.more}
 
 
 def test_heatmap_marks_partial_month(tmp_path):
