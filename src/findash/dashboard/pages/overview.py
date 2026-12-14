@@ -78,6 +78,40 @@ def change(now: float | None, before: float | None) -> float | None:
     return now / before - 1
 
 
+def expense_only(f: Filters, tx: pd.DataFrame) -> bool:
+    """True when the category filter leaves no income at all (e.g. only "Transport").
+
+    Then income, net and savings rate of the selection mean nothing (net is just
+    minus the expenses), so the page switches to an expense view.
+    """
+    if not f.categories:
+        return False
+    picked = filter_tx(tx, categories=f.categories)
+    return not (picked["kind"] == "income").any()
+
+
+@dataclass
+class Shares:
+    """The selected categories against everything in the same period, wallets and one-off switch."""
+    expense: float
+    all_expense: float
+    income: float
+
+    @property
+    def of_expenses(self) -> float | None:
+        return self.expense / self.all_expense if self.all_expense else None
+
+    @property
+    def of_income(self) -> float | None:
+        return self.expense / self.income if self.income else None
+
+
+def shares(f: Filters, tx: pd.DataFrame, start, end) -> Shares:
+    picked = totals(filter_tx(tx, start, end, f.categories, f.wallets, f.exclude_one_offs), f.currency)
+    everything = totals(filter_tx(tx, start, end, None, f.wallets, f.exclude_one_offs), f.currency)
+    return Shares(picked.expense, everything.expense, everything.income)
+
+
 def month_label(ts: pd.Timestamp, with_year: bool = True) -> str:
     return f"{MONTHS[ts.month - 1]} {ts.year}" if with_year else MONTHS[ts.month - 1]
 
@@ -151,6 +185,33 @@ def kpi_cards(c: Comparison, currency: str) -> list:
     return cards
 
 
+def _share_delta(now: float | None, before: float | None) -> html.Span:
+    """Change of a share in percentage points; for spending a bigger share is worse."""
+    if now is None or before is None:
+        return _delta("немає даних для порівняння")
+    pp = round((now - before) * 100)
+    if pp == 0:
+        return _delta("без змін")
+    return _delta(f"{'+' if pp > 0 else ''}{pp} п.п.", pp < 0, pp > 0)
+
+
+def expense_kpi_cards(c: Comparison, now: Shares, before: Shares | None, currency: str,
+                      monthly_avg: float | None, full_months: int) -> list:
+    prev = c.previous
+    return [
+        _card("Витрати на вибрані категорії", fmt.money(c.current.expense, currency, compact=True),
+              _money_delta(c.current.expense, prev.expense if prev else None, currency, up_is_good=False),
+              "", "overview-kpi-expense"),
+        _card("Частка від усіх витрат", fmt.percent(now.of_expenses),
+              _share_delta(now.of_expenses, before.of_expenses if before else None), "", "overview-kpi-share"),
+        _card("Частка від усього доходу", fmt.percent(now.of_income),
+              _share_delta(now.of_income, before.of_income if before else None), "", "overview-kpi-income-share"),
+        _card("У середньому за місяць", fmt.money(monthly_avg, currency, compact=True),
+              _delta(f"за {full_months} повн. міс." if full_months else "немає повних місяців"),
+              "", "overview-kpi-avg"),
+    ]
+
+
 # ---------------------------------------------------------------- monthly chart
 
 def monthly_table(rows: pd.DataFrame, currency: str) -> pd.DataFrame:
@@ -180,8 +241,18 @@ def monthly_title(table: pd.DataFrame, partial_month: pd.Timestamp | None) -> st
     return f"Витрати перевищили доходи в {negative} з {n} повних місяців"
 
 
+def expense_monthly_title(table: pd.DataFrame, partial_month: pd.Timestamp | None, currency: str) -> str:
+    full = table if partial_month is None else table[table["month"] != partial_month]
+    if full.empty:
+        return "Витрати на вибрані категорії по місяцях"
+    top = full.loc[full["expense"].idxmax()]
+    return (f"Витрати на вибрані категорії: найбільше в {month_label(top.month)} "
+            f"({fmt.money(top.expense, currency)})")
+
+
 def monthly_figure(table: pd.DataFrame, currency: str, partial_month: pd.Timestamp | None,
-                   last_date: pd.Timestamp) -> go.Figure:
+                   last_date: pd.Timestamp, expense_mode: bool = False) -> go.Figure:
+    """Income vs expenses with a net line; in expense mode only the expense bars."""
     fig = go.Figure()
     if table.empty:
         fig.add_annotation(text="Немає доходів і витрат за вибраний період", showarrow=False,
@@ -197,9 +268,10 @@ def monthly_figure(table: pd.DataFrame, currency: str, partial_month: pd.Timesta
     def custom(values):
         return [fmt.money(v, currency) for v in values]
 
-    fig.add_bar(name="Доходи", x=x, y=table["income"], offsetgroup="income",
-                marker={"color": COLORS["income"], "pattern": pattern},
-                customdata=custom(table["income"]), hovertemplate="%{customdata}")
+    if not expense_mode:
+        fig.add_bar(name="Доходи", x=x, y=table["income"], offsetgroup="income",
+                    marker={"color": COLORS["income"], "pattern": pattern},
+                    customdata=custom(table["income"]), hovertemplate="%{customdata}")
     regular = table["expense"] - table["one_off"]
     fig.add_bar(name="Витрати", x=x, y=regular, offsetgroup="expense",
                 marker={"color": COLORS["expense"], "pattern": pattern},
@@ -208,9 +280,11 @@ def monthly_figure(table: pd.DataFrame, currency: str, partial_month: pd.Timesta
         fig.add_bar(name="з них разові", x=x, y=table["one_off"], base=regular, offsetgroup="expense",
                     marker={"color": COLORS["one_off"], "pattern": pattern},
                     customdata=custom(table["one_off"]), hovertemplate="%{customdata}")
-    fig.add_scatter(name="Нетто", x=x, y=table["net"], mode="lines+markers",
-                    line={"color": COLORS["net"], "width": 2}, marker={"size": 8, "line": {"color": T.surface, "width": 2}},
-                    customdata=custom(table["net"]), hovertemplate="%{customdata}")
+    if not expense_mode:
+        fig.add_scatter(name="Нетто", x=x, y=table["net"], mode="lines+markers",
+                        line={"color": COLORS["net"], "width": 2},
+                        marker={"size": 8, "line": {"color": T.surface, "width": 2}},
+                        customdata=custom(table["net"]), hovertemplate="%{customdata}")
     if any(is_partial):
         fig.add_annotation(x=x[-1], y=1, yref="paper", yanchor="bottom", showarrow=False,
                            text=f"по {pd.Timestamp(last_date):%d.%m}", font={"size": 11, "color": COLORS["text"]})
@@ -219,7 +293,10 @@ def monthly_figure(table: pd.DataFrame, currency: str, partial_month: pd.Timesta
         pad = (6 - len(x)) / 2
         fig.update_xaxes(range=[-0.5 - pad, len(x) - 0.5 + pad])
     fig.update_yaxes(title=None)
-    money_axis(fig, min(0.0, table["net"].min()), max(table["income"].max(), table["expense"].max()), currency)
+    if expense_mode:
+        money_axis(fig, 0.0, table["expense"].max(), currency)
+    else:
+        money_axis(fig, min(0.0, table["net"].min()), max(table["income"].max(), table["expense"].max()), currency)
     return _style(fig)
 
 
@@ -227,7 +304,10 @@ def _style(fig: go.Figure, height: int = 360) -> go.Figure:
     return style_figure(fig, height=height, margin={"l": 10, "r": 10, "t": 30, "b": 10})
 
 
-def table_view(table: pd.DataFrame, currency: str, partial_month: pd.Timestamp | None) -> html.Table:
+def table_view(table: pd.DataFrame, currency: str, partial_month: pd.Timestamp | None,
+               expense_mode: bool = False) -> html.Table:
+    if expense_mode:
+        return _expense_table_view(table, currency, partial_month)
     head = html.Thead(html.Tr([html.Th("Місяць"), html.Th("Доходи"), html.Th("Витрати"),
                                html.Th("з них разові"), html.Th("Нетто"), html.Th("Норма")]))
     body = html.Tbody([
@@ -240,6 +320,66 @@ def table_view(table: pd.DataFrame, currency: str, partial_month: pd.Timestamp |
         ]) for r in table.itertuples()
     ])
     return html.Table([head, body], className="table table-sm overview-table")
+
+
+def _expense_table_view(table: pd.DataFrame, currency: str, partial_month: pd.Timestamp | None) -> html.Table:
+    head = html.Thead(html.Tr([html.Th("Місяць"), html.Th("Витрати"), html.Th("з них разові"),
+                               html.Th("Частка від усіх витрат")]))
+    body = html.Tbody([
+        html.Tr([
+            html.Td(month_label(r.month) + (" (неповний)" if r.month == partial_month else "")),
+            html.Td(fmt.money(r.expense, currency)),
+            html.Td(fmt.money(r.one_off, currency) if r.one_off else "-"),
+            html.Td(fmt.percent(None if pd.isna(r.share) else r.share)),
+        ]) for r in table.itertuples()
+    ])
+    return html.Table([head, body], className="table table-sm overview-table")
+
+
+def share_table(table: pd.DataFrame, all_rows: pd.DataFrame, currency: str) -> pd.DataFrame:
+    """Adds "share": the selection's expenses / all expenses of the month."""
+    everything = monthly(all_rows, currency)
+    total = table["month"].map(dict(zip(everything["month"], everything["expense"]))) if not everything.empty \
+        else pd.Series(float("nan"), index=table.index)
+    return table.assign(share=table["expense"] / total.where(total > 0))
+
+
+def share_title(table: pd.DataFrame, partial_month: pd.Timestamp | None) -> str:
+    full = table if partial_month is None else table[table["month"] != partial_month]
+    full = full.dropna(subset=["share"])
+    if len(full) < 2:
+        return "Частка вибраних категорій в усіх витратах"
+    best = full.loc[full["share"].idxmax()]
+    worst = full.loc[full["share"].idxmin()]
+    return (f"Частка в усіх витратах: від {fmt.percent(worst.share)} ({month_label(worst.month)}) "
+            f"до {fmt.percent(best.share)} ({month_label(best.month)})")
+
+
+def share_figure(table: pd.DataFrame, partial_month: pd.Timestamp | None) -> go.Figure:
+    fig = go.Figure()
+    shown = table.dropna(subset=["share"]) if "share" in table else table.iloc[0:0]
+    if shown.empty:
+        fig.add_annotation(text="Немає витрат за вибраний період", showarrow=False, x=0.5, y=0.5,
+                           xref="paper", yref="paper", font={"color": COLORS["text"]})
+        fig.update_xaxes(visible=False)
+        fig.update_yaxes(visible=False)
+        return _style(fig, height=300)
+    x = [month_label(m) for m in table["month"]]
+    partial = [partial_month is not None and m == partial_month for m in table["month"]]
+    pct = [fmt.percent(None if pd.isna(v) else v) for v in table["share"]]
+    fig.add_scatter(name="Частка від усіх витрат", x=x, y=table["share"], mode="lines+markers",
+                    line={"color": COLORS["expense"], "width": 2},
+                    marker={"size": 8, "color": [T.surface if p else COLORS["expense"] for p in partial],
+                            "line": {"color": COLORS["expense"], "width": 2}},
+                    customdata=[t + (" (неповний місяць)" if p else "") for t, p in zip(pct, partial)],
+                    hovertemplate="%{customdata}")
+    fig.update_layout(hovermode="x unified", showlegend=False)
+    fig.update_yaxes(tickformat=".0%", rangemode="tozero")
+    fig.update_xaxes(tickangle=0, nticks=7)
+    if len(x) < 6:
+        pad = (6 - len(x)) / 2
+        fig.update_xaxes(range=[-0.5 - pad, len(x) - 0.5 + pad])
+    return _style(fig, height=300)
 
 
 # ---------------------------------------------------------------- savings rate
@@ -366,8 +506,22 @@ def render(store: dict | None, tx: pd.DataFrame):
     if c.partial_to is not None:
         parts.append(f"дані по {last_date:%d.%m.%Y}")
     caption = " · ".join(parts)
-    st = savings_table(table)
     top = top_categories(rows, c.previous_rows, f.currency)
+    if expense_only(f, tx):
+        caption += " · вибрано лише категорії витрат, тому доходи, нетто і норма заощаджень не показуються"
+        now = shares(f, tx, f.start, f.end)
+        before = shares(f, tx, c.prev_start, c.prev_end) if c.previous is not None else None
+        table = share_table(table, filter_tx(tx, f.start, f.end, None, f.wallets, f.exclude_one_offs), f.currency)
+        full = table if partial_month is None else table[table["month"] != partial_month]
+        avg = float(full["expense"].mean()) if len(full) else None
+        return (caption, expense_kpi_cards(c, now, before, f.currency, avg, len(full)),
+                expense_monthly_title(table, partial_month, f.currency),
+                monthly_figure(table, f.currency, partial_month, last_date, expense_mode=True),
+                table_view(table, f.currency, partial_month, expense_mode=True),
+                share_title(table, partial_month), share_figure(table, partial_month),
+                "Вибрані категорії" if len(top) < TOP_N else f"Топ-{TOP_N} з вибраних категорій",
+                top_categories_view(top, f.currency, c.previous_rows is not None))
+    st = savings_table(table)
     return (caption, kpi_cards(c, f.currency), monthly_title(table, partial_month),
             monthly_figure(table, f.currency, partial_month, last_date),
             table_view(table, f.currency, partial_month),
