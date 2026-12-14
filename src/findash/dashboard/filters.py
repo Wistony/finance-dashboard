@@ -11,14 +11,14 @@ from dash import dcc, html
 from ..metrics import filter_tx, previous_period
 
 PRESETS = {
-    "month": "Цей місяць",
-    "3m": "Останні 3 місяці",
-    "6m": "Останні 6 місяців",
-    "12m": "Останні 12 місяців",
-    "ytd": "З початку року",
+    "month": "Місяць",
+    "3m": "3 міс",
+    "6m": "6 міс",
+    "12m": "12 міс",
+    "ytd": "Цей рік",
     "last_year": "Минулий рік",
-    "all": "Увесь час",
-    "custom": "Свій діапазон",
+    "all": "Усе",
+    "custom": "Свій період",
 }
 
 
@@ -68,45 +68,47 @@ def resolve_period(preset: str, last_date: pd.Timestamp, first_date: pd.Timestam
     return pd.Timestamp(first_date).replace(day=1), month_end
 
 
+DROPDOWN_LABELS = {"select_all": "Вибрати всі", "deselect_all": "Зняти всі", "search": "Пошук",
+                   "selected_count": "вибрано: {num_selected}"}
+
+
+def _segmented(id_: str, options: list[dict], value: str, class_name: str = "") -> dbc.RadioItems:
+    """Radio buttons drawn as one segmented control (keyboard and screen readers still see radios)."""
+    return dbc.RadioItems(id=id_, options=options, value=value, inline=True,
+                          className=f"seg {class_name}".strip(), inputClassName="btn-check",
+                          labelClassName="seg-btn", labelCheckedClassName="active")
+
+
 def filter_bar(tx: pd.DataFrame, one_off_names: list[str]) -> html.Div:
     rows = tx[tx["kind"].isin(["income", "expense"])]
     categories = sorted(rows["category"].dropna().unique())
     wallets = sorted(tx["wallet"].unique())
-    one_off_text = ("; ".join(one_off_names) if one_off_names
+    one_off_text = (", ".join(one_off_names) if one_off_names
                     else "список порожній, додай пункти в one_offs.yaml")
     return html.Div(className="filter-bar", children=[
-        dbc.Row(className="g-2 align-items-end", children=[
-            dbc.Col(md=2, children=[
-                dbc.Label("Період", className="small"),
-                dcc.Dropdown(id="f-preset", options=[{"label": v, "value": k} for k, v in PRESETS.items()],
-                             value="12m", clearable=False),
-            ]),
-            dbc.Col(md=3, children=[
-                dbc.Label("Дати", className="small"),
-                dcc.DatePickerRange(id="f-dates", display_format="DD.MM.YYYY", first_day_of_week=1,
-                                    min_date_allowed=tx["date"].min(), max_date_allowed=tx["date"].max()),
-            ]),
-            dbc.Col(md=2, children=[
-                dbc.Label("Категорії", className="small"),
-                dcc.Dropdown(id="f-categories", options=categories, multi=True, placeholder="Усі"),
-            ]),
-            dbc.Col(md=2, children=[
-                dbc.Label("Гаманці", className="small"),
-                dcc.Dropdown(id="f-wallets", options=wallets, multi=True, placeholder="Усі"),
-            ]),
-            dbc.Col(md=1, children=[
-                dbc.Label("Валюта", className="small"),
-                dbc.RadioItems(id="f-currency", options=[{"label": "UAH", "value": "uah"},
-                                                         {"label": "USD", "value": "usd"}],
-                               value="uah", inline=True),
-            ]),
-            dbc.Col(md=2, children=[
-                dbc.Switch(id="f-one-offs", label="Без разових витрат", value=False),
-            ]),
+        html.Div(className="filter-row", children=[
+            _segmented("f-preset", [{"label": v, "value": k} for k, v in PRESETS.items()], "12m",
+                       "seg-period"),
+            html.Div(id="f-period-text", className="filter-period-text"),
+            html.Div(id="f-dates-wrap", className="filter-dates", children=dcc.DatePickerRange(
+                id="f-dates", display_format="DD.MM.YYYY", first_day_of_week=1,
+                min_date_allowed=tx["date"].min(), max_date_allowed=tx["date"].max())),
+            html.Div(className="filter-spacer"),
+            _segmented("f-currency", [{"label": "UAH", "value": "uah"}, {"label": "USD", "value": "usd"}],
+                       "uah", "seg-currency"),
         ]),
-        # Max asked for the list of one-offs to be visible next to the toggle, not hidden.
-        html.Div(className="small text-muted mt-1", children=[
-            html.Strong(f"Разові витрати ({len(one_off_names)}): "), one_off_text,
+        html.Div(className="filter-row", children=[
+            html.Div(className="filter-select", children=dcc.Dropdown(
+                id="f-categories", options=categories, multi=True, placeholder="Усі категорії",
+                labels=DROPDOWN_LABELS, maxHeight=360)),
+            html.Div(className="filter-select", children=dcc.Dropdown(
+                id="f-wallets", options=wallets, multi=True, placeholder="Усі гаманці",
+                labels=DROPDOWN_LABELS, maxHeight=360)),
+            # Max asked for the list of one-offs to be visible next to the toggle, not hidden.
+            html.Div(className="filter-oneoff", children=[
+                dbc.Switch(id="f-one-offs", label=f"Без разових витрат ({len(one_off_names)})", value=False),
+                html.Div(one_off_text, className="filter-oneoff-list", title=one_off_text),
+            ]),
         ]),
         dcc.Store(id="filters"),
     ])
