@@ -18,17 +18,19 @@ from dash import Input, Output, State, ctx, dcc, html, no_update
 from ...metrics import by_category, category_change, category_month, previous_period, totals
 from ..filters import Filters
 from ..fmt import money, percent
+from ..theme import T, money_axis
 
 TITLE = "Витрати"
 
-# Colors: one hue for magnitude, blue <-> red for "less / more than before" (dataviz reference palette).
-BLUE = "#257de0"
-RED = "#ec4647"
-MUTED = "#b6d5f8"
-TEXT = "#1f2328"
-TEXT_2 = "#59636e"
-GRID = "#eceef1"
-SEQUENTIAL = ["#f4f8fd", "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
+# Colors come from the theme: expense hue for magnitude, less <-> more for the change vs before.
+BLUE = T.expense
+RED = T.more
+LESS = T.less
+MUTED = T.muted
+TEXT = T.text
+TEXT_2 = T.text_2
+GRID = T.grid
+SEQUENTIAL = T.sequential()
 MONTHS_UA = ["січ", "лют", "бер", "квіт", "трав", "черв", "лип", "серп", "вер", "жовт", "лист", "груд"]
 TOP_CHANGES = 10
 MAX_TABLE_ROWS = 200
@@ -40,10 +42,11 @@ def month_label(month: pd.Timestamp) -> str:
 
 
 def _layout_base(**kw) -> dict:
-    base = dict(margin=dict(l=8, r=8, t=8, b=8), paper_bgcolor="white", plot_bgcolor="white",
-                font=dict(family="system-ui, -apple-system, 'Segoe UI', sans-serif", size=12, color=TEXT),
-                hoverlabel=dict(bgcolor="white", bordercolor=GRID, font=dict(color=TEXT)), showlegend=False,
-                dragmode=False, separators=",\u00a0")
+    base = dict(margin=dict(l=8, r=8, t=8, b=8), paper_bgcolor=T.surface, plot_bgcolor=T.surface,
+                font=dict(family=T.font, size=12, color=TEXT),
+                hoverlabel=dict(bgcolor=T.surface, bordercolor=T.border, font=dict(color=TEXT, family=T.font)),
+                showlegend=False, dragmode=False, separators=",\u00a0",
+                template="plotly_dark" if T.dark else "plotly_white")
     base.update(kw)
     return base
 
@@ -73,10 +76,10 @@ def category_bars(cats: pd.DataFrame, currency: str, selected: str | None = None
     hover = [f"<b>{c}</b><br>{money(a, currency)} · {percent(s)} витрат<br>Транзакцій: {n}"
              for c, a, s, n in zip(cats["category"], cats["amount"], cats["share"], cats["transactions"])]
     fig = go.Figure(go.Bar(
-        x=cats["amount"], y=cats["category"], orientation="h", marker=dict(color=colors, cornerradius=4),
+        x=cats["amount"], y=cats["category"], orientation="h", marker=dict(color=colors, cornerradius=2),
         text=labels, textposition="outside", cliponaxis=False, textfont=dict(color=TEXT_2, size=11),
         customdata=cats["category"], hovertext=hover, hoverinfo="text"))
-    fig.update_layout(_layout_base(height=max(220, 26 * len(cats) + 20), bargap=0.25,
+    fig.update_layout(_layout_base(height=max(220, 26 * len(cats) + 20), bargap=0.4,
                                    margin=dict(l=8, r=110, t=4, b=4)))
     fig.update_xaxes(visible=False, range=[0, cats["amount"].max() * 1.02])
     fig.update_yaxes(automargin=True, ticks="", tickfont=dict(size=12))
@@ -88,19 +91,19 @@ def change_bars(change: pd.DataFrame, currency: str, top: int = TOP_CHANGES) -> 
     if change.empty:
         return empty_figure("Без змін проти попереднього періоду")
     change = change.iloc[::-1]
-    colors = [RED if v > 0 else BLUE for v in change["change"]]
+    colors = [RED if v > 0 else LESS for v in change["change"]]
     labels = [("+" if v > 0 else "") + money(v, currency, compact=True) for v in change["change"]]
     hover = [f"<b>{c}</b><br>Зараз: {money(cur, currency)}<br>Раніше: {money(prev, currency)}<br>"
              f"Різниця: {lab}" for c, cur, prev, lab in
              zip(change["category"], change["current"], change["previous"], labels)]
     span = change["change"].abs().max()
     fig = go.Figure(go.Bar(
-        x=change["change"], y=change["category"], orientation="h", marker=dict(color=colors, cornerradius=4),
+        x=change["change"], y=change["category"], orientation="h", marker=dict(color=colors, cornerradius=2),
         text=labels, textposition="outside", cliponaxis=False, textfont=dict(color=TEXT_2, size=11),
         customdata=change["category"], hovertext=hover, hoverinfo="text"))
-    fig.update_layout(_layout_base(height=max(220, 26 * len(change) + 40), bargap=0.25,
+    fig.update_layout(_layout_base(height=max(220, 26 * len(change) + 40), bargap=0.4,
                                    margin=dict(l=8, r=70, t=4, b=4)))
-    fig.update_xaxes(range=[-span * 1.35, span * 1.35], zeroline=True, zerolinecolor="#8c959f",
+    fig.update_xaxes(range=[-span * 1.35, span * 1.35], zeroline=True, zerolinecolor=T.axis,
                      zerolinewidth=1, showgrid=False, showticklabels=False)
     fig.update_yaxes(automargin=True, ticks="")
     return fig
@@ -137,7 +140,7 @@ def category_months(rows: pd.DataFrame, category: str, currency: str, months: li
     series = sel.groupby("month")[f"amount_{currency}"].sum().abs().reindex(months, fill_value=0.0)
     colors = [BLUE if selected_month is None or m == selected_month else MUTED for m in series.index]
     fig = go.Figure(go.Bar(
-        x=[month_label(m) for m in series.index], y=series.values, marker=dict(color=colors, cornerradius=4),
+        x=[month_label(m) for m in series.index], y=series.values, marker=dict(color=colors, cornerradius=2),
         customdata=[m.isoformat() for m in series.index],
         hovertext=[f"{month_label(m)}: {money(v, currency)}" for m, v in series.items()], hoverinfo="text"))
     avg = series.mean()
@@ -145,8 +148,8 @@ def category_months(rows: pd.DataFrame, category: str, currency: str, months: li
                   annotation_text=f"в середньому {money(avg, currency, compact=True)}",
                   annotation_position="top left", annotation_font=dict(size=11, color=TEXT_2))
     fig.update_layout(_layout_base(height=220, bargap=0.3, margin=dict(l=8, r=8, t=8, b=8)))
-    fig.update_yaxes(gridcolor=GRID, zeroline=False, tickfont=dict(color=TEXT_2, size=11),
-                     tickformat=",.0f")
+    fig.update_yaxes(gridcolor=GRID, zeroline=False, tickfont=dict(color=TEXT_2, size=11))
+    money_axis(fig, 0.0, float(series.max()), currency)
     fig.update_xaxes(ticks="", tickangle=0 if len(months) <= 18 else -45)
     return fig
 
@@ -238,6 +241,7 @@ def _card(title: str, hint: str, body) -> html.Div:
 
 def layout():
     return html.Div(id="expenses-body", children=[
+        html.H1("Витрати", className="page-title mb-3"),
         html.Div(id="expenses-kpis"),
         dbc.Row(className="g-3 mb-3", children=[
             dbc.Col(lg=6, children=_card("Витрати за категоріями", "клік по категорії - деталізація",
@@ -254,7 +258,8 @@ def layout():
         _card("Деталізація", "", html.Div([
             dbc.Row(className="g-2 align-items-end mb-2", children=[
                 dbc.Col(md=4, children=[dbc.Label("Категорія", className="small mb-0"),
-                                        dcc.Dropdown(id="expenses-drill-category", placeholder="Вибери категорію")]),
+                                        dcc.Dropdown(id="expenses-drill-category", placeholder="Вибери категорію",
+                                                     labels={"search": "Пошук"})]),
                 dbc.Col(md="auto", children=html.Div(id="expenses-drill-month-label", className="small")),
                 dbc.Col(md="auto", children=dbc.Button("Увесь період", id="expenses-drill-reset", size="sm",
                                                        color="secondary", outline=True)),
@@ -299,7 +304,7 @@ def register(app, data):
             p_start, p_end = previous_period(f.start, f.end)
             change_fig = change_bars(category_change(rows, prev, f.currency), f.currency)
             caption = (f"Попередній період: {p_start:%d.%m.%Y} - {p_end:%d.%m.%Y}. "
-                       f"Червоне - витратили більше, синє - менше. Топ-{TOP_CHANGES} за розміром зміни.")
+                       f"Праворуч - витратили більше, ліворуч - менше. Топ-{TOP_CHANGES} за розміром зміни.")
         matrix = category_month(rows, f.currency)
         partial = last.replace(day=1) if last is not None and f.end > last else None
         if partial is not None and not matrix.empty and partial in matrix.columns:
