@@ -96,7 +96,9 @@ def _overlap_card(rec, currency: str) -> html.Div:
     why = [
         html.Div(f"{d['bundle']} ({money(d['bundle_price'], currency)}, оплата {d['bundle_date']:%d.%m.%Y}) "
                  f"уже включає {rec.item}, але {rec.item} оплачено окремо {d['service_date']:%d.%m.%Y} "
-                 f"({money(rec.saving, currency)})."),
+                 f"({money(d.get('service_price', rec.saving), currency)}"
+                 + (f", оплата раз на {d['months']} міс., тобто {money(rec.saving, currency)}/міс"
+                    if d.get("months", 1) > 1 else "") + ")."),
         html.Div("Якщо пакет ще активний, це дубль. Якщо ти перейшов з пакета на окрему підписку, "
                  "усе гаразд, і цю пораду можна ігнорувати."),
     ]

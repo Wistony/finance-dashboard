@@ -39,6 +39,9 @@ MIN_SHARE = 0.01           # and at least 1% of the average monthly expenses
 MIN_PREVIOUS_COVERAGE = 0.5  # the previous period must be covered by data at least by half
 MIN_BASELINE_MONTHS = 0.5  # share of baseline months with spending, else the item is "new"
 OVERLAP_DAYS = 62          # a bundle and a service it includes paid within this many days = both active
+YEAR_DAYS = 366
+BILLING_MONTHS = (1, 3, 6, 12)  # billing periods a subscription can have
+MAX_PAYMENT_GAP_DAYS = 400  # a longer gap between payments is a break, not a yearly plan
 MIN_PERIOD_DAYS = 85       # about 3 months: one month alone is too noisy to compare
 
 
@@ -105,9 +108,15 @@ def covered_days(start, end, first_date, last_date) -> int:
 def baseline_period(start, end) -> tuple[pd.Timestamp, pd.Timestamp]:
     """Same span a year earlier for periods up to a year, else the same length right before."""
     start, end = pd.Timestamp(start), pd.Timestamp(end)
-    if end - start <= pd.Timedelta(days=366):
+    if end - start <= pd.Timedelta(days=YEAR_DAYS):
         return start - pd.DateOffset(years=1), end - pd.DateOffset(years=1)
     return previous_period(start, end)
+
+
+def is_year_earlier(res: Savings) -> bool:
+    """True when the baseline is the same span a year earlier (periods up to a year)."""
+    b_start, b_end = res.baseline
+    return b_end - b_start <= pd.Timedelta(days=YEAR_DAYS)
 
 
 def _active_share(rows: pd.DataFrame, start, end) -> float:
@@ -177,18 +186,37 @@ def _category_drivers(cat: str, now: pd.DataFrame, before: pd.DataFrame, lab_now
     return [(str(k), float(v)) for k, v in ch.items()]
 
 
+def payment_months(dates: pd.Series) -> int:
+    """How many months one payment covers: 1 (monthly), 3, 6 or 12 (yearly).
+
+    From the median gap between payments. Gaps over ``MAX_PAYMENT_GAP_DAYS`` are breaks in the
+    subscription, not a billing period; without a usable gap the payment is taken as monthly.
+    """
+    days = pd.Series(sorted(set(pd.to_datetime(dates)))).diff().dt.days.dropna()
+    days = days[days <= MAX_PAYMENT_GAP_DAYS]
+    if days.empty:
+        return 1
+    months = float(days.median()) / DAYS_PER_MONTH
+    return min(BILLING_MONTHS, key=lambda m: abs(m - months))
+
+
 def subscription_overlaps(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
-                          currency: str, until) -> list[Recommendation]:
+                          currency: str, until, history: pd.DataFrame | None = None) -> list[Recommendation]:
     """A bundle (``includes`` in labels.csv) and a service it already includes, both paid lately.
 
-    "Lately" = within ``OVERLAP_DAYS`` before ``until``. The saving is the last price of the
-    included service. It may also be a switch from one to the other - the page says so.
+    "Lately" = within ``OVERLAP_DAYS`` before ``until``. The saving per month is the last price of
+    the included service divided by the months one payment covers (``payment_months`` over
+    ``history``, all payments up to ``until``; a yearly payment is not a monthly saving).
+    It may also be a switch from one to the other - the page says so.
     """
     if "includes" not in dictionary:
         return []
-    lab = labeled_expenses(rows, labels, dictionary)
-    lab = lab[lab["label_type"] == "subscription"].drop_duplicates(["id", "name"])
+    def subscriptions(frame):
+        lab = labeled_expenses(frame, labels, dictionary)
+        return lab[lab["label_type"] == "subscription"].drop_duplicates(["id", "name"])
+    lab = subscriptions(rows)
     until = pd.Timestamp(until).normalize()
+    all_paid = subscriptions(history[history["date"] <= until]) if history is not None else lab
     recent = lab[lab["date"] > until - pd.Timedelta(days=OVERLAP_DAYS)]
     names = dict(zip(dictionary["label"], dictionary["name"]))
     out = []
@@ -203,12 +231,14 @@ def subscription_overlaps(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: 
                 continue
             last = paid.sort_values("date").iloc[-1]
             last_bundle = bundle.sort_values("date").iloc[-1]
+            months = payment_months(all_paid[all_paid["name"] == inc_name]["date"])
             out.append(Recommendation(
                 kind="overlap", item=inc_name, level="subscription", category=last["category"],
-                saving=float(abs(last[f"amount_{currency}"])),
+                saving=float(abs(last[f"amount_{currency}"])) / months,
                 details={"bundle": row.name, "bundle_date": last_bundle["date"],
                          "bundle_price": float(abs(last_bundle[f"amount_{currency}"])),
-                         "service_date": last["date"]}))
+                         "service_date": last["date"], "service_price": float(abs(last[f"amount_{currency}"])),
+                         "months": months}))
     return out
 
 
@@ -318,7 +348,7 @@ def savings(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
         notes += new_subscriptions(now, before, labels, dictionary, currency, m_now)
 
     until = min(pd.Timestamp(end), pd.Timestamp(last_date))
-    overlaps = subscription_overlaps(now, labels, dictionary, currency, until)
+    overlaps = subscription_overlaps(now, labels, dictionary, currency, until, _expenses(rows))
     recs += overlaps
     notes = [n for n in notes if not (n.level == "subscription" and n.item in {o.item for o in overlaps})]
     ex = exchange_losses(exchanges, start, end, currency, m_now, wallets)

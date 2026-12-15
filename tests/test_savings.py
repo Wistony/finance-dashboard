@@ -135,3 +135,23 @@ def test_exchange_losses_are_a_note():
     res = _run(rows, exchanges=ex)
     [note] = [n for n in res.notes if n.kind == "exchange"]
     assert note.details["result"] == -120.0 and note.details["count"] == 1
+
+
+def test_payment_months_from_gaps_between_payments():
+    from findash.savings import payment_months
+    monthly = pd.to_datetime(["2024-01-11", "2024-02-11", "2024-03-12"])
+    assert payment_months(pd.Series(monthly)) == 1
+    assert payment_months(pd.Series(pd.to_datetime(["2023-05-01", "2024-05-02"]))) == 12
+    assert payment_months(pd.Series(pd.to_datetime(["2022-01-01", "2024-01-01"]))) == 1  # a break, not a plan
+    assert payment_months(pd.Series(pd.to_datetime(["2024-05-01"]))) == 1
+
+
+def test_yearly_service_in_a_bundle_saves_a_twelfth_per_month():
+    rows = [("b1", "2024-11-08", "expense", "Services", -700.0),
+            ("n0", "2023-12-01", "expense", "Services", -1200.0),
+            ("n1", "2024-11-30", "expense", "Services", -1200.0)]
+    labels = pd.DataFrame({"id": ["b1", "n0", "n1"], "label": ["pack", "Stream", "Stream"]})
+    dic = pd.DataFrame({"label": ["pack", "Stream"], "type": ["subscription"] * 2, "name": ["Pack", "Stream"],
+                        "start_date": [pd.NaT] * 2, "end_date": [pd.NaT] * 2, "includes": ["Stream", ""]})
+    [rec] = _run(rows, labels, dic).recommendations
+    assert rec.saving == 100.0 and rec.details["months"] == 12 and rec.details["service_price"] == 1200.0
