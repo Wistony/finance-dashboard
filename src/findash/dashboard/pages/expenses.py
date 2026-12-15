@@ -18,6 +18,7 @@ from plotly.subplots import make_subplots
 from dash import Input, Output, State, ctx, dcc, html, no_update
 
 from ...metrics import by_category, category_change, category_month, previous_period, totals
+from ..components import GAP, GRAPH_CONFIG, bar_label_font, card, empty_figure, kpi_tile, layout_base
 from ..filters import Filters, _segmented
 from ..fmt import money, percent
 from ..theme import T, money_axis, themed
@@ -29,13 +30,6 @@ MONTHS_UA = ["січ", "лют", "бер", "квіт", "трав", "черв", "
 TOP_CHANGES = 10
 TOP_EXPENSES = 10
 MAX_TABLE_ROWS = 200
-GRAPH_CONFIG = {"displayModeBar": False, "locale": "uk"}
-GAP = "\u2002"  # space between a bar's end and its value label (plotly has no padding for outside text)
-
-
-def _bar_label_font() -> dict:
-    """Value labels next to bars: full text colour, medium weight, so they read on both themes."""
-    return dict(color=T.text, size=12, weight=500)
 
 
 def _category_axis(fig: go.Figure, **kw) -> None:
@@ -46,22 +40,6 @@ def _category_axis(fig: go.Figure, **kw) -> None:
 
 def month_label(month: pd.Timestamp) -> str:
     return f"{MONTHS_UA[month.month - 1]} {month.year % 100:02d}"
-
-
-def _layout_base(**kw) -> dict:
-    base = dict(margin=dict(l=8, r=8, t=8, b=8), paper_bgcolor=T.surface, plot_bgcolor=T.surface,
-                font=dict(family=T.font, size=12, color=T.text),
-                hoverlabel=dict(bgcolor=T.surface, bordercolor=T.border, font=dict(color=T.text, family=T.font)),
-                showlegend=False, dragmode=False, separators=",\u00a0",
-                template="plotly_dark" if T.dark else "plotly_white")
-    base.update(kw)
-    return base
-
-
-def empty_figure(message: str, height: int = 200) -> go.Figure:
-    fig = go.Figure(layout=_layout_base(height=height, xaxis=dict(visible=False), yaxis=dict(visible=False)))
-    fig.add_annotation(text=message, showarrow=False, font=dict(color=T.text_2, size=13))
-    return fig
 
 
 def months_in_period(f: Filters, last_date: pd.Timestamp | None) -> int:
@@ -85,9 +63,9 @@ def category_bars(cats: pd.DataFrame, currency: str, selected: str | None = None
              for c, a, s, n in zip(cats["category"], cats["amount"], cats["share"], cats["transactions"])]
     fig = go.Figure(go.Bar(
         x=cats["amount"], y=cats["category"], orientation="h", marker=dict(color=colors, cornerradius=2),
-        text=labels, textposition="outside", cliponaxis=False, textfont=_bar_label_font(),
+        text=labels, textposition="outside", cliponaxis=False, textfont=bar_label_font(),
         customdata=cats["category"], hovertext=hover, hoverinfo="text"))
-    fig.update_layout(_layout_base(height=max(220, 26 * len(cats) + 20), bargap=0.4,
+    fig.update_layout(layout_base(height=max(220, 26 * len(cats) + 20), bargap=0.4,
                                    margin=dict(l=8, r=110, t=4, b=4)))
     fig.update_xaxes(visible=False, range=[0, cats["amount"].max() * 1.02])
     _category_axis(fig)
@@ -108,9 +86,9 @@ def change_bars(change: pd.DataFrame, currency: str, top: int = TOP_CHANGES) -> 
     span = change["change"].abs().max()
     fig = go.Figure(go.Bar(
         x=change["change"], y=change["category"], orientation="h", marker=dict(color=colors, cornerradius=2),
-        text=bar_text, textposition="outside", cliponaxis=False, textfont=_bar_label_font(),
+        text=bar_text, textposition="outside", cliponaxis=False, textfont=bar_label_font(),
         customdata=change["category"], hovertext=hover, hoverinfo="text"))
-    fig.update_layout(_layout_base(height=max(220, 26 * len(change) + 40), bargap=0.4,
+    fig.update_layout(layout_base(height=max(220, 26 * len(change) + 40), bargap=0.4,
                                    margin=dict(l=8, r=70, t=4, b=4)))
     fig.update_xaxes(range=[-span * 1.35, span * 1.35], zeroline=True, zerolinecolor=T.axis,
                      zerolinewidth=1, showgrid=False, showticklabels=False)
@@ -172,7 +150,7 @@ def heatmap(matrix: pd.DataFrame, currency: str, partial_month: pd.Timestamp | N
             hovertext=[[f"<b>{c}</b><br>У середньому за місяць: {money(v, currency)}"] for c, v in zip(cats, avg)],
             hoverinfo="text"), row=1, col=2)
         fig.update_xaxes(side="top", ticks="", tickfont=dict(color=T.text, weight=600), row=1, col=2)
-    fig.update_layout(_layout_base(height=max(240, 24 * len(cats) + 60), margin=dict(l=8, r=8, t=4, b=8)))
+    fig.update_layout(layout_base(height=max(240, 24 * len(cats) + 60), margin=dict(l=8, r=8, t=4, b=8)))
     fig.update_yaxes(autorange="reversed", automargin=True, ticks="")
     fig.update_xaxes(side="top", ticks="", tickangle=0 if len(months) <= 18 else -45, automargin=True,
                      **({"row": 1, "col": 1} if with_avg else {}))
@@ -194,7 +172,7 @@ def category_months(rows: pd.DataFrame, category: str, currency: str, months: li
     fig.add_hline(y=avg, line=dict(color=T.text_2, width=1, dash="dot"),
                   annotation_text=f"в середньому {money(avg, currency, compact=True)}",
                   annotation_position="top right", annotation_font=dict(size=11, color=T.text_2))
-    fig.update_layout(_layout_base(height=220, bargap=0.3, margin=dict(l=8, r=8, t=8, b=8)))
+    fig.update_layout(layout_base(height=220, bargap=0.3, margin=dict(l=8, r=8, t=8, b=8)))
     fig.update_yaxes(gridcolor=T.grid, zeroline=False, tickfont=dict(color=T.text_2, size=11))
     money_axis(fig, 0.0, float(series.max()), currency)
     fig.update_xaxes(ticks="", tickangle=0 if len(months) <= 18 else -45)
@@ -236,9 +214,9 @@ def top_expenses_bars(top: pd.DataFrame, currency: str) -> go.Figure:
         hover.append("<br>".join(lines))
     fig = go.Figure(go.Bar(
         x=top["amount_abs"], y=ranks, orientation="h", marker=dict(color=colors, cornerradius=2),
-        text=labels, textposition="outside", cliponaxis=False, textfont=_bar_label_font(),
+        text=labels, textposition="outside", cliponaxis=False, textfont=bar_label_font(),
         hovertext=hover, hoverinfo="text"))
-    fig.update_layout(_layout_base(height=max(100, 30 * len(top) + 20), bargap=0.35,
+    fig.update_layout(layout_base(height=max(100, 30 * len(top) + 20), bargap=0.35,
                                    margin=dict(l=8, r=8, t=4, b=4)))
     fig.update_xaxes(visible=False, range=[0, top["amount_abs"].max() * 1.9])
     _category_axis(fig, tickmode="array", tickvals=ranks, ticktext=ticks)
@@ -285,12 +263,6 @@ def transactions_table(rows: pd.DataFrame, currency: str, sort: str = "date") ->
 
 # ---------- KPI tiles ----------
 
-def _tile(title: str, value: str, sub, tile_id: str) -> dbc.Col:
-    return dbc.Col(md=4, children=html.Div(className="kpi-card", id=tile_id, children=[
-        html.Div(title, className="kpi-sub"), html.Div(value, className="kpi-value"),
-        html.Div(sub, className="kpi-sub")]))
-
-
 def kpi_tiles(rows: pd.DataFrame, prev: pd.DataFrame, f: Filters, last_date: pd.Timestamp | None) -> dbc.Row:
     cur = f.currency
     now = totals(rows, cur).expense
@@ -314,43 +286,35 @@ def kpi_tiles(rows: pd.DataFrame, prev: pd.DataFrame, f: Filters, last_date: pd.
         top = cats.iloc[0]
         top_value, top_sub = top["category"], f"{money(top['amount'], cur)} · {percent(top['share'])} витрат"
     return dbc.Row(className="g-3 mb-3", children=[
-        _tile("Витрати за період", money(now, cur), cmp, "expenses-kpi-total"),
-        _tile("В середньому на місяць", money(avg, cur), avg_sub, "expenses-kpi-avg"),
-        _tile("Найбільша категорія", top_value, top_sub, "expenses-kpi-top"),
+        kpi_tile("Витрати за період", money(now, cur), cmp, "expenses-kpi-total"),
+        kpi_tile("В середньому на місяць", money(avg, cur), avg_sub, "expenses-kpi-avg"),
+        kpi_tile("Найбільша категорія", top_value, top_sub, "expenses-kpi-top"),
     ])
 
 
 # ---------- layout and callbacks ----------
-
-def _card(title: str, hint: str, body) -> html.Div:
-    return html.Div(className="expenses-card", children=[
-        html.Div(className="expenses-card-head", children=[html.H6(title, className="mb-0"),
-                                                          html.Span(hint, className="small text-muted")]),
-        body,
-    ])
-
 
 def layout():
     return html.Div(id="expenses-body", children=[
         html.H1("Витрати", className="page-title mb-3"),
         html.Div(id="expenses-kpis"),
         dbc.Row(className="g-3 mb-3", children=[
-            dbc.Col(lg=6, children=_card("Витрати за категоріями", "клік по категорії - деталізація",
+            dbc.Col(lg=6, children=card("expenses", "Витрати за категоріями", "клік по категорії - деталізація",
                                          dcc.Graph(id="expenses-by-category", config=GRAPH_CONFIG))),
-            dbc.Col(lg=6, children=_card("Зміна проти попереднього періоду", "",
+            dbc.Col(lg=6, children=card("expenses", "Зміна проти попереднього періоду", "",
                                          html.Div([html.Div(id="expenses-change-caption",
                                                             className="small text-muted mb-1"),
                                                    dcc.Graph(id="expenses-change", config=GRAPH_CONFIG)]))),
         ]),
-        html.Div(className="mb-3", children=_card(
+        html.Div(className="mb-3", children=card("expenses", 
             f"Топ-{TOP_EXPENSES} витрат", "найбільші окремі транзакції",
             html.Div([html.Div(id="expenses-top-caption", className="small text-muted mb-1"),
                       dcc.Graph(id="expenses-top", config=GRAPH_CONFIG)]))),
-        html.Div(className="mb-3", children=_card(
+        html.Div(className="mb-3", children=card("expenses", 
             "Категорії по місяцях", "клік по клітинці - транзакції цього місяця",
             html.Div([dcc.Graph(id="expenses-heatmap", config=GRAPH_CONFIG),
                       html.Div(id="expenses-heatmap-note", className="small text-muted")]))),
-        _card("Деталізація", "", html.Div([
+        card("expenses", "Деталізація", "", html.Div([
             # One row on one baseline, styled like the global filter bar.
             html.Div(className="drill-bar", children=[
                 html.Div(className="drill-category", children=dcc.Dropdown(

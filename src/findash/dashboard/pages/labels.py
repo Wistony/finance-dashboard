@@ -19,6 +19,7 @@ from dash import Input, Output, dcc, html, no_update
 from ...label_metrics import (coverage, coverage_by, group_categories, groups, subscription_gaps,
                               subscription_matrix, subscriptions_by_year)
 from ...metrics import filter_tx
+from ..components import GRAPH_CONFIG, card, empty_figure, kpi_tile, layout_base
 from ..filters import Filters, _segmented
 from ..fmt import money, percent
 from ..theme import T, themed
@@ -26,29 +27,12 @@ from ..theme import T, themed
 TITLE = "Мітки"
 
 MONTHS_UA = ["січ", "лют", "бер", "квіт", "трав", "черв", "лип", "серп", "вер", "жовт", "лист", "груд"]
-GRAPH_CONFIG = {"displayModeBar": False, "locale": "uk"}
 TOP_CATEGORIES = 12
 GAP_MARK = "?"
 
 
 def month_label(month: pd.Timestamp) -> str:
     return f"{MONTHS_UA[month.month - 1]} {month.year % 100:02d}"
-
-
-def _layout_base(**kw) -> dict:
-    base = dict(margin=dict(l=8, r=8, t=8, b=8), paper_bgcolor=T.surface, plot_bgcolor=T.surface,
-                font=dict(family=T.font, size=12, color=T.text),
-                hoverlabel=dict(bgcolor=T.surface, bordercolor=T.border, font=dict(color=T.text, family=T.font)),
-                showlegend=False, dragmode=False, separators=", ",
-                template="plotly_dark" if T.dark else "plotly_white")
-    base.update(kw)
-    return base
-
-
-def empty_figure(message: str, height: int = 160) -> go.Figure:
-    fig = go.Figure(layout=_layout_base(height=height, xaxis=dict(visible=False), yaxis=dict(visible=False)))
-    fig.add_annotation(text=message, showarrow=False, font=dict(color=T.text_2, size=13))
-    return fig
 
 
 def period_months(f: Filters, last_date: pd.Timestamp | None) -> list[pd.Timestamp]:
@@ -61,7 +45,7 @@ def period_months(f: Filters, last_date: pd.Timestamp | None) -> list[pd.Timesta
 def coverage_months_figure(by_month: pd.DataFrame, currency: str) -> go.Figure:
     """Share of the month's expenses (by amount) that have a label. One series, 0-100%."""
     if by_month.empty or not by_month["amount"].sum():
-        return empty_figure("Немає витрат за вибраний період")
+        return empty_figure("Немає витрат за вибраний період", height=160)
     share = by_month["share"].fillna(0.0)
     hover = [f"<b>{month_label(m)}</b><br>З міткою: {percent(s)} суми<br>"
              f"{money(lab, currency)} з {money(tot, currency)}<br>Операцій з міткою: {int(n)} з {int(t)}"
@@ -69,7 +53,7 @@ def coverage_months_figure(by_month: pd.DataFrame, currency: str) -> go.Figure:
                                              by_month["labeled_transactions"], by_month["transactions"])]
     fig = go.Figure(go.Bar(x=[month_label(m) for m in by_month["month"]], y=share,
                            marker=dict(color=T.expense, cornerradius=2), hovertext=hover, hoverinfo="text"))
-    fig.update_layout(_layout_base(height=330, bargap=0.3))
+    fig.update_layout(layout_base(height=330, bargap=0.3))
     fig.update_yaxes(range=[0, 1], tickformat=".0%", gridcolor=T.grid, zeroline=False,
                      tickvals=[0, 0.25, 0.5, 0.75, 1], tickfont=dict(color=T.text_2, size=11))
     fig.update_xaxes(ticks="", tickangle=0 if len(by_month) <= 7 else -45, tickfont=dict(color=T.text_2))
@@ -80,7 +64,7 @@ def coverage_categories_figure(by_cat: pd.DataFrame, currency: str, top: int = T
     """Each category's expenses split into "з міткою" and "без мітки", largest categories on top."""
     by_cat = by_cat[by_cat["amount"] > 0].head(top)
     if by_cat.empty:
-        return empty_figure("Немає витрат за вибраний період")
+        return empty_figure("Немає витрат за вибраний період", height=160)
     by_cat = by_cat.iloc[::-1]
     unlabeled = by_cat["amount"] - by_cat["labeled"]
     hover = [f"<b>{c}</b><br>З міткою: {money(lab, currency)} ({percent(s)})<br>Усього: {money(a, currency)}"
@@ -94,7 +78,7 @@ def coverage_categories_figure(by_cat: pd.DataFrame, currency: str, top: int = T
                text=[f" {percent(s)}" for s in by_cat["share"].fillna(0)], textposition="outside",
                cliponaxis=False, textfont=dict(color=T.text, size=12)),
     ])
-    fig.update_layout(_layout_base(height=max(220, 26 * len(by_cat) + 50), barmode="stack", bargap=0.4,
+    fig.update_layout(layout_base(height=max(220, 26 * len(by_cat) + 50), barmode="stack", bargap=0.4,
                                    showlegend=True, margin=dict(l=8, r=60, t=28, b=4),
                                    legend=dict(orientation="h", x=0, y=1.0, yanchor="bottom",
                                                font=dict(color=T.text_2), traceorder="normal")))
@@ -166,7 +150,7 @@ def subscriptions_heatmap(matrix: pd.DataFrame, gaps: pd.DataFrame, currency: st
                           partial_month: pd.Timestamp | None = None) -> go.Figure:
     """Services x months. Empty cell = no payment; "?" = no payment between paid months."""
     if matrix.empty:
-        return empty_figure("Немає підписок з мітками за вибраний період")
+        return empty_figure("Немає підписок з мітками за вибраний період", height=160)
     months = list(matrix.columns)
     names = list(matrix.index)
     gap_set = {(g.name, g.month) for g in gaps.itertuples()}
@@ -192,7 +176,7 @@ def subscriptions_heatmap(matrix: pd.DataFrame, gaps: pd.DataFrame, currency: st
         z=z, x=x, y=names, colorscale=[[i / (len(seq) - 1), c] for i, c in enumerate(seq)],
         zmin=0, hovertext=hover, hoverinfo="text", xgap=2, ygap=2, showscale=False,
         text=text, texttemplate="%{text}", textfont=dict(size=10, color=T.text)))
-    fig.update_layout(_layout_base(height=max(180, 26 * len(names) + 60), plot_bgcolor=T.surface_2,
+    fig.update_layout(layout_base(height=max(180, 26 * len(names) + 60), plot_bgcolor=T.surface_2,
                                    margin=dict(l=8, r=8, t=4, b=8)))
     fig.update_yaxes(autorange="reversed", automargin=True, ticks="", showgrid=False)
     fig.update_xaxes(side="top", ticks="", showgrid=False, automargin=True,
@@ -225,12 +209,6 @@ def yearly_table(by_year: pd.DataFrame, currency: str) -> html.Div:
 
 # ---------- KPI tiles ----------
 
-def _tile(title: str, value: str, sub, tile_id: str) -> dbc.Col:
-    return dbc.Col(md=4, children=html.Div(className="kpi-card", id=tile_id, children=[
-        html.Div(title, className="kpi-sub"), html.Div(value, className="kpi-value"),
-        html.Div(sub, className="kpi-sub")]))
-
-
 def kpi_tiles(cov, trips: pd.DataFrame, subs: pd.DataFrame, currency: str, n_months: int) -> dbc.Row:
     if cov.expenses:
         cov_value = percent(cov.amount_share)
@@ -244,21 +222,13 @@ def kpi_tiles(cov, trips: pd.DataFrame, subs: pd.DataFrame, currency: str, n_mon
     subs_sub = (f"{len(subs)} сервісів, в середньому {money(subs_total / n_months, currency)} на місяць"
                 if len(subs) and n_months else "Немає підписок з міткою")
     return dbc.Row(className="g-3 mb-3", children=[
-        _tile("Покриття мітками", cov_value, cov_sub, "labels-kpi-coverage"),
-        _tile("Поїздки", money(trips_total, currency), trips_sub, "labels-kpi-trips"),
-        _tile("Підписки", money(subs_total, currency), subs_sub, "labels-kpi-subs"),
+        kpi_tile("Покриття мітками", cov_value, cov_sub, "labels-kpi-coverage"),
+        kpi_tile("Поїздки", money(trips_total, currency), trips_sub, "labels-kpi-trips"),
+        kpi_tile("Підписки", money(subs_total, currency), subs_sub, "labels-kpi-subs"),
     ])
 
 
 # ---------- layout and callbacks ----------
-
-def _card(title: str, hint, body) -> html.Div:
-    return html.Div(className="labels-card", children=[
-        html.Div(className="labels-card-head", children=[html.H6(title, className="mb-0"),
-                                                        html.Span(hint, className="small text-muted")]),
-        body,
-    ])
-
 
 def _sort_control(id_: str) -> dbc.RadioItems:
     return _segmented(id_, [{"label": "За датою", "value": "date"}, {"label": "За сумою", "value": "amount"},
@@ -276,19 +246,19 @@ def layout():
         html.Div("Поїздки, події й підписки - лише ті витрати, які мають мітку.", className="text-muted mb-3"),
         html.Div(id="labels-kpis"),
         dbc.Row(className="g-3 mb-3", children=[
-            dbc.Col(lg=6, children=_card("Покриття мітками по місяцях", "частка суми витрат з міткою",
+            dbc.Col(lg=6, children=card("labels", "Покриття мітками по місяцях", "частка суми витрат з міткою",
                                          dcc.Graph(id="labels-coverage-months", config=GRAPH_CONFIG))),
-            dbc.Col(lg=6, children=_card("Покриття за категоріями", f"топ-{TOP_CATEGORIES} категорій за сумою",
+            dbc.Col(lg=6, children=card("labels", "Покриття за категоріями", f"топ-{TOP_CATEGORIES} категорій за сумою",
                                          dcc.Graph(id="labels-coverage-categories", config=GRAPH_CONFIG))),
         ]),
-        html.Div(className="mb-3", children=_card("Поїздки", _sort_control("labels-trips-sort"), html.Div([
+        html.Div(className="mb-3", children=card("labels", "Поїздки", _sort_control("labels-trips-sort"), html.Div([
             html.Div(id="labels-trips"), html.Div(DAYS_NOTE, className="small text-muted mt-1")]))),
-        html.Div(className="mb-3", children=_card("Події", _sort_control("labels-events-sort"),
+        html.Div(className="mb-3", children=card("labels", "Події", _sort_control("labels-events-sort"),
                                                   html.Div(id="labels-events"))),
-        html.Div(className="mb-3", children=_card("Підписки по місяцях", "наведи на клітинку - сума", html.Div([
+        html.Div(className="mb-3", children=card("labels", "Підписки по місяцях", "наведи на клітинку - сума", html.Div([
             dcc.Graph(id="labels-subs-matrix", config=GRAPH_CONFIG),
             html.Div(id="labels-subs-note", className="small text-muted")]))),
-        _card("Підписки за рік", "за календарний рік, у межах вибраного періоду", html.Div(id="labels-subs-years")),
+        card("labels", "Підписки за рік", "за календарний рік, у межах вибраного періоду", html.Div(id="labels-subs-years")),
     ])
 
 

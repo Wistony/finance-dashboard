@@ -19,6 +19,7 @@ from dash import Input, Output, dcc, html, no_update
 
 from ...metrics import filter_tx
 from ...savings import FIXED, MIN_GROWTH, MIN_SHARE, NEVER_CUT, Savings, savings
+from ..components import card, kpi_tile
 from ..filters import Filters
 from ..fmt import money, percent
 
@@ -46,12 +47,6 @@ def _count(value: float) -> str:
 
 # ---------- KPI tiles ----------
 
-def _tile(title: str, value: str, sub, tile_id: str) -> dbc.Col:
-    return dbc.Col(md=4, children=html.Div(className="kpi-card", id=tile_id, children=[
-        html.Div(title, className="kpi-sub"), html.Div(value, className="kpi-value"),
-        html.Div(sub, className="kpi-sub")]))
-
-
 def kpi_tiles(res: Savings, currency: str) -> dbc.Row:
     n = len(res.recommendations)
     if n:
@@ -62,9 +57,9 @@ def kpi_tiles(res: Savings, currency: str) -> dbc.Row:
         saving_sub = "Немає статей, які помітно виросли"
         count_sub = "Дивись факти нижче"
     return dbc.Row(className="g-3 mb-3", children=[
-        _tile("Можлива економія", _per_month(res.total, currency) if n else "-", saving_sub, "savings-kpi-total"),
-        _tile("Рекомендацій", str(n), count_sub, "savings-kpi-count"),
-        _tile("Витрати на місяць", money(res.monthly_expense, currency),
+        kpi_tile("Можлива економія", _per_month(res.total, currency) if n else "-", saving_sub, "savings-kpi-total"),
+        kpi_tile("Рекомендацій", str(n), count_sub, "savings-kpi-count"),
+        kpi_tile("Витрати на місяць", money(res.monthly_expense, currency),
               "у середньому за вибраний період, без разових", "savings-kpi-monthly"),
     ])
 
@@ -197,23 +192,15 @@ def not_comparable(res: Savings) -> html.Div:
 
 # ---------- layout and callbacks ----------
 
-def _card(title: str, hint, body) -> html.Div:
-    return html.Div(className="savings-card", children=[
-        html.Div(className="savings-card-head", children=[html.H6(title, className="mb-0"),
-                                                         html.Span(hint, className="small text-muted")]),
-        body,
-    ])
-
-
 def layout():
     return html.Div(id="savings-body", children=[
         html.H1(TITLE, className="page-title mb-1"),
         html.Div(id="savings-subtitle", className="text-muted mb-3"),
         html.Div(id="savings-warning"),
         dcc.Loading(html.Div(id="savings-kpis"), type="dot"),
-        html.Div(className="mb-3", children=_card("Рекомендації", "найбільша економія зверху",
+        html.Div(className="mb-3", children=card("savings", "Рекомендації", "найбільша економія зверху",
                                                   html.Div(id="savings-recs"))),
-        html.Div(className="mb-3", children=_card("Що змінилося, але без оцінки", "факти для контексту",
+        html.Div(className="mb-3", children=card("savings", "Що змінилося, але без оцінки", "факти для контексту",
                                                   html.Div(id="savings-facts"))),
         html.Div(id="savings-method", className="small text-muted"),
     ])
