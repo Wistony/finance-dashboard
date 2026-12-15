@@ -74,8 +74,9 @@ class Theme:
 
     @property
     def net(self) -> str:
-        """The net line: the secondary text colour, so it reads over the bars without shouting."""
-        return self.text_2
+        """The net line: graphite between the main and secondary text colours - clearly
+        visible over the bars, but softer than pure text black."""
+        return _mix(self.text, self.text_2, 0.4)
 
     def sequential(self, steps: int = 8) -> list[str]:
         """One hue (expenses), surface -> full -> darker, for magnitude (heat map)."""
