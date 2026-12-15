@@ -28,7 +28,7 @@ from ...metrics import (
 from ...savings import Savings, is_year_earlier, savings
 from .. import fmt
 from ..components import GRAPH_CONFIG, delta, framed
-from ..fmt import month_label
+from ..fmt import month_label, month_ticks
 from ..filters import Filters
 from ..theme import T, money_axis, themed
 
@@ -47,6 +47,7 @@ class _Colors:
 
 COLORS = _Colors()
 TOP_N = 5
+MONTHLY_HEIGHT = 440  # px; the income/expense chart is the page's main one
 
 
 # ---------------------------------------------------------------- calculations
@@ -254,7 +255,7 @@ def monthly_figure(table: pd.DataFrame, currency: str, partial_month: pd.Timesta
                            x=0.5, y=0.5, xref="paper", yref="paper", font={"color": COLORS["text"]})
         fig.update_xaxes(visible=False)
         fig.update_yaxes(visible=False)
-        return framed(fig, 360)
+        return framed(fig, MONTHLY_HEIGHT)
 
     x = [month_label(m) for m in table["month"]]
     is_partial = [partial_month is not None and m == partial_month for m in table["month"]]
@@ -276,9 +277,11 @@ def monthly_figure(table: pd.DataFrame, currency: str, partial_month: pd.Timesta
                     marker={"color": COLORS["one_off"], "pattern": pattern},
                     customdata=custom(table["one_off"]), hovertemplate="%{customdata}")
     if not expense_mode:
-        fig.add_scatter(name="Нетто", x=x, y=table["net"], mode="lines+markers",
-                        line={"color": COLORS["net"], "width": 2},
-                        marker={"size": 8, "line": {"color": T.surface, "width": 2}},
+        # Many months: the line alone; dots only while each one is easy to tell apart.
+        dots = len(x) <= 18
+        fig.add_scatter(name="Нетто", x=x, y=table["net"], mode="lines+markers" if dots else "lines",
+                        line={"color": COLORS["net"], "width": 1.5},
+                        marker={"size": 6, "line": {"color": T.surface, "width": 1}},
                         customdata=custom(table["net"]), hovertemplate="%{customdata}")
     if any(is_partial):
         fig.add_annotation(x=x[-1], y=1, yref="paper", yanchor="bottom", showarrow=False,
@@ -287,12 +290,14 @@ def monthly_figure(table: pd.DataFrame, currency: str, partial_month: pd.Timesta
     if len(x) < 6:  # keep bars narrow when only a few months are selected
         pad = (6 - len(x)) / 2
         fig.update_xaxes(range=[-0.5 - pad, len(x) - 0.5 + pad])
+    tick_idx, tick_text = month_ticks(table["month"])
+    fig.update_xaxes(tickmode="array", tickvals=[x[i] for i in tick_idx], ticktext=tick_text, tickangle=0)
     fig.update_yaxes(title=None)
     if expense_mode:
         money_axis(fig, 0.0, table["expense"].max(), currency)
     else:
         money_axis(fig, min(0.0, table["net"].min()), max(table["income"].max(), table["expense"].max()), currency)
-    return framed(fig, 360)
+    return framed(fig, MONTHLY_HEIGHT)
 
 
 def table_view(table: pd.DataFrame, currency: str, partial_month: pd.Timestamp | None,
