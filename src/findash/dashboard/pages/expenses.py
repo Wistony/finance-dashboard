@@ -64,6 +64,10 @@ def category_bars(cats: pd.DataFrame, currency: str, selected: str | None = None
     return fig
 
 
+# Share of the largest change kept free for a bar label beyond the bar's end.
+LABEL_ROOM = 0.7
+
+
 def change_bars(change: pd.DataFrame, currency: str, top: int = TOP_CHANGES) -> go.Figure:
     change = change[change["change"].round(2) != 0].head(top)
     if change.empty:
@@ -76,13 +80,19 @@ def change_bars(change: pd.DataFrame, currency: str, top: int = TOP_CHANGES) -> 
              f"Різниця: {lab}" for c, cur, prev, lab in
              zip(change["category"], change["current"], change["previous"], labels)]
     span = change["change"].abs().max()
+    # Room for the outside labels on each side that has bars, so a long bar's label
+    # doesn't run into the category names (left) or the card edge (right).
+    room = span * LABEL_ROOM
+    left = change["change"].min()
+    right = change["change"].max()
+    x_range = [left - room if left < 0 else -span * 0.05, right + room if right > 0 else span * 0.05]
     fig = go.Figure(go.Bar(
         x=change["change"], y=change["category"], orientation="h", marker=dict(color=colors, cornerradius=2),
         text=bar_text, textposition="outside", cliponaxis=False, textfont=bar_label_font(),
         customdata=change["category"], hovertext=hover, hoverinfo="text"))
     fig.update_layout(layout_base(height=max(220, 26 * len(change) + 40), bargap=0.4,
                                    margin=dict(l=8, r=70, t=4, b=4)))
-    fig.update_xaxes(range=[-span * 1.35, span * 1.35], zeroline=True, zerolinecolor=T.axis,
+    fig.update_xaxes(range=x_range, zeroline=True, zerolinecolor=T.axis,
                      zerolinewidth=1, showgrid=False, showticklabels=False)
     _category_axis(fig)
     return fig

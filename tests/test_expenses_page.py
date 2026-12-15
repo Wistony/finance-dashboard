@@ -154,3 +154,17 @@ def test_average_counts_only_months_with_data():
                             "first_date": "2024-09-01", "last_date": "2024-12-14"})
     assert expenses.months_in_period(f, f.last_date) == 4
     assert expenses.full_months(f, f.last_date) == list(pd.date_range("2024-09-01", "2024-11-01", freq="MS"))
+
+
+def test_change_bars_leave_room_for_labels():
+    change = pd.DataFrame({"category": ["A", "B"], "current": [0.0, 80.0],
+                           "previous": [100.0, 0.0], "change": [-100.0, 80.0]})
+    lo, hi = expenses.change_bars(change, "uah").layout.xaxis.range
+    room = 100 * expenses.LABEL_ROOM
+    assert lo == -100 - room and hi == 80 + room
+
+
+def test_change_bars_one_side_only_keeps_axis_tight():
+    change = pd.DataFrame({"category": ["A"], "current": [0.0], "previous": [50.0], "change": [-50.0]})
+    lo, hi = expenses.change_bars(change, "uah").layout.xaxis.range
+    assert lo < -50 and 0 < hi <= 5
