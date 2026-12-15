@@ -15,10 +15,19 @@ import plotly.graph_objects as go
 from dash import Input, Output, dcc, html
 from dash.exceptions import PreventUpdate
 
+from ...metrics import (
+    Totals,
+    by_category,
+    category_change,
+    filter_tx,
+    monthly,
+    previous_period,
+    totals,
+)
+from ...savings import Savings, savings
 from .. import fmt
 from ..filters import Filters
 from ..theme import T, money_axis, style_figure, themed
-from ...metrics import Totals, by_category, category_change, filter_tx, monthly, previous_period, totals
 
 TITLE = "Огляд"
 
@@ -530,11 +539,29 @@ def render(store: dict | None, tx: pd.DataFrame):
             top_categories_view(top, f.currency, c.previous_rows is not None))
 
 
+def economy_card(res: Savings, currency: str):
+    """One line about the "Де зекономити" tab: total possible saving and the biggest items."""
+    if not res.comparable or not res.recommendations:
+        return None
+    top = ", ".join(r.item for r in res.recommendations[:3])
+    n = len(res.recommendations)
+    return html.Div(className="overview-economy mb-4", children=[
+        html.Div(className="overview-economy-main", children=[
+            html.Span("Де можна зекономити", className="overview-economy-title"),
+            html.Span(f"до {fmt.money(res.total, currency)}/міс", className="overview-economy-value"),
+            html.Span(f"{n} рекомендацій, найбільше: {top}. Порівняння з тим самим періодом рік тому, "
+                      "без разових витрат.", className="overview-caption"),
+        ]),
+        dcc.Link("Детальніше →", href="/savings", className="overview-economy-link"),
+    ])
+
+
 def layout():
     return html.Div(id="overview-body", children=[
         html.H1("Огляд", className="page-title"),
         html.Div(id="overview-period", className="overview-caption mb-3"),
         html.Div(id="overview-kpis", className="overview-kpis mb-4"),
+        html.Div(id="overview-economy"),
         html.Div(className="overview-panel", children=[
             html.H6(id="overview-monthly-title", className="overview-chart-title"),
             dcc.Loading(dcc.Graph(id="overview-monthly", config={"displayModeBar": False}), type="dot"),
@@ -560,6 +587,17 @@ def layout():
 
 def register(app, data):
     tx = data.transactions
+
+    @app.callback(Output("overview-economy", "children"), Input("filters", "data"))
+    def update_economy(store):
+        if not store:
+            raise PreventUpdate
+        f = Filters.from_store(store)
+        last = pd.Timestamp(store["last_date"]) if store.get("last_date") else tx["date"].max()
+        rows = filter_tx(tx, None, None, f.categories, f.wallets, exclude_one_offs=True)
+        res = savings(rows, data.labels, data.label_dictionary, f.currency, f.start, f.end,
+                      tx["date"].min(), last, data.exchanges, f.wallets)
+        return economy_card(res, f.currency)
 
     @app.callback(Output("overview-period", "children"), Output("overview-kpis", "children"),
                   Output("overview-monthly-title", "children"), Output("overview-monthly", "figure"),
