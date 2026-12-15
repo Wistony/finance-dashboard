@@ -18,9 +18,10 @@ ST_HEADER = ('"Дата i час операції","Деталі операці�
 
 
 def write_statement(folder, rows):
-    """rows: (dd.mm.yyyy hh:mm:ss, merchant, mcc, amount)."""
+    """rows: (dd.mm.yyyy hh:mm:ss, merchant, mcc, amount[, cashback])."""
     folder.mkdir(exist_ok=True)
-    body = "".join(f'"{t}","{m}",{c},{a},{a},UAH,—,—,—,0\n' for t, m, c, a in rows)
+    body = "".join(f'"{r[0]}","{r[1]}",{r[2]},{r[3]},{r[3]},UAH,—,—,{r[4] if len(r) > 4 else "—"},0\n'
+                   for r in rows)
     (folder / "statement.csv").write_text(ST_HEADER + body, encoding="utf-8")
 
 
@@ -81,3 +82,20 @@ def test_overlapping_files_are_not_double_counted(tmp_path):
                                              encoding="utf-8")
     st = read_mono_statements(tmp_path / "st", "Europe/Kyiv", QualityReport())
     assert len(st) == 2   # two equal payments in one file stay, the copy in another file is skipped
+
+
+def test_cashback_is_read_and_kept_on_the_dataset(tmp_path, basic_rates):
+    settings = make_settings(tmp_path, {"mono": "2024-03-10T08:00:00+00:00,Mono,Expense,Food,-90,UAH,,,A\n"},
+                             basic_rates)
+    write_statement(tmp_path / "st", [("10.03.2024 09:55:00", "Bean Bar", 5814, -90.0, 0.9),
+                                      ("11.03.2024 12:00:00", "Shop", 5411, -10.0)])
+    data = build(dataclasses.replace(settings, mono_statements_dir=tmp_path / "st"))
+    st = data.mono_statements
+    assert st["cashback"].tolist()[0] == 0.9 and pd.isna(st["cashback"].tolist()[1])   # "—" = no cashback
+    assert data.transactions["kind"].eq("income").sum() == 0                          # never added to income
+
+
+def test_dataset_without_statements_has_empty_table(tmp_path, basic_rates):
+    data = build(make_settings(tmp_path, {"card": "2024-03-10T08:00:00+00:00,Card,Expense,Food,-9,UAH,,,A\n"},
+                               basic_rates))
+    assert data.mono_statements.empty

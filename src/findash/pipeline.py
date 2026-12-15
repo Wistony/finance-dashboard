@@ -8,7 +8,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import pandas as pd
 
@@ -31,6 +31,8 @@ class Dataset:
     one_off_rules: list[dict]
     exchanges: pd.DataFrame      # currency exchanges between own wallets and their cost vs NBU
     report: QualityReport
+    # Mono card statement lines (bank_time, merchant, mcc, bank_amount, cashback); empty without statements
+    mono_statements: pd.DataFrame = field(default_factory=pd.DataFrame)
 
 
 def build(settings: Settings | None = None) -> Dataset:
@@ -41,6 +43,7 @@ def build(settings: Settings | None = None) -> Dataset:
     tx = clean_transactions(raw, settings.timezone, report)
     labels = explode_labels(tx, report)
 
+    statements = pd.DataFrame()
     if settings.mono_statements_dir is not None:
         statements = read_mono_statements(settings.mono_statements_dir, settings.timezone, report)
         tx = attach_merchants(tx, statements, settings.mono_wallet, report)
@@ -78,7 +81,7 @@ def build(settings: Settings | None = None) -> Dataset:
         "Гаманців": tx["wallet"].nunique(),
         **report.stats,
     }
-    return Dataset(tx, labels, label_dictionary, wallets, rules, exchange_costs(tx), report)
+    return Dataset(tx, labels, label_dictionary, wallets, rules, exchange_costs(tx), report, statements)
 
 
 def save_cache(data: Dataset, settings: Settings | None = None) -> None:
