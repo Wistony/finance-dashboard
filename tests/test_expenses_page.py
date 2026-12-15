@@ -137,3 +137,13 @@ def test_heatmap_average_column_is_separate_and_neutral(tmp_path):
     assert list(avg.x) == ["Середнє"] and avg.xaxis == "x2"
     assert avg.colorscale[0][1] == avg.colorscale[-1][1]  # one flat fill, not the heat-map scale
     assert [t[0] for t in avg.text] == ["80", "40"]
+
+
+def test_unfinished_period_is_compared_up_to_the_same_day(tmp_path):
+    tx = _data(tmp_path).transactions
+    f = Filters.from_store({"start": "2024-03-01", "end": "2024-03-31", "currency": "uah",
+                            "last_date": "2024-03-15"})
+    assert f.previous_period() == (pd.Timestamp("2024-02-01"), pd.Timestamp("2024-02-15"))
+    assert expenses.comparison_text(f) == "01.03.2024 - 15.03.2024 з 01.02.2024 - 15.02.2024"
+    early = Filters.from_store({"start": "2020-01-01", "end": "2020-01-31", "currency": "uah"})
+    assert early.previous_rows(tx) is None

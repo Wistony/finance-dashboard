@@ -25,7 +25,7 @@ from dash import Input, Output, State, ctx, dcc, html, no_update
 from plotly.subplots import make_subplots
 
 from ... import habits as h
-from ...metrics import comparable_period, data_covers, filter_tx
+from ...metrics import filter_tx
 from ..components import GAP, GRAPH_CONFIG, bar_label_font, card, empty_figure, layout_base
 from ..filters import Filters
 from ..fmt import money, percent, signed_money
@@ -403,15 +403,6 @@ def covered_period(f: Filters, first_date, last_date) -> tuple[pd.Timestamp, pd.
     return start, end
 
 
-def previous_rows(f: Filters, tx: pd.DataFrame, last_date) -> pd.DataFrame | None:
-    """The previous period of the same length; cut to the same number of days when the current one
-    is not over yet. None when the data does not reach that far back."""
-    prev_start, prev_end = comparable_period(f.start, f.end, last_date)
-    if not data_covers(prev_start, tx["date"].min()):
-        return None
-    return filter_tx(tx, prev_start, prev_end, f.categories, f.wallets, f.exclude_one_offs)
-
-
 def register(app, data):
     tx = data.transactions
     first_date = tx["date"].min()
@@ -444,7 +435,7 @@ def register(app, data):
         cur, category = f.currency, _category(value)
         scope = _scope(category)
         rows = f.rows(tx)
-        prev = previous_rows(f, tx, last)
+        prev = f.previous_rows(tx)
         start, end = covered_period(f, first_date, last)
         freq = h.period_freq(start, end)
 

@@ -8,7 +8,7 @@ import dash_bootstrap_components as dbc
 import pandas as pd
 from dash import dcc, html
 
-from ..metrics import filter_tx, previous_period
+from ..metrics import comparable_period, data_covers, filter_tx
 
 PRESETS = {
     "month": "Місяць",
@@ -43,9 +43,20 @@ class Filters:
         """Income and expense rows for the selected period, categories, wallets and one-off switch."""
         return filter_tx(tx, self.start, self.end, self.categories, self.wallets, self.exclude_one_offs)
 
-    def previous_rows(self, tx: pd.DataFrame) -> pd.DataFrame:
-        """The same selection for the period of equal length right before (for comparisons)."""
-        start, end = previous_period(self.start, self.end)
+    def shown_end(self) -> pd.Timestamp:
+        """The end of the period, or the last date in the data if the period is not over yet."""
+        return min(self.end, self.last_date) if self.last_date is not None else self.end
+
+    def previous_period(self) -> tuple[pd.Timestamp, pd.Timestamp]:
+        """The period of equal length right before, cut to the same number of days while
+        the current one is not over (1-14 December -> 1-14 November)."""
+        return comparable_period(self.start, self.end, self.last_date)
+
+    def previous_rows(self, tx: pd.DataFrame) -> pd.DataFrame | None:
+        """The same selection for ``previous_period``; None when the data does not reach that far back."""
+        start, end = self.previous_period()
+        if not data_covers(start, tx["date"].min()):
+            return None
         return filter_tx(tx, start, end, self.categories, self.wallets, self.exclude_one_offs)
 
 
