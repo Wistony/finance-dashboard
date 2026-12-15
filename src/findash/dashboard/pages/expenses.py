@@ -20,8 +20,7 @@ from dash import Input, Output, State, ctx, dcc, html, no_update
 from ...metrics import by_category, category_change, category_month, previous_period, totals
 from ..components import GAP, GRAPH_CONFIG, bar_label_font, card, empty_figure, kpi_tile, layout_base
 from ..filters import Filters, _segmented, period_months
-from ..fmt import money, percent
-from ..fmt import month_label_short as month_label  # "квіт 24"
+from ..fmt import money, month_label_short, percent
 from ..theme import T, money_axis, themed
 
 TITLE = "Витрати"
@@ -40,10 +39,7 @@ def _category_axis(fig: go.Figure, **kw) -> None:
 
 def months_in_period(f: Filters, last_date: pd.Timestamp | None) -> int:
     """Calendar months from the start to the end of the period, not counting months after the data ends."""
-    end = min(f.end, last_date) if last_date is not None else f.end
-    if end < f.start:
-        return 0
-    return (end.year - f.start.year) * 12 + end.month - f.start.month + 1
+    return len(period_months(f, last_date))
 
 
 # ---------- figures (pure functions, tested on synthetic data) ----------
@@ -116,10 +112,10 @@ def heatmap(matrix: pd.DataFrame, currency: str, partial_month: pd.Timestamp | N
     if matrix.empty:
         return empty_figure("Немає витрат за вибраний період")
     months = list(matrix.columns)
-    x = [month_label(m) + ("*" if partial_month is not None and m == partial_month else "") for m in months]
+    x = [month_label_short(m) + ("*" if partial_month is not None and m == partial_month else "") for m in months]
     cats = list(matrix.index)
     z = matrix.values
-    hover = [[f"<b>{c}</b><br>{month_label(m)}: {money(v, currency)}" for m, v in zip(months, row)]
+    hover = [[f"<b>{c}</b><br>{month_label_short(m)}: {money(v, currency)}" for m, v in zip(months, row)]
              for c, row in zip(cats, z)]
     show_text = len(months) <= 12
     short = lambda v: money(v, currency, compact=True).replace("\u00a0грн", "") if v else ""  # noqa: E731
@@ -161,9 +157,9 @@ def category_months(rows: pd.DataFrame, category: str, currency: str, months: li
     series = sel.groupby("month")[f"amount_{currency}"].sum().abs().reindex(months, fill_value=0.0)
     colors = [T.expense if selected_month is None or m == selected_month else T.muted for m in series.index]
     fig = go.Figure(go.Bar(
-        x=[month_label(m) for m in series.index], y=series.values, marker=dict(color=colors, cornerradius=2),
+        x=[month_label_short(m) for m in series.index], y=series.values, marker=dict(color=colors, cornerradius=2),
         customdata=[m.isoformat() for m in series.index],
-        hovertext=[f"{month_label(m)}: {money(v, currency)}" for m, v in series.items()], hoverinfo="text"))
+        hovertext=[f"{month_label_short(m)}: {money(v, currency)}" for m, v in series.items()], hoverinfo="text"))
     avg = series.mean()
     fig.add_hline(y=avg, line=dict(color=T.text_2, width=1, dash="dot"),
                   annotation_text=f"в середньому {money(avg, currency, compact=True)}",
@@ -295,19 +291,20 @@ def layout():
         html.H1("Витрати", className="page-title mb-3"),
         html.Div(id="expenses-kpis"),
         dbc.Row(className="g-3 mb-3", children=[
-            dbc.Col(lg=6, children=card("expenses", "Витрати за категоріями", "клік по категорії - деталізація",
-                                         dcc.Graph(id="expenses-by-category", config=GRAPH_CONFIG))),
-            dbc.Col(lg=6, children=card("expenses", "Зміна проти попереднього періоду", "",
-                                         html.Div([html.Div(id="expenses-change-caption",
-                                                            className="small text-muted mb-1"),
-                                                   dcc.Graph(id="expenses-change", config=GRAPH_CONFIG)]))),
+            dbc.Col(lg=6, children=card(
+                "expenses", "Витрати за категоріями", "клік по категорії - деталізація",
+                dcc.Graph(id="expenses-by-category", config=GRAPH_CONFIG))),
+            dbc.Col(lg=6, children=card(
+                "expenses", "Зміна проти попереднього періоду", "",
+                html.Div([html.Div(id="expenses-change-caption", className="small text-muted mb-1"),
+                          dcc.Graph(id="expenses-change", config=GRAPH_CONFIG)]))),
         ]),
-        html.Div(className="mb-3", children=card("expenses", 
-            f"Топ-{TOP_EXPENSES} витрат", "найбільші окремі транзакції",
+        html.Div(className="mb-3", children=card(
+            "expenses", f"Топ-{TOP_EXPENSES} витрат", "найбільші окремі транзакції",
             html.Div([html.Div(id="expenses-top-caption", className="small text-muted mb-1"),
                       dcc.Graph(id="expenses-top", config=GRAPH_CONFIG)]))),
-        html.Div(className="mb-3", children=card("expenses", 
-            "Категорії по місяцях", "клік по клітинці - транзакції цього місяця",
+        html.Div(className="mb-3", children=card(
+            "expenses", "Категорії по місяцях", "клік по клітинці - транзакції цього місяця",
             html.Div([dcc.Graph(id="expenses-heatmap", config=GRAPH_CONFIG),
                       html.Div(id="expenses-heatmap-note", className="small text-muted")]))),
         card("expenses", "Деталізація", "", html.Div([
@@ -328,7 +325,6 @@ def layout():
         ])),
         dcc.Store(id="expenses-drill-month"),
     ])
-
 
 
 def register(app, data):
@@ -428,7 +424,7 @@ def register(app, data):
         fig = category_months(rows, category, f.currency, period_months(f, f.last_date), month_ts)
         if month_ts is not None:
             rows = rows[rows["month"] == month_ts]
-            label = html.Span(["Місяць: ", html.Strong(month_label(month_ts))])
+            label = html.Span(["Місяць: ", html.Strong(month_label_short(month_ts))])
             reset = "drill-reset"
         else:
             label = html.Span("Увесь вибраний період · клік по стовпчику - один місяць", className="text-muted")

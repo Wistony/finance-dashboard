@@ -28,7 +28,7 @@ from ... import habits as h
 from ...metrics import comparable_period, data_covers, filter_tx
 from ..components import GAP, GRAPH_CONFIG, bar_label_font, card, empty_figure, layout_base
 from ..filters import Filters
-from ..fmt import money, percent
+from ..fmt import money, percent, signed_money
 from ..theme import T, money_axis, themed
 
 TITLE = "Звички й ціни"
@@ -278,10 +278,6 @@ def _change_text(now: float | None, before: float | None, currency: str | None) 
     return [html.Span(arrow + percent(diff, signed=True), className="habits-delta"), f" проти {shown} раніше"]
 
 
-def _signed_money(value: float, currency: str) -> str:
-    return ("+" if value > 0 else "") + money(value, currency, compact=True)
-
-
 def kpi_tiles(now: h.CheckStats, before: h.CheckStats | None, dec: h.Decomposition | None,
               currency: str) -> html.Div:
     b = before if before is not None and before.count else None
@@ -294,9 +290,11 @@ def kpi_tiles(now: h.CheckStats, before: h.CheckStats | None, dec: h.Decompositi
                f"разом {money(now.amount, currency)}"], "habits-kpi-count"),
     ]
     if dec is not None and b and dec.count_effect is not None:
-        tiles.append(_tile("Чому змінились витрати", _signed_money(dec.change, currency),
-                           [f"більше чи менше покупок: {_signed_money(dec.count_effect, currency)}", html.Br(),
-                            f"дорожчий чи дешевший чек: {_signed_money(dec.check_effect, currency)}"],
+        def signed(v):
+            return signed_money(v, currency, compact=True)
+        tiles.append(_tile("Чому змінились витрати", signed(dec.change),
+                           [f"більше чи менше покупок: {signed(dec.count_effect)}", html.Br(),
+                            f"дорожчий чи дешевший чек: {signed(dec.check_effect)}"],
                            "habits-kpi-why"))
     else:
         tiles.append(_tile("Чому змінились витрати", "-", "За попередній період даних немає", "habits-kpi-why"))

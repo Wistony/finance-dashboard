@@ -27,6 +27,11 @@ def money(value: float | None, currency: str, compact: bool = False) -> str:
     return f"{number}{NBSP}грн"
 
 
+def signed_money(value: float, currency: str, compact: bool = False) -> str:
+    """Money with "+" in front of a gain: "+1 200 грн", "-300 грн", "0 грн"."""
+    return ("+" if value > 0 else "") + money(value, currency, compact=compact)
+
+
 def percent(value: float | None, signed: bool = False) -> str:
     if value is None or (isinstance(value, float) and math.isnan(value)):
         return "-"
