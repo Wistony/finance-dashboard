@@ -76,3 +76,19 @@ def test_category_change():
 def test_category_month_matrix():
     out = m.category_month(m.filter_tx(TX), "uah")
     assert out.loc["Food"].tolist() == [300.0, 0.0, 200.0]
+
+
+def test_comparable_period_cuts_previous_period_while_current_is_not_over():
+    from findash.metrics import comparable_period
+    full = comparable_period("2024-12-01", "2024-12-31")
+    assert full == (pd.Timestamp("2024-11-01"), pd.Timestamp("2024-11-30"))
+    cut = comparable_period("2024-12-01", "2024-12-31", pd.Timestamp("2024-12-14"))
+    assert cut == (pd.Timestamp("2024-11-01"), pd.Timestamp("2024-11-14"))
+    assert comparable_period("2024-12-01", "2024-12-31", pd.Timestamp("2025-01-05")) == full
+
+
+def test_data_covers_needs_the_whole_month_of_start():
+    from findash.metrics import data_covers
+    assert data_covers("2024-03-01", pd.Timestamp("2024-03-20"))
+    assert not data_covers("2024-02-28", pd.Timestamp("2024-03-20"))
+    assert not data_covers("2024-03-01", pd.NaT)

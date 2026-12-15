@@ -1,3 +1,5 @@
+import pandas as pd
+
 from findash.dashboard.filters import PRESETS, filter_bar
 from conftest import make_settings
 from findash.pipeline import build
@@ -63,3 +65,10 @@ def test_dropdowns_start_with_every_box_ticked(tmp_path, basic_rates):
     assert cats.value == cats.options and "select-all" in cats.className
     assert select_labels(["A", "B"], ["A", "B"], "Усі", "Кат")["selected_count"] == "Усі"
     assert select_labels(["A"], ["A", "B"], "Усі", "Кат")["selected_count"] == "Кат: {num_selected}"
+
+
+def test_filters_read_last_date_from_store():
+    from findash.dashboard.filters import Filters
+    store = {"start": "2024-01-01", "end": "2024-12-31", "currency": "usd", "last_date": "2024-12-14"}
+    assert Filters.from_store(store).last_date == pd.Timestamp("2024-12-14")
+    assert Filters.from_store({**store, "last_date": None}).last_date is None

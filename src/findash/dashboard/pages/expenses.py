@@ -19,7 +19,7 @@ from dash import Input, Output, State, ctx, dcc, html, no_update
 
 from ...metrics import by_category, category_change, category_month, previous_period, totals
 from ..components import GAP, GRAPH_CONFIG, bar_label_font, card, empty_figure, kpi_tile, layout_base
-from ..filters import Filters, _segmented
+from ..filters import Filters, _segmented, period_months
 from ..fmt import money, percent
 from ..theme import T, money_axis, themed
 
@@ -334,14 +334,6 @@ def layout():
     ])
 
 
-def _last_date(store: dict) -> pd.Timestamp | None:
-    return pd.Timestamp(store["last_date"]) if store.get("last_date") else None
-
-
-def _period_months(f: Filters, last_date: pd.Timestamp | None) -> list[pd.Timestamp]:
-    end = min(f.end, last_date) if last_date is not None else f.end
-    return list(pd.date_range(f.start.replace(day=1), end, freq="MS")) if end >= f.start else []
-
 
 def register(app, data):
     tx = data.transactions
@@ -356,7 +348,7 @@ def register(app, data):
         if not store:
             return (no_update,) * 7
         f = Filters.from_store(store)
-        last = _last_date(store)
+        last = f.last_date
         rows, prev = f.rows(tx), f.previous_rows(tx)
         cats = by_category(rows, f.currency)
         if prev[prev["kind"] == "expense"].empty:
@@ -437,7 +429,7 @@ def register(app, data):
         rows = f.rows(tx)
         rows = rows[(rows["kind"] == "expense") & (rows["category"] == category)]
         month_ts = pd.Timestamp(month) if month else None
-        fig = category_months(rows, category, f.currency, _period_months(f, _last_date(store)), month_ts)
+        fig = category_months(rows, category, f.currency, period_months(f, f.last_date), month_ts)
         if month_ts is not None:
             rows = rows[rows["month"] == month_ts]
             label = html.Span(["Місяць: ", html.Strong(month_label(month_ts))])

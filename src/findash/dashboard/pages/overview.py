@@ -19,9 +19,10 @@ from ...metrics import (
     Totals,
     by_category,
     category_change,
+    comparable_period,
+    data_covers,
     filter_tx,
     monthly,
-    previous_period,
     totals,
 )
 from ...savings import Savings, savings
@@ -61,20 +62,12 @@ class Comparison:
 
 
 def compare(f: Filters, tx: pd.DataFrame, last_date: pd.Timestamp) -> Comparison:
-    """Totals now vs the previous period of the same length.
-
-    If the period is not over yet (data ends on 14.12, period ends on 31.12),
-    the previous period is cut to the same number of days, so 1-14 December
-    is compared with 1-14 November, not with the whole of November.
-    """
+    """Totals now vs the previous period of the same length (see ``comparable_period``)."""
     last_date = pd.Timestamp(last_date).normalize()
     current = totals(f.rows(tx), f.currency)
-    prev_start, prev_end = previous_period(f.start, f.end)
+    prev_start, prev_end = comparable_period(f.start, f.end, last_date)
     partial_to = last_date if last_date < f.end else None
-    if partial_to is not None:
-        prev_end = min(prev_end, prev_start + (partial_to - f.start))
-    first_date = tx["date"].min()
-    if pd.isna(first_date) or prev_start < pd.Timestamp(first_date).normalize().replace(day=1):
+    if not data_covers(prev_start, tx["date"].min()):
         return Comparison(current, None, prev_start, prev_end, partial_to)
     prev_rows = filter_tx(tx, prev_start, prev_end, f.categories, f.wallets, f.exclude_one_offs)
     return Comparison(current, totals(prev_rows, f.currency), prev_start, prev_end, partial_to, prev_rows)
