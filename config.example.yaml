@@ -8,6 +8,11 @@ rates_file: data/nbu_rates_usd_eur.csv
 # Personal reference files: wallets.csv, labels.csv, one_offs.yaml.
 # Templates are in config/examples. Keep the real ones here, outside git.
 reference_dir: data/reference
+# Monobank card statements (CSV from the Mono app), optional. They add the bank
+# merchant and MCC to transactions of the Mono wallet.
+mono_statements_dir: data/mono-statements
+# Spendee wallet that these statements belong to.
+mono_wallet: Mono
 # Where the prepared tables are cached.
 cache_dir: cache
 # Time zone used to turn UTC timestamps into the transaction date.
