@@ -8,8 +8,19 @@
 A transaction is found by its Spendee date (UTC, as in the export), wallet and
 amount. ``replaces`` (optional) is a label to take off the same transaction.
 
-Every label in the result says where it came from: ``source`` is ``spendee``
-or ``override``.
+``label_rules.csv`` - rules for new transactions, only patterns Max approved:
+
+    label,merchant,note_contains,category,min_amount,max_amount,comment
+    Coffee,Bean Bar,,Restaurant,,,
+
+A rule labels an expense that has no label yet. ``merchant`` is the bank
+merchant from the Mono statement (exact, case ignored), ``note_contains`` a
+piece of the Spendee note (case ignored); a rule needs at least one of them.
+``category`` and the amount range (absolute value, in the transaction
+currency) narrow it. The first matching rule wins.
+
+Every label in the result says where it came from: ``source`` is ``spendee``,
+``override`` or ``rule``.
 """
 
 from __future__ import annotations
@@ -21,6 +32,7 @@ import pandas as pd
 from .quality import ERROR, INFO, WARNING, QualityReport
 
 OVERRIDE_COLUMNS = ["date_utc", "wallet", "amount", "label", "replaces", "comment"]
+RULE_COLUMNS = ["label", "merchant", "note_contains", "category", "min_amount", "max_amount", "comment"]
 
 
 def read_csv_optional(path: Path, columns: list[str], report: QualityReport) -> pd.DataFrame:
@@ -68,3 +80,41 @@ def apply_overrides(tx: pd.DataFrame, labels: pd.DataFrame, overrides: pd.DataFr
     if len(drop):
         report.add(INFO, "override_replaced", f"Замінено міток за label_overrides.csv: {len(drop)}")
     return out.reset_index(drop=True)
+
+
+def apply_rules(tx: pd.DataFrame, labels: pd.DataFrame, rules: pd.DataFrame,
+                report: QualityReport) -> pd.DataFrame:
+    """Label unlabeled expenses that match an approved rule. Returns id, label, source."""
+    if rules.empty:
+        return labels
+    free = tx[(tx["type"] == "Expense") & ~tx["id"].isin(labels["id"])]
+    merchant = (free["merchant"] if "merchant" in free else pd.Series(pd.NA, index=free.index))
+    merchant = merchant.fillna("").str.strip().str.casefold()
+    note = free["note"].fillna("").str.casefold()
+    size = free["amount"].abs()
+    taken = pd.Series(False, index=free.index)
+    added = []
+    for n, rule in enumerate(rules.itertuples(), start=2):
+        if not rule.label or not (rule.merchant or rule.note_contains):
+            report.add(ERROR, "bad_label_rule", f"label_rules.csv, рядок {n}: потрібні мітка і продавець або нотатка")
+            continue
+        mask = ~taken
+        if rule.merchant:
+            mask &= merchant == rule.merchant.casefold()
+        if rule.note_contains:
+            mask &= note.str.contains(rule.note_contains.casefold(), regex=False)
+        if rule.category:
+            mask &= free["category"] == rule.category
+        if rule.min_amount:
+            mask &= size >= float(rule.min_amount) - 0.005
+        if rule.max_amount:
+            mask &= size <= float(rule.max_amount) + 0.005
+        taken |= mask
+        added.append(pd.DataFrame({"id": free.loc[mask, "id"], "label": rule.label, "source": "rule"}))
+    new = pd.concat(added, ignore_index=True) if added else pd.DataFrame(columns=["id", "label", "source"])
+    if len(new):
+        counts = new["label"].value_counts()
+        report.stats["Міток з правил label_rules.csv"] = len(new)
+        report.add(INFO, "rule_labels", f"Правила додали мітки {len(new)} транзакціям без міток",
+                   [f"{label}: {count}" for label, count in counts.items()])
+    return pd.concat([labels, new], ignore_index=True)

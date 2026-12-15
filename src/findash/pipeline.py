@@ -12,7 +12,7 @@ from dataclasses import dataclass
 
 import pandas as pd
 
-from .autolabel import OVERRIDE_COLUMNS, apply_overrides, read_csv_optional
+from .autolabel import OVERRIDE_COLUMNS, RULE_COLUMNS, apply_overrides, apply_rules, read_csv_optional
 from .config import Settings, load_settings
 from .loading import clean_transactions, explode_labels, read_spendee
 from .mono import attach_merchants, read_mono_statements
@@ -25,7 +25,7 @@ from .transfers import exchange_costs, pair_transfers
 @dataclass
 class Dataset:
     transactions: pd.DataFrame   # all rows, transfers included (filter with is_transfer)
-    labels: pd.DataFrame         # id, label, source (spendee / override) - one row per label
+    labels: pd.DataFrame         # id, label, source (spendee / override / rule) - one row per label
     label_dictionary: pd.DataFrame
     wallets: pd.DataFrame
     one_off_rules: list[dict]
@@ -63,6 +63,8 @@ def build(settings: Settings | None = None) -> Dataset:
 
     overrides = read_csv_optional(ref / "label_overrides.csv", OVERRIDE_COLUMNS, report)
     labels = apply_overrides(tx, labels, overrides, report)
+    rules_table = read_csv_optional(ref / "label_rules.csv", RULE_COLUMNS, report)
+    labels = apply_rules(tx, labels, rules_table, report)
     label_dictionary = read_labels(ref / "labels.csv", labels, report)
     rules = read_one_offs(ref / "one_offs.yaml")
     tx = mark_one_offs(tx, rules, report)
