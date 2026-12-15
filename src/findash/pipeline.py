@@ -14,6 +14,7 @@ import pandas as pd
 
 from .config import Settings, load_settings
 from .loading import clean_transactions, explode_labels, read_spendee
+from .mono import attach_merchants, read_mono_statements
 from .quality import QualityReport
 from .rates import convert, read_rates
 from .reference import mark_one_offs, read_labels, read_one_offs, read_wallets
@@ -38,6 +39,10 @@ def build(settings: Settings | None = None) -> Dataset:
     raw = read_spendee(settings.spendee_dir, report)
     tx = clean_transactions(raw, settings.timezone, report)
     labels = explode_labels(tx, report)
+
+    if settings.mono_statements_dir is not None:
+        statements = read_mono_statements(settings.mono_statements_dir, settings.timezone, report)
+        tx = attach_merchants(tx, statements, settings.mono_wallet, report)
 
     rates = read_rates(settings.rates_file, report)
     tx = convert(tx, rates, report)
