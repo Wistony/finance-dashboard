@@ -24,6 +24,7 @@ from dash import Input, Output, dcc, html
 from dash.exceptions import PreventUpdate
 
 from .. import fmt
+from ..fmt import MONTHS, month_label
 from ..filters import Filters
 from ..theme import T, _mix, money_axis, style_figure, themed
 from ... import dynamics as dyn
@@ -31,14 +32,9 @@ from ...metrics import filter_tx
 
 TITLE = "Динаміка"
 
-MONTHS = ["січ", "лют", "бер", "кві", "тра", "чер", "лип", "сер", "вер", "жов", "лис", "гру"]
 GRAPH_CONFIG = {"displayModeBar": False}
 TOP_CHANGES = 5
 MIN_TREND_MONTHS = 24
-
-
-def month_label(ts: pd.Timestamp) -> str:
-    return f"{MONTHS[ts.month - 1]} {ts.year}"
 
 
 def _nan(v) -> float | None:

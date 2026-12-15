@@ -22,17 +22,13 @@ from ...metrics import filter_tx
 from ..components import GRAPH_CONFIG, card, empty_figure, kpi_tile, layout_base
 from ..filters import Filters, _segmented, period_months
 from ..fmt import money, percent
+from ..fmt import month_label_short as month_label  # "квіт 24"
 from ..theme import T, themed
 
 TITLE = "Мітки"
 
-MONTHS_UA = ["січ", "лют", "бер", "квіт", "трав", "черв", "лип", "серп", "вер", "жовт", "лист", "груд"]
 TOP_CATEGORIES = 12
 GAP_MARK = "?"
-
-
-def month_label(month: pd.Timestamp) -> str:
-    return f"{MONTHS_UA[month.month - 1]} {month.year % 100:02d}"
 
 
 # ---------- coverage ----------

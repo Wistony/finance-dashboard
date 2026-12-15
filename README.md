@@ -114,6 +114,7 @@ python -m pytest
   щоб усі сторінки рахували однаково.
   Розрахунки однієї сторінки, яких більше ніде немає, - в окремому модулі (напр. `findash.dynamics` для "Динаміки",
   `findash.label_metrics` для "Міток", `findash.savings` для "Де зекономити"), побудованому на `findash.metrics`. Суми додатні, колонка суми - `amount_uah` або `amount_usd`.
-- Формат чисел - `dashboard/fmt.py` (`money`, `percent`, `currency_label`).
+- Формат чисел і місяців - `dashboard/fmt.py` (`money`, `percent`, `currency_label`, `month_label`, `month_label_short`).
+- Спільні блоки сторінок - `dashboard/components.py` (`layout_base`, `empty_figure`, `kpi_tile`, `card`, `GRAPH_CONFIG`).
 
 Сторінка не змінює глобальні фільтри і не читає файли напряму.

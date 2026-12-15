@@ -180,7 +180,7 @@ def price_index(rows: pd.DataFrame, freq: str, category: str | None = None, star
 def by_weekday(rows: pd.DataFrame, currency: str, category: str | None = None) -> pd.DataFrame:
     """Purchases, total, share of total and average check per weekday (0 = Monday), all 7 days."""
     sel = expenses(rows, category)
-    out = (sel.assign(_a=_amounts(sel, currency), weekday=sel["date"].dt.weekday)
+    out = (sel.assign(_a=_amounts(sel, currency), weekday=sel["date"].dt.day_of_week)
            .groupby("weekday")["_a"].agg(count="count", amount="sum", mean="mean")
            .reindex(range(7)))
     out["count"] = out["count"].fillna(0).astype(int)
