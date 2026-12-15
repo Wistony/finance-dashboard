@@ -142,20 +142,31 @@ def subscription_matrix(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd
     return piv.loc[piv.sum(axis=1).sort_values(ascending=False).index]
 
 
-def subscription_gaps(matrix: pd.DataFrame, complete_until: pd.Timestamp | None = None) -> pd.DataFrame:
-    """Months without a payment between a service's first and last paid month in the matrix.
+def subscription_gaps(matrix: pd.DataFrame, complete_until: pd.Timestamp | None = None,
+                      max_run: int = 3) -> pd.DataFrame:
+    """Short breaks in a paid subscription: up to ``max_run`` months in a row without a payment,
+    with paid months right before and right after.
 
-    Only facts: a gap may be a paused subscription, a yearly payment or a payment without a label.
+    Only facts: a gap may be a paused subscription, a payment for several months or a payment
+    without a label. Longer breaks look like a stopped subscription and are not listed.
     Months from ``complete_until`` on (the unfinished last month) are not checked.
     """
     out = []
     for name, row in matrix.iterrows():
-        paid = [m for m, v in row.items() if v > 0]
-        if len(paid) < 2:
-            continue
-        for m, v in row.items():
-            if paid[0] < m < paid[-1] and v == 0 and (complete_until is None or m < complete_until):
-                out.append((name, m))
+        values = list(row.items())
+        i = 0
+        while i < len(values):
+            if values[i][1] > 0:
+                i += 1
+                continue
+            j = i
+            while j < len(values) and values[j][1] == 0:
+                j += 1
+            inside = i > 0 and j < len(values)
+            if inside and j - i <= max_run:
+                out += [(name, m) for m, _ in values[i:j]
+                        if complete_until is None or m < complete_until]
+            i = j
     return pd.DataFrame(out, columns=["name", "month"])
 
 
