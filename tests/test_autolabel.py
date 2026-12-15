@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pandas as pd
 
-from findash.autolabel import OVERRIDE_COLUMNS, apply_overrides, read_csv_optional
+from findash.autolabel import OVERRIDE_COLUMNS, RULE_COLUMNS, apply_overrides, apply_rules, read_csv_optional
 from findash.quality import QualityReport
 
 TX = pd.DataFrame({
@@ -48,3 +48,37 @@ def test_missing_file_means_no_overrides(tmp_path):
     table = read_csv_optional(tmp_path / "label_overrides.csv", OVERRIDE_COLUMNS, QualityReport())
     out = apply_overrides(TX, LABELS, table, QualityReport())
     assert list(out["source"]) == ["spendee"]
+
+
+RULE_TX = pd.DataFrame({
+    "id": ["p", "q", "r", "s", "t"],
+    "type": ["Expense", "Expense", "Expense", "Expense", "Income"],
+    "category": ["Services", "Services", "Restaurant", "Transport", "Salary"],
+    "amount": [-699.0, -89.0, -90.0, -150.0, 1000.0],
+    "note": [None, "movie", None, "Night TAXI home", None],
+    "merchant": ["Stream Co", "STREAM CO", "Bean Bar", None, "Stream Co"],
+})
+
+
+def rules(rows):
+    return pd.DataFrame(rows, columns=RULE_COLUMNS)
+
+
+def test_rules_label_only_free_expenses_first_rule_wins():
+    labels = pd.DataFrame({"id": ["r"], "label": ["Trip"], "source": ["spendee"]})
+    out = apply_rules(RULE_TX, labels, rules([
+        ["Music bundle", "Stream Co", "", "Services", "500", "", ""],
+        ["Music", "stream co", "", "Services", "", "", ""],
+        ["Coffee", "Bean Bar", "", "", "", "", ""],          # r already has a label: untouched
+        ["Taxi", "", "taxi", "Transport", "", "", ""],
+    ]), QualityReport())
+    got = sorted(zip(out["id"], out["label"], out["source"]))
+    assert got == [("p", "Music bundle", "rule"), ("q", "Music", "rule"), ("r", "Trip", "spendee"),
+                   ("s", "Taxi", "rule")]
+
+
+def test_rule_without_merchant_or_note_is_an_error():
+    report = QualityReport()
+    out = apply_rules(RULE_TX, pd.DataFrame(columns=["id", "label", "source"]),
+                      rules([["Coffee", "", "", "Restaurant", "", "", ""]]), report)
+    assert out.empty and report.by_code("bad_label_rule")

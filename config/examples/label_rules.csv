@@ -1,0 +1,5 @@
+label,merchant,note_contains,category,min_amount,max_amount,comment
+Coffee,Bean Bar,,Restaurant,,,приклад: кав'ярня з виписки Mono
+Music bundle,Stream Co,,Services,500,,приклад: пакет від 500 грн
+Music,Stream Co,,Services,,,приклад: решта платежів того самого продавця
+Taxi,,taxi,Transport,,,приклад: за нотаткою
