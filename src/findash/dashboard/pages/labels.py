@@ -16,7 +16,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from dash import Input, Output, dcc, html, no_update
 
-from ...label_metrics import (coverage, coverage_by, group_categories, groups, subscription_gaps,
+from ...label_metrics import (classify_gaps, coverage, coverage_by, group_categories, groups, subscription_gaps,
                               subscription_matrix, subscriptions_by_year)
 from ...metrics import filter_tx
 from ..components import GRAPH_CONFIG, card, empty_figure, kpi_tile, layout_base
@@ -27,7 +27,9 @@ from ..theme import T, themed
 TITLE = "Мітки"
 
 TOP_CATEGORIES = 12
-GAP_MARK = "?"
+GAP_MARK = "?"            # a payment without a label on a similar amount was found
+PAUSE_MARK = "пауза"      # no payment at all: the subscription was paused
+PAUSE_MARK_SHORT = "п"
 
 
 # ---------- coverage ----------
@@ -138,26 +140,36 @@ def groups_table(table: pd.DataFrame, comp: pd.DataFrame, currency: str, full: d
 
 def subscriptions_heatmap(matrix: pd.DataFrame, gaps: pd.DataFrame, currency: str,
                           partial_month: pd.Timestamp | None = None) -> go.Figure:
-    """Services x months. Empty cell = no payment; "?" = no payment between paid months."""
+    """Services x months. Empty cell = no payment; a short break between paid months is marked:
+    "пауза" (nothing similar paid) or "?" (an unlabeled payment on a similar amount). ``gaps`` comes
+    from ``classify_gaps``."""
     if matrix.empty:
         return empty_figure("Немає підписок з мітками за вибраний період", height=160)
     months = list(matrix.columns)
     names = list(matrix.index)
-    gap_set = {(g.name, g.month) for g in gaps.itertuples()}
+    show_values = len(months) <= 12
+    status = {(g.name, g.month): g for g in gaps.itertuples()}
+    pause_mark = PAUSE_MARK if show_values else PAUSE_MARK_SHORT
     z = [[v if v > 0 else None for v in row] for row in matrix.values]
     text, hover = [], []
-    show_values = len(months) <= 12
     for name, row in zip(names, matrix.values):
         t_row, h_row = [], []
         for m, v in zip(months, row):
-            gap = (name, m) in gap_set
+            head = f"<b>{name}</b><br>{month_label_short(m)}: "
+            gap = status.get((name, m))
             if v > 0:
-                t_row.append(money(v, currency, compact=True).replace(" грн", "") if show_values else "")
-                h_row.append(f"<b>{name}</b><br>{month_label_short(m)}: {money(v, currency)}")
+                t_row.append(money(v, currency, compact=True).replace("\u00a0грн", "") if show_values else "")
+                h_row.append(head + money(v, currency))
+            elif gap is not None and gap.status == "unlabeled":
+                t_row.append(GAP_MARK)
+                h_row.append(head + f"платіж без мітки на схожу суму: {gap.date:%d.%m.%Y}, "
+                             f"{money(gap.amount_uah, 'uah')}")
+            elif gap is not None:
+                t_row.append(pause_mark)
+                h_row.append(head + "пауза - платежу немає, схожого без мітки теж")
             else:
-                t_row.append(GAP_MARK if gap else "")
-                h_row.append(f"<b>{name}</b><br>{month_label_short(m)}: " +
-                             ("немає платежу з міткою між оплаченими місяцями" if gap else "немає платежу"))
+                t_row.append("")
+                h_row.append(head + "немає платежу")
         text.append(t_row)
         hover.append(h_row)
     x = [month_label_short(m) + ("*" if partial_month is not None and m == partial_month else "") for m in months]
@@ -174,13 +186,30 @@ def subscriptions_heatmap(matrix: pd.DataFrame, gaps: pd.DataFrame, currency: st
     return fig
 
 
-def gaps_note(gaps: pd.DataFrame) -> str:
+def gaps_note(gaps: pd.DataFrame, short: bool = False) -> str:
+    """Explain the marks and list the months, from ``classify_gaps``."""
     if gaps.empty:
         return ""
-    per = gaps.groupby("name")["month"].apply(lambda s: ", ".join(month_label_short(m) for m in s))
-    lines = "; ".join(f"{n}: {ms}" for n, ms in per.items())
-    return (f"«{GAP_MARK}» - до 3 місяців поспіль без платежу з міткою між оплаченими місяцями ({lines}). "
-            "Це може бути пауза підписки, оплата за кілька місяців наперед або платіж без мітки - з даних не видно.")
+
+    def listing(part: pd.DataFrame, with_payment: bool) -> str:
+        items = []
+        for name, g in part.groupby("name", sort=False):
+            months = ", ".join(month_label_short(r.month) + (f" ({r.date:%d.%m}, {money(r.amount_uah, 'uah')})"
+                                                             if with_payment else "") for r in g.itertuples())
+            items.append(f"{name}: {months}")
+        return "; ".join(items)
+
+    out = []
+    pauses = gaps[gaps["status"] == "pause"]
+    if len(pauses):
+        mark = PAUSE_MARK_SHORT if short else PAUSE_MARK
+        out.append(f"«{mark}» - пауза: між оплаченими місяцями немає платежу ні з міткою, ні схожого без мітки "
+                   f"({listing(pauses, False)}).")
+    unlabeled = gaps[gaps["status"] == "unlabeled"]
+    if len(unlabeled):
+        out.append(f"«{GAP_MARK}» - платежу з міткою немає, але є платіж без мітки на схожу суму в тій самій "
+                   f"категорії, схоже, мітку пропущено ({listing(unlabeled, True)}).")
+    return " ".join(out)
 
 
 def yearly_table(by_year: pd.DataFrame, currency: str) -> html.Div:
@@ -225,9 +254,8 @@ def _sort_control(id_: str) -> dbc.RadioItems:
                             {"label": "За день", "value": "per_day"}], "date")
 
 
-DAYS_NOTE = ("Сума - платежі з міткою у вибраному періоді (за датою оплати). Дні - з дат у словнику міток; "
-             "якщо там проміжок між першою і останньою оплатою (житло чи квитки оплачено наперед), "
-             "«за день» занижено.")
+DAYS_NOTE = ("Сума - платежі з міткою у вибраному періоді (за датою оплати). Дні - скільки тривала поїздка чи подія "
+             "(колонка days у словнику міток); якщо їх не вказано, вартість за день не рахується.")
 
 
 def layout():
@@ -245,7 +273,8 @@ def layout():
             "labels", "Поїздки", _sort_control("labels-trips-sort"),
             html.Div([html.Div(id="labels-trips"), html.Div(DAYS_NOTE, className="small text-muted mt-1")]))),
         html.Div(className="mb-3", children=card(
-            "labels", "Події", _sort_control("labels-events-sort"), html.Div(id="labels-events"))),
+            "labels", "Події", _sort_control("labels-events-sort"),
+            html.Div([html.Div(id="labels-events"), html.Div(DAYS_NOTE, className="small text-muted mt-1")]))),
         html.Div(className="mb-3", children=card(
             "labels", "Підписки по місяцях", "наведи на клітинку - сума",
             html.Div([dcc.Graph(id="labels-subs-matrix", config=GRAPH_CONFIG),
@@ -275,9 +304,9 @@ def register(app, data):
         months = period_months(f, last)
         matrix = subscription_matrix(rows, labels, dictionary, cur, months) if months else pd.DataFrame()
         partial = last.replace(day=1) if last is not None and f.end > last else None
-        gaps = subscription_gaps(matrix, complete_until=partial) if not matrix.empty else pd.DataFrame(
-            columns=["name", "month"])
-        note = gaps_note(gaps)
+        gaps = classify_gaps(subscription_gaps(matrix, complete_until=partial), rows, labels, dictionary) \
+            if not matrix.empty else classify_gaps(pd.DataFrame(), rows, labels, dictionary)
+        note = gaps_note(gaps, short=len(months) > 12)
         if partial is not None and partial in months:
             note = (note + " " if note else "") + f"* неповний місяць: дані до {last:%d.%m.%Y}."
         trips = groups(rows, labels, dictionary, cur, "trip")

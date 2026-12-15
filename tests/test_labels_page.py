@@ -8,7 +8,8 @@ import plotly
 from conftest import make_settings
 from findash.dashboard.filters import Filters
 from findash.dashboard.pages import labels as page
-from findash.label_metrics import (coverage, coverage_by, group_categories, groups, subscription_gaps,
+from findash.label_metrics import (classify_gaps, coverage, coverage_by, group_categories, groups,
+                                   subscription_gaps,
                                    subscription_matrix, subscriptions_by_year)
 from findash.pipeline import build
 
@@ -83,15 +84,27 @@ def test_empty_groups_message():
     assert "Немає подій" in _text(page.groups_table(empty, empty, "uah", kind="подій"))
 
 
-def test_subscription_heatmap_marks_gap(tmp_path):
-    d = _data(tmp_path)
-    f = _filters()
+def _gaps(d, f):
+    rows = f.rows(d.transactions)
     months = page.period_months(f, pd.Timestamp("2024-09-30"))
-    matrix = subscription_matrix(f.rows(d.transactions), d.labels, d.label_dictionary, "uah", months)
-    gaps = subscription_gaps(matrix)
+    matrix = subscription_matrix(rows, d.labels, d.label_dictionary, "uah", months)
+    return matrix, classify_gaps(subscription_gaps(matrix), rows, d.labels, d.label_dictionary)
+
+
+def test_subscription_gap_without_similar_payment_is_pause(tmp_path):
+    matrix, gaps = _gaps(_data(tmp_path), _filters())
     fig = page.subscriptions_heatmap(matrix, gaps, "uah")
-    assert fig.data[0].text[0] == ["40", page.GAP_MARK, "40"]
-    assert "серп 24" in page.gaps_note(gaps)
+    assert fig.data[0].text[0] == ["40", page.PAUSE_MARK, "40"]
+    note = page.gaps_note(gaps)
+    assert "пауза" in note and "серп 24" in note and "схоже, мітку пропущено" not in note
+
+
+def test_subscription_gap_with_unlabeled_similar_payment(tmp_path):
+    body = BODY + "2024-08-05T09:00:00+00:00,Card,Expense,Fun,-41.0,UAH,,,A\n"
+    d = build(make_settings(tmp_path, {"card": body}, RATES))
+    matrix, gaps = _gaps(d, _filters())
+    assert page.subscriptions_heatmap(matrix, gaps, "uah").data[0].text[0] == ["40", page.GAP_MARK, "40"]
+    assert "05.08" in page.gaps_note(gaps) and "41" in page.gaps_note(gaps)
 
 
 def test_yearly_table_and_coverage_figures(tmp_path):
