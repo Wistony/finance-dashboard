@@ -114,3 +114,26 @@ def test_top_expenses_empty():
     fig = expenses.top_expenses_bars(expenses.top_expenses(
         pd.DataFrame(columns=["kind", "amount_uah", "date"]), "uah"), "uah")
     assert fig.layout.annotations[0].text.startswith("Немає витрат")
+
+
+def test_full_months_skip_cut_and_unfinished_months():
+    f = Filters.from_store({"start": "2024-01-15", "end": "2024-12-31", "currency": "uah"})
+    months = expenses.full_months(f, pd.Timestamp("2024-04-10"))
+    assert months == [pd.Timestamp("2024-02-01"), pd.Timestamp("2024-03-01")]
+
+
+def test_category_average_counts_empty_months_as_zero():
+    matrix = pd.DataFrame({pd.Timestamp("2024-02-01"): [30.0], pd.Timestamp("2024-03-01"): [0.0]}, index=["Food"])
+    months = [pd.Timestamp("2024-01-01"), pd.Timestamp("2024-02-01"), pd.Timestamp("2024-03-01")]
+    assert expenses.category_average(matrix, months)["Food"] == 10.0
+
+
+def test_heatmap_average_column_is_separate_and_neutral(tmp_path):
+    rows = _filters().rows(_data(tmp_path).transactions)
+    matrix = category_month(rows, "uah")
+    fig = expenses.heatmap(matrix, "uah", average=expenses.category_average(matrix, list(matrix.columns)))
+    assert len(fig.data) == 2
+    avg = fig.data[1]
+    assert list(avg.x) == ["Середнє"] and avg.xaxis == "x2"
+    assert avg.colorscale[0][1] == avg.colorscale[-1][1]  # one flat fill, not the heat-map scale
+    assert [t[0] for t in avg.text] == ["80", "40"]
