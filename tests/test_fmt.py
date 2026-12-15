@@ -37,5 +37,5 @@ def test_signed_money():
     from findash.dashboard.fmt import signed_money
     assert signed_money(1200, "uah").startswith("+1")
     assert signed_money(-300, "usd") == "-$300"
-    assert signed_money(0, "uah") == "0 грн"
+    assert signed_money(0, "uah") == "0\u00a0грн"
     assert "тис." in signed_money(25_000, "uah", compact=True)
