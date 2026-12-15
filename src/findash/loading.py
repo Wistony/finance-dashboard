@@ -33,9 +33,15 @@ def read_spendee(spendee_dir: Path, report: QualityReport) -> pd.DataFrame:
     return raw
 
 
-def _transaction_id(row: pd.Series) -> str:
-    key = "|".join(str(row[c]) for c in ["Date", "Wallet", "Type", "Category name", "Amount", "Currency", "Note"])
-    return hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
+ID_COLUMNS = ["Date", "Wallet", "Type", "Category name", "Amount", "Currency", "Note"]
+
+
+def _transaction_ids(raw: pd.DataFrame) -> pd.Series:
+    """A stable id from the raw text of the row (before trimming), so it survives re-exports."""
+    keys = raw[ID_COLUMNS[0]].astype(str)
+    for col in ID_COLUMNS[1:]:
+        keys = keys + "|" + raw[col].astype(str)
+    return pd.Series([hashlib.sha1(k.encode("utf-8")).hexdigest()[:12] for k in keys], index=raw.index)
 
 
 def clean_transactions(raw: pd.DataFrame, timezone: str, report: QualityReport) -> pd.DataFrame:
@@ -88,7 +94,7 @@ def clean_transactions(raw: pd.DataFrame, timezone: str, report: QualityReport) 
     df["category"] = df["category"].replace("", pd.NA)
     df["note"] = df["note"].replace("", pd.NA)
     df["is_transfer"] = df["type"].isin(TRANSFER_TYPES)
-    df["id"] = raw.apply(_transaction_id, axis=1)
+    df["id"] = _transaction_ids(raw)
 
     dup = df[df["id"].duplicated(keep=False)]
     if len(dup):
