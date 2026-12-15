@@ -1,0 +1,28 @@
+/* Habits & prices page ("habits-" ids and classes only). */
+.habits-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem; }
+@media (max-width: 992px) { .habits-row { grid-template-columns: 1fr; } }
+.habits-card { height: 100%; }
+.habits-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+                    margin-bottom: .5rem; }
+.habits-card-head h6 { font-size: 1.2rem; font-weight: 700; font-family: var(--heading-font); }
+.habits-picker { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.habits-picker-label { font-size: .85rem; color: var(--text-2); }
+.habits-picker-select { width: 17rem; }
+.habits-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 768px) { .habits-kpis { grid-template-columns: 1fr; } }
+.habits-delta { font-weight: 600; white-space: nowrap; }
+
+/* editorial: rules instead of boxes */
+.theme-editorial .habits-card { border-top: 2px solid var(--text); padding: .9rem 0 .5rem; }
+.theme-editorial .habits-kpis { border-top: 2px solid var(--text); border-bottom: 1px solid var(--border); }
+.theme-editorial .habits-kpi { border-left: 1px solid var(--border); padding: .9rem 1.25rem 1rem; }
+.theme-editorial .habits-kpi:first-child { border-left: 0; padding-left: 0; }
+.theme-editorial .habits-kpi > .kpi-sub:first-child { text-transform: uppercase; letter-spacing: .08em;
+                                                     font-size: .7rem; font-weight: 600; }
+
+/* clean: white cards */
+.theme-clean .habits-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--card-shadow);
+                            padding: 1.1rem 1.35rem .7rem; }
+.theme-clean .habits-kpis { gap: 1rem; }
+.theme-clean .habits-kpi { background: var(--surface); border-radius: var(--radius); box-shadow: var(--card-shadow);
+                           padding: 1.1rem 1.25rem; }

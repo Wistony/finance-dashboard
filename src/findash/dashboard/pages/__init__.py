@@ -1,9 +1,10 @@
 """Dashboard pages. Contract for every page module: see README, section "Сторінки дашборда"."""
 
-from . import dynamics, expenses, overview
+from . import dynamics, expenses, habits, overview
 
 PAGES = {
     "/": overview,
     "/expenses": expenses,
     "/dynamics": dynamics,
+    "/habits": habits,
 }
