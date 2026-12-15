@@ -9,6 +9,7 @@ total divided by the number of transactions.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 import pandas as pd
@@ -188,3 +189,143 @@ def by_weekday(rows: pd.DataFrame, currency: str, category: str | None = None) -
     out["share"] = out["amount"] / total if total else 0.0
     out["day"] = WEEKDAYS_UA
     return out.rename_axis("weekday").reset_index()
+
+
+# ---------- merchants (Mono statements) ----------
+
+PEOPLE = "Перекази людям"
+_PERSON = re.compile(r"[A-ZА-ЯІЇЄҐ][a-zа-яіїєґ'’-]+ [A-ZА-ЯІЇЄҐ]\.")   # "Name S." as the bank shows a person
+
+
+def merchant_key(name: str) -> str:
+    """Spelling-insensitive key: "Equador Coffee", "equadorcoffee" and "EQUADOR-COFFEE 2" are one shop.
+
+    Payments to people (a card number like "5168****1234" or a name like "Name S.") share one key.
+    """
+    text = str(name).strip()
+    if re.search(r"\d{4}\*+\d{4}", text) or re.fullmatch(r"[\d*\s]+", text) or _PERSON.fullmatch(text):
+        return "people"
+    return re.sub(r"[^a-zа-яіїєґ]", "", text.lower()) or text
+
+
+def _display_name(variants: pd.Series) -> str:
+    """The most common spelling, without phone or shop numbers."""
+    name = variants.value_counts().index[0]
+    clean = re.sub(r"\s*\+?\d[\d\s-]{2,}\d", "", name)          # phone numbers
+    clean = re.sub(r"[\s_#№-]+\d+$", "", clean).strip(" -_,")       # shop number at the end
+    return clean or name
+
+
+def top_merchants(rows: pd.DataFrame, currency: str, n: int = 12, category: str | None = None) -> pd.DataFrame:
+    """Largest merchants by total: purchases, total, average check, main category, share of the total."""
+    sel = expenses(rows, category)
+    sel = sel[sel["merchant"].notna()] if "merchant" in sel else sel.iloc[0:0]
+    cols = ["merchant", "count", "amount", "mean", "category", "share"]
+    if sel.empty:
+        return pd.DataFrame(columns=cols)
+    sel = sel.assign(_a=_amounts(sel, currency), _k=sel["merchant"].map(merchant_key))
+    grp = sel.groupby("_k")
+    out = grp["_a"].agg(count="count", amount="sum", mean="mean")
+    out["merchant"] = grp["merchant"].agg(_display_name)
+    out.loc[out.index == "people", "merchant"] = PEOPLE
+    out["category"] = grp["category"].agg(lambda c: c.value_counts().index[0])
+    out["share"] = out["amount"] / out["amount"].sum()
+    return out.sort_values("amount", ascending=False).head(n)[cols].reset_index(drop=True)
+
+
+def merchant_coverage(rows: pd.DataFrame, currency: str, category: str | None = None) -> float | None:
+    """Share of the expense total whose merchant is known (only card transactions found in a statement)."""
+    sel = expenses(rows, category)
+    total = _amounts(sel, currency).sum()
+    if not total or "merchant" not in sel:
+        return None
+    return float(_amounts(sel[sel["merchant"].notna()], currency).sum() / total)
+
+
+# ---------- Mono cashback ----------
+
+WITHDRAWAL = "Виведення кешбеку"
+
+
+@dataclass(frozen=True)
+class Cashback:
+    by_period: pd.DataFrame   # period, amount (accrued cashback)
+    accrued: float            # accrued on purchases, before tax
+    withdrawn: float          # credited to the card when withdrawn (after tax)
+    withdrawals: int
+    in_spendee: float         # withdrawals that are also Spendee income (already counted there)
+    in_spendee_count: int
+
+
+def cashback(statements: pd.DataFrame, tx: pd.DataFrame, start, end, freq: str, currency: str) -> Cashback:
+    """Mono cashback for [start, end] from the statements; never part of income totals.
+
+    ``tx`` is used only to find cashback withdrawals that were also recorded in Spendee.
+    """
+    empty = Cashback(pd.DataFrame(columns=["period", "amount"]), 0.0, 0.0, 0, 0.0, 0)
+    if statements is None or statements.empty or "cashback" not in statements:
+        return empty
+    st = statements[(statements["date"] >= pd.Timestamp(start)) & (statements["date"] <= pd.Timestamp(end))]
+    col = "cashback" if currency == "uah" else "cashback_usd"
+    acc = st[st[col].notna()]
+    by_period = (acc.assign(period=acc["date"].dt.to_period(freq)).groupby("period")[col].sum()
+                 .rename("amount").rename_axis("period").reset_index())
+    wd = st[st["merchant"].astype(str).str.startswith(WITHDRAWAL)]
+    wd_amount = wd["bank_amount"] if currency == "uah" else wd["bank_amount"] / wd["usd_rate"]
+    if "merchant" in tx:
+        spendee = tx[(tx["kind"] == "income") & tx["merchant"].astype(str).str.startswith(WITHDRAWAL)]
+    else:
+        spendee = tx.iloc[0:0]
+    spendee = spendee[(spendee["date"] >= pd.Timestamp(start)) & (spendee["date"] <= pd.Timestamp(end))]
+    return Cashback(by_period, float(acc[col].sum()), float(wd_amount.sum()), len(wd),
+                    float(spendee[f"amount_{currency}"].sum()), len(spendee))
+
+
+# ---------- currency exchanges ----------
+
+def exchange_summary(exchanges: pd.DataFrame, tx: pd.DataFrame, start, end, wallets=(),
+                     currency: str = "uah") -> pd.DataFrame:
+    """Exchanges between own wallets by direction: count, amount sent, result vs NBU and as a share.
+
+    Negative result = lost compared with the NBU rate. A wallet filter keeps exchanges with either side in it.
+    """
+    cols = ["direction", "count", "volume", "result", "rate"]
+    if exchanges is None or exchanges.empty:
+        return pd.DataFrame(columns=cols)
+    ex = exchanges[(exchanges["date"] >= pd.Timestamp(start)) & (exchanges["date"] <= pd.Timestamp(end))]
+    if wallets:
+        ex = ex[ex["from_wallet"].isin(wallets) | ex["to_wallet"].isin(wallets)]
+    if ex.empty:
+        return pd.DataFrame(columns=cols)
+    out_legs = tx[(tx["type"] == "Outgoing Transfer") & tx["transfer_pair"].isin(ex["transfer_pair"])]
+    volume = out_legs.set_index("transfer_pair")[f"amount_{currency}"].abs()
+    ex = ex.assign(volume=ex["transfer_pair"].map(volume),
+                   direction=ex["sent_currency"] + " → " + ex["received_currency"])
+    out = (ex.groupby("direction").agg(count=("volume", "size"), volume=("volume", "sum"),
+                                       result=(f"result_{currency}", "sum")).reset_index())
+    out["rate"] = out["result"] / out["volume"].where(out["volume"] > 0)
+    return out.sort_values("volume", ascending=False).reset_index(drop=True)[cols]
+
+
+# ---------- charity ----------
+
+CHARITY = "Charity"
+
+
+def charity_by_period(rows_all_categories: pd.DataFrame, currency: str, freq: str) -> pd.DataFrame:
+    """Donations (category Charity) per period and as a share of that period's income.
+
+    Takes rows without the category filter, so income is complete.
+    """
+    col = f"amount_{currency}"
+    r = rows_all_categories.assign(period=rows_all_categories["date"].dt.to_period(freq))
+    give = r[(r["kind"] == "expense") & (r["category"] == CHARITY)].groupby("period")[col].sum().abs()
+    income = r[r["kind"] == "income"].groupby("period")[col].sum()
+    if give.empty:
+        return pd.DataFrame(columns=["period", "amount", "count", "income", "share"])
+    count = r[(r["kind"] == "expense") & (r["category"] == CHARITY)].groupby("period").size()
+    full = pd.period_range(give.index.min(), give.index.max(), freq=freq)
+    out = pd.DataFrame({"amount": give.reindex(full, fill_value=0.0), "count": count.reindex(full, fill_value=0),
+                        "income": income.reindex(full, fill_value=0.0)})
+    out["share"] = out["amount"] / out["income"].where(out["income"] > 0)
+    return out.rename_axis("period").reset_index()

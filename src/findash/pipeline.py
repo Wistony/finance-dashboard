@@ -17,7 +17,7 @@ from .config import Settings, load_settings
 from .loading import clean_transactions, explode_labels, read_spendee
 from .mono import attach_merchants, read_mono_statements
 from .quality import QualityReport
-from .rates import convert, read_rates
+from .rates import convert, lookup_rates, read_rates
 from .reference import mark_one_offs, read_labels, read_one_offs, read_wallets
 from .transfers import exchange_costs, pair_transfers
 
@@ -31,7 +31,8 @@ class Dataset:
     one_off_rules: list[dict]
     exchanges: pd.DataFrame      # currency exchanges between own wallets and their cost vs NBU
     report: QualityReport
-    # Mono card statement lines (bank_time, merchant, mcc, bank_amount, cashback); empty without statements
+    # Mono card statement lines (bank_time, date, merchant, mcc, bank_amount, cashback, usd_rate,
+    # cashback_usd); empty without statements
     mono_statements: pd.DataFrame = field(default_factory=pd.DataFrame)
 
 
@@ -50,6 +51,11 @@ def build(settings: Settings | None = None) -> Dataset:
 
     rates = read_rates(settings.rates_file, report)
     tx = convert(tx, rates, report)
+    if not statements.empty:
+        # Cashback is accrued in UAH; for the USD view use the NBU rate of the bank date.
+        statements = statements.assign(date=statements["bank_time"].dt.tz_localize(None).dt.normalize())
+        statements["usd_rate"] = lookup_rates(statements["date"], "USD", rates)["rate"]
+        statements["cashback_usd"] = statements["cashback"] / statements["usd_rate"]
     tx = pair_transfers(tx, report)
 
     ref = settings.reference_dir
