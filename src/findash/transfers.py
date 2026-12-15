@@ -1,8 +1,7 @@
 """Pairing transfers between Max's own wallets.
 
 Transfers are never income or expenses. Pairing them checks that each
-outgoing transfer has an incoming twin in another wallet, and lets us
-measure how much a currency exchange cost compared with the NBU rate.
+outgoing transfer has an incoming twin in another wallet.
 """
 
 from __future__ import annotations
@@ -62,27 +61,3 @@ def pair_transfers(df: pd.DataFrame, report: QualityReport) -> pd.DataFrame:
                    [f"{r.date:%d.%m.%Y} {r.wallet} {r.type} {r.amount:g} {r.currency}" for r in unpaired.itertuples()])
     report.stats["Пар переказів"] = int(out["transfer_pair"].notna().sum() // 2)
     return out
-
-
-def exchange_costs(df: pd.DataFrame) -> pd.DataFrame:
-    """One row per currency exchange: how many UAH were lost (negative) or gained vs NBU."""
-    legs = df[df["transfer_pair"].notna()]
-    rows = []
-    for pair, grp in legs.groupby("transfer_pair"):
-        if grp["currency"].nunique() < 2:
-            continue
-        out_leg = grp[grp["type"] == "Outgoing Transfer"].iloc[0]
-        in_leg = grp[grp["type"] == "Incoming Transfer"].iloc[0]
-        rows.append({
-            "transfer_pair": pair,
-            "date": out_leg["date"],
-            "from_wallet": out_leg["wallet"],
-            "to_wallet": in_leg["wallet"],
-            "sent": -out_leg["amount"],
-            "sent_currency": out_leg["currency"],
-            "received": in_leg["amount"],
-            "received_currency": in_leg["currency"],
-            "result_uah": in_leg["amount_uah"] + out_leg["amount_uah"],
-            "result_usd": in_leg["amount_usd"] + out_leg["amount_usd"],
-        })
-    return pd.DataFrame(rows)
