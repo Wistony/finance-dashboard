@@ -96,7 +96,7 @@ def test_subscription_gap_without_similar_payment_is_pause(tmp_path):
     fig = page.subscriptions_heatmap(matrix, gaps, "uah")
     assert fig.data[0].text[0] == ["40", page.PAUSE_MARK, "40"]
     note = page.gaps_note(gaps)
-    assert "пауза" in note and "серп 24" in note and "схоже, мітку пропущено" not in note
+    assert "пауза" in note and "серп 2024" in note and "схоже, мітку пропущено" not in note
 
 
 def test_subscription_gap_with_unlabeled_similar_payment(tmp_path):

@@ -12,6 +12,7 @@ from .quality import ERROR, INFO, WARNING, QualityReport
 SPENDEE_COLUMNS = ["Date", "Wallet", "Type", "Category name", "Amount", "Currency", "Note", "Labels", "Author"]
 KNOWN_TYPES = {"Income", "Expense", "Incoming Transfer", "Outgoing Transfer"}
 TRANSFER_TYPES = {"Incoming Transfer", "Outgoing Transfer"}
+NO_CATEGORY = "Без категорії"
 TEXT_COLUMNS = ["Wallet", "Type", "Category name", "Currency", "Note", "Labels", "Author"]
 
 
@@ -92,6 +93,14 @@ def clean_transactions(raw: pd.DataFrame, timezone: str, report: QualityReport) 
     df = df.rename(columns={"Wallet": "wallet", "Type": "type", "Category name": "category",
                             "Currency": "currency", "Note": "note", "Labels": "labels_raw"})
     df["category"] = df["category"].replace("", pd.NA)
+    # Income or an expense without a category still counts in the totals, so it gets a visible
+    # name in every breakdown by category (transfers keep no category).
+    no_cat = df["category"].isna() & df["type"].isin(["Income", "Expense"])
+    if no_cat.any():
+        report.add(WARNING, "no_category", f"Без категорії: {int(no_cat.sum())} доходів чи витрат, "
+                   f"показані як \"{NO_CATEGORY}\"",
+                   [f"{r.Date} {r.wallet} {r.type} {r.Amount}" for r in df[no_cat].itertuples()])
+        df.loc[no_cat, "category"] = NO_CATEGORY
     df["note"] = df["note"].replace("", pd.NA)
     df["is_transfer"] = df["type"].isin(TRANSFER_TYPES)
     df["id"] = _transaction_ids(raw)

@@ -26,7 +26,7 @@ from plotly.subplots import make_subplots
 
 from ... import habits as h
 from ...metrics import filter_tx
-from ..components import GAP, GRAPH_CONFIG, bar_label_font, card, empty_figure, layout_base
+from ..components import GAP, GRAPH_CONFIG, bar_label_font, card, empty_figure, kpi_card, layout_base
 from ..filters import Filters
 from ..fmt import money, percent, signed_money
 from ..theme import T, money_axis, themed
@@ -264,9 +264,7 @@ def charity_figure(t: pd.DataFrame, currency: str, start=None, end=None) -> go.F
 # ---------- KPI tiles ----------
 
 def _tile(title: str, value: str, sub, tile_id: str) -> html.Div:
-    return html.Div(className="kpi-card habits-kpi", id=tile_id, children=[
-        html.Div(title, className="kpi-sub"), html.Div(value, className="kpi-value"),
-        html.Div(sub, className="kpi-sub")])
+    return kpi_card(title, value, sub, tile_id, "kpi-card habits-kpi")
 
 
 def _change_text(now: float | None, before: float | None, currency: str | None) -> list:
@@ -396,16 +394,8 @@ def pick_category(options: list[dict], current, clicked=None) -> str:
     return ALL
 
 
-def covered_period(f: Filters, first_date, last_date) -> tuple[pd.Timestamp, pd.Timestamp]:
-    """The part of the selected period that the data really covers."""
-    start = max(f.start, pd.Timestamp(first_date).normalize()) if first_date is not None else f.start
-    end = min(f.end, pd.Timestamp(last_date).normalize()) if last_date is not None else f.end
-    return start, end
-
-
 def register(app, data):
     tx = data.transactions
-    first_date = tx["date"].min()
     statements = data.mono_statements
     # Wallets that have statements (the Mono card): cashback shows only when one of them is selected.
     statement_wallets = set(tx.loc[tx["merchant"].notna(), "wallet"]) if "merchant" in tx else set()
@@ -436,7 +426,7 @@ def register(app, data):
         scope = _scope(category)
         rows = f.rows(tx)
         prev = f.previous_rows(tx)
-        start, end = covered_period(f, first_date, last)
+        start, end = f.data_start(), f.shown_end()
         freq = h.period_freq(start, end)
 
         now = h.check_stats(rows, cur, category)
@@ -464,10 +454,9 @@ def register(app, data):
         if not store or value is None:
             return (no_update,) * 7
         f = Filters.from_store(store)
-        last = f.last_date
         cur, category = f.currency, _category(value)
         rows = f.rows(tx)
-        start, end = covered_period(f, first_date, last)
+        start, end = f.data_start(), f.shown_end()
         freq = h.period_freq(start, end)
 
         cov = h.merchant_coverage(rows, cur, category)

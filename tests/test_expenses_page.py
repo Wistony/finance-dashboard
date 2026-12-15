@@ -47,7 +47,7 @@ def test_change_bars_color_by_direction(tmp_path):
 def test_heatmap_marks_partial_month(tmp_path):
     rows = _filters().rows(_data(tmp_path).transactions)
     fig = expenses.heatmap(category_month(rows, "uah"), "uah", partial_month=pd.Timestamp("2024-03-01"))
-    assert list(fig.data[0].x) == ["бер 24*"]
+    assert list(fig.data[0].x) == ["бер 2024*"]
     assert fig.data[0].customdata[0][0].startswith("2024-03-01")
 
 

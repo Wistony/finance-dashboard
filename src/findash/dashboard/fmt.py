@@ -39,16 +39,10 @@ def percent(value: float | None, signed: bool = False) -> str:
     return ("+" + text) if signed and value > 0 else text
 
 
-# Overview and Dynamics: "січ 2024"; Expenses and Labels: "квіт 24" (narrow month columns).
-MONTHS = ["січ", "лют", "бер", "кві", "тра", "чер", "лип", "сер", "вер", "жов", "лис", "гру"]
-MONTHS_SHORT_YEAR = ["січ", "лют", "бер", "квіт", "трав", "черв", "лип", "серп", "вер", "жовт", "лист", "груд"]
+# Standard Ukrainian month abbreviations, the same on every page.
+MONTHS = ["січ", "лют", "бер", "квіт", "трав", "черв", "лип", "серп", "вер", "жовт", "лист", "груд"]
 
 
 def month_label(ts, with_year: bool = True) -> str:
-    """"січ 2024" (or just "січ")."""
+    """"квіт 2024" (or just "квіт")."""
     return f"{MONTHS[ts.month - 1]} {ts.year}" if with_year else MONTHS[ts.month - 1]
-
-
-def month_label_short(ts) -> str:
-    """"квіт 24": month and two-digit year, for crowded axes."""
-    return f"{MONTHS_SHORT_YEAR[ts.month - 1]} {ts.year % 100:02d}"

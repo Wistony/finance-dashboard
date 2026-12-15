@@ -20,7 +20,7 @@ from dash import Input, Output, State, ctx, dcc, html, no_update
 from ...metrics import by_category, category_change, category_month, totals
 from ..components import GAP, GRAPH_CONFIG, bar_label_font, card, empty_figure, kpi_tile, layout_base
 from ..filters import Filters, _segmented, period_months
-from ..fmt import money, month_label_short, percent
+from ..fmt import money, month_label, percent
 from ..theme import T, money_axis, themed
 
 TITLE = "Витрати"
@@ -113,10 +113,10 @@ def heatmap(matrix: pd.DataFrame, currency: str, partial_month: pd.Timestamp | N
     if matrix.empty:
         return empty_figure("Немає витрат за вибраний період")
     months = list(matrix.columns)
-    x = [month_label_short(m) + ("*" if partial_month is not None and m == partial_month else "") for m in months]
+    x = [month_label(m) + ("*" if partial_month is not None and m == partial_month else "") for m in months]
     cats = list(matrix.index)
     z = matrix.values
-    hover = [[f"<b>{c}</b><br>{month_label_short(m)}: {money(v, currency)}" for m, v in zip(months, row)]
+    hover = [[f"<b>{c}</b><br>{month_label(m)}: {money(v, currency)}" for m, v in zip(months, row)]
              for c, row in zip(cats, z)]
     show_text = len(months) <= 12
     short = lambda v: money(v, currency, compact=True).replace("\u00a0грн", "") if v else ""  # noqa: E731
@@ -158,9 +158,9 @@ def category_months(rows: pd.DataFrame, category: str, currency: str, months: li
     series = sel.groupby("month")[f"amount_{currency}"].sum().abs().reindex(months, fill_value=0.0)
     colors = [T.expense if selected_month is None or m == selected_month else T.muted for m in series.index]
     fig = go.Figure(go.Bar(
-        x=[month_label_short(m) for m in series.index], y=series.values, marker=dict(color=colors, cornerradius=2),
+        x=[month_label(m) for m in series.index], y=series.values, marker=dict(color=colors, cornerradius=2),
         customdata=[m.isoformat() for m in series.index],
-        hovertext=[f"{month_label_short(m)}: {money(v, currency)}" for m, v in series.items()], hoverinfo="text"))
+        hovertext=[f"{month_label(m)}: {money(v, currency)}" for m, v in series.items()], hoverinfo="text"))
     avg = series.mean()
     fig.add_hline(y=avg, line=dict(color=T.text_2, width=1, dash="dot"),
                   annotation_text=f"в середньому {money(avg, currency, compact=True)}",
@@ -362,7 +362,7 @@ def register(app, data):
             caption = (f"Порівняння: {comparison_text(f)}.{same_days} "
                        f"Праворуч - витратили більше, ліворуч - менше. Топ-{TOP_CHANGES} за розміром зміни.")
         matrix = category_month(rows, f.currency)
-        partial = last.replace(day=1) if last is not None and f.end > last else None
+        partial = f.partial_month()
         notes = []
         if partial is not None and not matrix.empty and partial in matrix.columns:
             notes.append(f"* неповний місяць: дані до {last:%d.%m.%Y}.")
@@ -435,7 +435,7 @@ def register(app, data):
         fig = category_months(rows, category, f.currency, period_months(f, f.last_date), month_ts)
         if month_ts is not None:
             rows = rows[rows["month"] == month_ts]
-            label = html.Span(["Місяць: ", html.Strong(month_label_short(month_ts))])
+            label = html.Span(["Місяць: ", html.Strong(month_label(month_ts))])
             reset = "drill-reset"
         else:
             label = html.Span("Увесь вибраний період · клік по стовпчику - один місяць", className="text-muted")

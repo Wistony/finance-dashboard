@@ -50,3 +50,10 @@ def test_missing_column_is_an_error(tmp_path):
     report = QualityReport()
     read_spendee(folder, report)
     assert report.has_errors
+
+
+def test_expense_without_category_is_named_and_reported(tmp_path):
+    body = ROWS + "2024-03-12T09:00:00+00:00,Card,Expense,,-20.0,UAH,,,A\n"
+    tx, report = _load(tmp_path, body)
+    assert "Без категорії" in set(tx["category"])
+    assert report.by_code("no_category")

@@ -10,7 +10,7 @@ import dash_bootstrap_components as dbc
 import plotly.graph_objects as go
 from dash import html
 
-from .theme import T
+from .theme import T, style_figure
 
 # No plotly toolbar; Ukrainian month names and number format in charts.
 GRAPH_CONFIG = {"displayModeBar": False, "locale": "uk"}
@@ -41,11 +41,29 @@ def bar_label_font() -> dict:
     return dict(color=T.text, size=12, weight=500)
 
 
-def kpi_tile(title: str, value: str, sub, tile_id: str) -> dbc.Col:
-    """One of three KPI tiles in a row: small title, big value, small explanation."""
-    return dbc.Col(md=4, children=html.Div(className="kpi-card", id=tile_id, children=[
+def kpi_card(title: str, value: str, sub, card_id: str, class_name: str = "kpi-card") -> html.Div:
+    """A KPI: small title, big value, small explanation."""
+    return html.Div(className=class_name, id=card_id, children=[
         html.Div(title, className="kpi-sub"), html.Div(value, className="kpi-value"),
-        html.Div(sub, className="kpi-sub")]))
+        html.Div(sub, className="kpi-sub")])
+
+
+def kpi_tile(title: str, value: str, sub, tile_id: str) -> dbc.Col:
+    """One of three KPI tiles in a row (a ``kpi_card`` in a grid column)."""
+    return dbc.Col(md=4, children=kpi_card(title, value, sub, tile_id))
+
+
+def delta(text: str, good: bool | None, up: bool | None, base_class: str, state_class: str) -> html.Span:
+    """A change next to a KPI. Colour says better/worse, the arrow says the direction,
+    so colour is never the only signal. Classes: ``{base_class} {state_class}-good|bad|neutral``."""
+    state = {True: "good", False: "bad", None: "neutral"}[good]
+    arrow = {True: "▲ ", False: "▼ ", None: ""}[up]
+    return html.Span(arrow + text, className=f"{base_class} {state_class}-{state}")
+
+
+def framed(fig: go.Figure, height: int) -> go.Figure:
+    """The shared chart look (``style_figure``) with room for a title line above the plot."""
+    return style_figure(fig, height=height, margin={"l": 10, "r": 10, "t": 30, "b": 10})
 
 
 def card(page: str, title: str, hint, body) -> html.Div:

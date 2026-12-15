@@ -21,7 +21,7 @@ from ...label_metrics import (classify_gaps, coverage, coverage_by, group_catego
 from ...metrics import filter_tx
 from ..components import GRAPH_CONFIG, card, empty_figure, kpi_tile, layout_base
 from ..filters import Filters, _segmented, period_months
-from ..fmt import money, month_label_short, percent
+from ..fmt import money, month_label, percent
 from ..theme import T, themed
 
 TITLE = "Мітки"
@@ -39,11 +39,11 @@ def coverage_months_figure(by_month: pd.DataFrame, currency: str) -> go.Figure:
     if by_month.empty or not by_month["amount"].sum():
         return empty_figure("Немає витрат за вибраний період", height=160)
     share = by_month["share"].fillna(0.0)
-    hover = [f"<b>{month_label_short(m)}</b><br>З міткою: {percent(s)} суми<br>"
+    hover = [f"<b>{month_label(m)}</b><br>З міткою: {percent(s)} суми<br>"
              f"{money(lab, currency)} з {money(tot, currency)}<br>Операцій з міткою: {int(n)} з {int(t)}"
              for m, s, lab, tot, n, t in zip(by_month["month"], share, by_month["labeled"], by_month["amount"],
                                              by_month["labeled_transactions"], by_month["transactions"])]
-    fig = go.Figure(go.Bar(x=[month_label_short(m) for m in by_month["month"]], y=share,
+    fig = go.Figure(go.Bar(x=[month_label(m) for m in by_month["month"]], y=share,
                            marker=dict(color=T.expense, cornerradius=2), hovertext=hover, hoverinfo="text"))
     fig.update_layout(layout_base(height=330, bargap=0.3))
     fig.update_yaxes(range=[0, 1], tickformat=".0%", gridcolor=T.grid, zeroline=False,
@@ -155,7 +155,7 @@ def subscriptions_heatmap(matrix: pd.DataFrame, gaps: pd.DataFrame, currency: st
     for name, row in zip(names, matrix.values):
         t_row, h_row = [], []
         for m, v in zip(months, row):
-            head = f"<b>{name}</b><br>{month_label_short(m)}: "
+            head = f"<b>{name}</b><br>{month_label(m)}: "
             gap = status.get((name, m))
             if v > 0:
                 t_row.append(money(v, currency, compact=True).replace("\u00a0грн", "") if show_values else "")
@@ -172,7 +172,7 @@ def subscriptions_heatmap(matrix: pd.DataFrame, gaps: pd.DataFrame, currency: st
                 h_row.append(head + "немає платежу")
         text.append(t_row)
         hover.append(h_row)
-    x = [month_label_short(m) + ("*" if partial_month is not None and m == partial_month else "") for m in months]
+    x = [month_label(m) + ("*" if partial_month is not None and m == partial_month else "") for m in months]
     seq = T.sequential()
     fig = go.Figure(go.Heatmap(
         z=z, x=x, y=names, colorscale=[[i / (len(seq) - 1), c] for i, c in enumerate(seq)],
@@ -194,7 +194,7 @@ def gaps_note(gaps: pd.DataFrame, short: bool = False) -> str:
     def listing(part: pd.DataFrame, with_payment: bool) -> str:
         items = []
         for name, g in part.groupby("name", sort=False):
-            months = ", ".join(month_label_short(r.month) + (f" ({r.date:%d.%m}, {money(r.amount_uah, 'uah')})"
+            months = ", ".join(month_label(r.month) + (f" ({r.date:%d.%m}, {money(r.amount_uah, 'uah')})"
                                                              if with_payment else "") for r in g.itertuples())
             items.append(f"{name}: {months}")
         return "; ".join(items)

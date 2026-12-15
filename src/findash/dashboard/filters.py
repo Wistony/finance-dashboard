@@ -53,6 +53,12 @@ class Filters:
         """The end of the period, or the last date in the data if the period is not over yet."""
         return min(self.end, self.last_date) if self.last_date is not None else self.end
 
+    def partial_month(self) -> pd.Timestamp | None:
+        """The first day of the last month when the data ends before the period does, else None."""
+        if self.last_date is not None and self.end > self.last_date:
+            return self.last_date.replace(day=1)
+        return None
+
     def previous_period(self) -> tuple[pd.Timestamp, pd.Timestamp]:
         """The period of equal length right before, cut to the same number of days while
         the current one is not over (1-14 December -> 1-14 November)."""
