@@ -380,27 +380,51 @@ def share_figure(table: pd.DataFrame, partial_month: pd.Timestamp | None) -> go.
 
 # ---------------------------------------------------------------- savings rate
 
+LOW_INCOME_SHARE = 0.25  # a month whose income is below this share of the median month has no monthly rate
+
+
 def savings_table(table: pd.DataFrame) -> pd.DataFrame:
-    """Monthly savings rate and its 3-month average.
+    """Monthly savings rate, its 3-month average and months with too little income.
 
     The average is net / income over the 3 months, not the mean of three
     percentages, so a month with a tiny income does not swing it.
+
+    A month whose income is below ``LOW_INCOME_SHARE`` of the median monthly
+    income (months with income only) is ``low_income``: e.g. a salary that came
+    a few days late makes one month almost empty and the next one double, and
+    the monthly rate of the empty month (-600% and the like) says nothing.
+    Such a month keeps its 3-month average but gets no monthly rate.
     """
     out = table[["month", "income", "net", "savings_rate"]].copy()
     income3 = out["income"].rolling(3, min_periods=3).sum()
     out["avg3"] = out["net"].rolling(3, min_periods=3).sum() / income3.where(income3 > 0)
+    paid = out["income"][out["income"] > 0]
+    median = float(paid.median()) if len(paid) else 0.0
+    out["income_share"] = out["income"] / median if median > 0 else float("nan")
+    out["low_income"] = (out["income"] > 0) & (out["income_share"] < LOW_INCOME_SHARE)
+    out["rate"] = out["savings_rate"].where(~out["low_income"])
     return out
 
 
 def savings_title(st: pd.DataFrame, partial_month: pd.Timestamp | None) -> str:
     full = st if partial_month is None else st[st["month"] != partial_month]
-    full = full.dropna(subset=["savings_rate"])
+    full = full.dropna(subset=["rate"])
     if len(full) < 2:
         return "Норма заощаджень по місяцях"
-    best = full.loc[full["savings_rate"].idxmax()]
-    worst = full.loc[full["savings_rate"].idxmin()]
-    return (f"Норма заощаджень: найвища {fmt.percent(best.savings_rate)} ({month_label(best.month)}), "
-            f"найнижча {fmt.percent(worst.savings_rate)} ({month_label(worst.month)})")
+    best = full.loc[full["rate"].idxmax()]
+    worst = full.loc[full["rate"].idxmin()]
+    return (f"Норма заощаджень: найвища {fmt.percent(best.rate)} ({month_label(best.month)}), "
+            f"найнижча {fmt.percent(worst.rate)} ({month_label(worst.month)})")
+
+
+def low_income_note(st: pd.DataFrame) -> str:
+    """Caption under the chart: which months have no monthly rate and why ("" if none)."""
+    low = st[st["low_income"]]
+    if low.empty:
+        return ""
+    months = ", ".join(month_label(m) for m in low["month"])
+    return (f"Без місячного відсотка: {months} - дохід менше {LOW_INCOME_SHARE:.0%} від медіанного "
+            "місячного, відсоток за такий місяць нічого не каже. Середнє за 3 місяці його враховує.")
 
 
 def savings_figure(st: pd.DataFrame, partial_month: pd.Timestamp | None) -> go.Figure:
@@ -415,17 +439,30 @@ def savings_figure(st: pd.DataFrame, partial_month: pd.Timestamp | None) -> go.F
         return framed(fig, 300)
     x = [month_label(m) for m in st["month"]]
     partial = [partial_month is not None and m == partial_month for m in st["month"]]
-    pct = [fmt.percent(None if pd.isna(v) else v) for v in st["savings_rate"]]
-    fig.add_scatter(name="За місяць", x=x, y=st["savings_rate"], mode="lines+markers",
+    has_avg = bool(st["avg3"].notna().any())
+    if has_avg:
+        fig.add_scatter(name="Середнє за 3 місяці", x=x, y=st["avg3"], mode="lines",
+                        line={"color": COLORS["rate"], "width": 2.75},
+                        customdata=[fmt.percent(None if pd.isna(v) else v) for v in st["avg3"]],
+                        hovertemplate="%{customdata}")
+    pct = [fmt.percent(None if pd.isna(v) else v) for v in st["rate"]]
+    # Monthly values are secondary: small faded dots, no line, when the average is there.
+    fig.add_scatter(name="За місяць", x=x, y=st["rate"], mode="markers" if has_avg else "lines+markers",
+                    opacity=0.55 if has_avg else 1.0,
                     line={"color": COLORS["rate"], "width": 2},
-                    marker={"size": 8, "color": [T.surface if p else COLORS["rate"] for p in partial],
-                            "line": {"color": COLORS["rate"], "width": 2}},
+                    marker={"size": 6 if has_avg else 8,
+                            "color": [T.surface if p else COLORS["rate"] for p in partial],
+                            "line": {"color": COLORS["rate"], "width": 1.5}},
                     customdata=[t + (" (неповний місяць)" if p else "") for t, p in zip(pct, partial)],
                     hovertemplate="%{customdata}")
-    if st["avg3"].notna().any():
-        fig.add_scatter(name="Середнє за 3 місяці", x=x, y=st["avg3"], mode="lines",
-                        line={"color": COLORS["rate_avg"], "width": 2, "dash": "dot"},
-                        customdata=[fmt.percent(None if pd.isna(v) else v) for v in st["avg3"]],
+    low = st[st["low_income"]]
+    if not low.empty:
+        fig.add_scatter(name="Дохід замалий для розрахунку", x=[month_label(m) for m in low["month"]],
+                        y=[0.0] * len(low), mode="markers",
+                        marker={"symbol": "x-thin", "size": 11, "color": T.text_2,
+                                "line": {"color": T.text_2, "width": 2}},
+                        customdata=[f"дохід замалий для розрахунку ({fmt.percent(s)} від медіанного місяця)"
+                                    for s in low["income_share"]],
                         hovertemplate="%{customdata}")
     fig.update_layout(hovermode="x unified")
     fig.update_yaxes(tickformat=".0%", zeroline=True)
@@ -516,14 +553,15 @@ def render(store: dict | None, tx: pd.DataFrame):
                 table_view(table, f.currency, partial_month, expense_mode=True),
                 share_title(table, partial_month), share_figure(table, partial_month),
                 "Вибрані категорії" if len(top) < TOP_N else f"Топ-{TOP_N} з вибраних категорій",
-                top_categories_view(top, f.currency, c.previous_rows is not None))
+                top_categories_view(top, f.currency, c.previous_rows is not None), "")
     st = savings_table(table)
     return (caption, kpi_cards(c, f.currency), monthly_title(table, partial_month),
             monthly_figure(table, f.currency, partial_month, last_date),
             table_view(table, f.currency, partial_month),
             savings_title(st, partial_month), savings_figure(st, partial_month),
             top_title(top, c.current.expense),
-            top_categories_view(top, f.currency, c.previous_rows is not None))
+            top_categories_view(top, f.currency, c.previous_rows is not None),
+            low_income_note(st))
 
 
 def baseline_text(res: Savings) -> str:
@@ -568,6 +606,7 @@ def layout():
             html.Div(className="overview-panel", children=[
                 html.H6(id="overview-savings-title", className="overview-chart-title"),
                 dcc.Loading(dcc.Graph(id="overview-savings", config=GRAPH_CONFIG), type="dot"),
+                html.Div(id="overview-savings-note", className="overview-caption"),
             ]),
             html.Div(className="overview-panel", children=[
                 html.H6(id="overview-top-title", className="overview-chart-title"),
@@ -598,6 +637,7 @@ def register(app, data):
                   Output("overview-monthly-table", "children"),
                   Output("overview-savings-title", "children"), Output("overview-savings", "figure"),
                   Output("overview-top-title", "children"), Output("overview-top", "children"),
+                  Output("overview-savings-note", "children"),
                   Input("filters", "data"))
     @themed
     def update(store):

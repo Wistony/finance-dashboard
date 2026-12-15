@@ -97,12 +97,13 @@ def test_render_in_usd_marks_the_partial_month(tmp_path):
 
 def test_render_with_no_rows(tmp_path):
     tx = _tx(tmp_path, BODY)
-    _, cards, title, fig, _, s_title, s_fig, top_title, top = ov.render(
+    _, cards, title, fig, _, s_title, s_fig, top_title, top, note = ov.render(
         _store("2024-06-01", "2024-06-30", "2024-12-10"), tx)
     assert len(cards) == 4 and len(fig.data) == 0 and len(s_fig.data) == 0
     assert title == "Доходи і витрати по місяцях"
     assert s_title == "Норма заощаджень по місяцях"
     assert top_title == "Найбільші категорії витрат"
+    assert note == ""
 
 
 def test_layout_ids_use_the_page_prefix():
@@ -129,12 +130,51 @@ def test_three_month_savings_rate_weights_by_income():
 
 
 def test_savings_axis_shows_extreme_months_in_full():
-    table = pd.DataFrame({"month": pd.date_range("2024-01-01", periods=2, freq="MS"),
-                          "income": [1000.0, 100.0], "net": [500.0, -500.0]})
+    table = pd.DataFrame({"month": pd.date_range("2024-01-01", periods=3, freq="MS"),
+                          "income": [1000.0, 1000.0, 900.0], "net": [500.0, 500.0, -4500.0]})
     table["savings_rate"] = table["net"] / table["income"]
-    fig = ov.savings_figure(ov.savings_table(table), None)
+    st = ov.savings_table(table)
+    assert not st["low_income"].any()
+    fig = ov.savings_figure(st, None)
     assert fig.layout.yaxis.range is None  # autorange: -500% is drawn where it is
     assert not fig.layout.annotations
+
+
+def _low_income_table():
+    # January: the salary came in February, so January income is 5% of the median month
+    table = pd.DataFrame({"month": pd.date_range("2024-01-01", periods=4, freq="MS"),
+                          "income": [50.0, 2000.0, 1000.0, 1000.0], "net": [-950.0, 1000.0, 300.0, 200.0]})
+    table["savings_rate"] = table["net"] / table["income"]
+    return table
+
+
+def test_low_income_month_has_no_monthly_rate():
+    st = ov.savings_table(_low_income_table())
+    assert st["low_income"].tolist() == [True, False, False, False]
+    assert pd.isna(st["rate"].iloc[0]) and st["rate"].iloc[1] == pytest.approx(0.5)
+    # the 3-month average still counts the January money
+    assert st["avg3"].iloc[2] == pytest.approx(350 / 3050)
+
+
+def test_low_income_month_left_out_of_title_and_marked():
+    st = ov.savings_table(_low_income_table())
+    title = ov.savings_title(st, None)
+    assert "найвища 50% (лют 2024)" in title and "найнижча 20% (кві 2024)" in title.replace("квіт", "кві")
+    fig = ov.savings_figure(st, None)
+    names = [t.name for t in fig.data]
+    assert names == ["Середнє за 3 місяці", "За місяць", "Дохід замалий для розрахунку"]
+    assert list(fig.data[2].x) == ["січ 2024"] and list(fig.data[2].y) == [0.0]
+    assert "січ 2024" in ov.low_income_note(st)
+
+
+def test_threshold_ignores_months_without_income():
+    table = pd.DataFrame({"month": pd.date_range("2024-01-01", periods=3, freq="MS"),
+                          "income": [0.0, 1000.0, 300.0], "net": [-100.0, 500.0, 100.0]})
+    table["savings_rate"] = table["net"] / table["income"].where(table["income"] > 0)
+    st = ov.savings_table(table)
+    # median of months with income is 650; 300 is 46% of it - a normal month
+    assert not st["low_income"].any()
+    assert ov.low_income_note(st) == ""
 
 
 def test_top_categories_with_change(tmp_path):
@@ -179,7 +219,8 @@ def test_shares_use_all_income_and_expenses(tmp_path):
 def test_render_expense_view_has_no_income_or_net(tmp_path):
     tx = _tx(tmp_path, BODY)
     out = ov.render(_store_cats("2024-11-01", "2024-12-31", "2024-12-10", ["Food"]), tx)
-    caption, cards, title, fig, _, s_title, s_fig, top_title, _ = out
+    caption, cards, title, fig, _, s_title, s_fig, top_title, _, note = out
+    assert note == ""
     assert "лише категорії витрат" in caption
     assert [c.id for c in cards] == ["overview-kpi-expense", "overview-kpi-share",
                                      "overview-kpi-income-share", "overview-kpi-avg"]
