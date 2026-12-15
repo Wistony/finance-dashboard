@@ -72,3 +72,15 @@ def test_filters_read_last_date_from_store():
     store = {"start": "2024-01-01", "end": "2024-12-31", "currency": "usd", "last_date": "2024-12-14"}
     assert Filters.from_store(store).last_date == pd.Timestamp("2024-12-14")
     assert Filters.from_store({**store, "last_date": None}).last_date is None
+
+
+def test_untick_all_keeps_boxes_empty():
+    """"Зняти всі" must not snap back to every box ticked: the state only sets labels and class."""
+    from findash.dashboard.filters import select_state
+    everything = ["A", "B", "C"]
+    labels, cls = select_state([], everything, "Усі", "Кат")
+    assert cls == "select-none" and labels["selected_count"] == "Усі"
+    assert select_state(None, everything, "Усі", "Кат")[1] == "select-none"
+    assert select_state(["A", "B", "C"], everything, "Усі", "Кат")[1] == "select-all"
+    labels, cls = select_state(["A"], everything, "Усі", "Кат")
+    assert cls == "" and labels["selected_count"] == "Кат: {num_selected}"
