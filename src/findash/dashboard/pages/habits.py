@@ -9,6 +9,10 @@ Blocks, top to bottom:
 - Count x check: purchases and average check per year / quarter / month.
 - Prices in UAH vs USD: average check as an index, to see how much of the growth is the hryvnia.
 - Weekdays: where in the week the money goes and the average check per day.
+- Top merchants (from Mono statements), for the picked category.
+- Mono cashback (from the statements; never added to income).
+- Currency exchanges between own wallets vs the NBU rate.
+- Charity: donations per period and as a share of income.
 
 All calculations live in ``findash.habits``.
 """
@@ -173,6 +177,111 @@ def weekday_figure(table: pd.DataFrame, currency: str) -> go.Figure:
     return fig
 
 
+def merchants_table(table: pd.DataFrame, currency: str, show_category: bool = True) -> html.Div:
+    if table.empty:
+        return html.Div("Немає покупок зі знайденим продавцем за вибраний період.", className="small text-muted")
+    top = table["share"].max()
+    body = [html.Tr([
+        html.Td(r.merchant, className="habits-merchant", title=r.merchant),
+        *([html.Td(r.category, className="text-muted text-nowrap")] if show_category else []),
+        html.Td(f"{r.count}", className="text-end"),
+        html.Td(money(r.mean, currency), className="text-end text-nowrap"),
+        html.Td(money(r.amount, currency), className="text-end text-nowrap fw-semibold"),
+        html.Td(html.Div(className="habits-share-track", children=html.Div(
+            className="habits-share-bar", style={"width": f"{r.share / top * 100:.0f}%"})),
+            title=percent(r.share)),
+    ]) for r in table.itertuples(index=False)]
+    head = html.Thead(html.Tr([html.Th("Продавець"), *([html.Th("Категорія")] if show_category else []),
+                               html.Th("Покупок", className="text-end"),
+                               html.Th("Сер. чек", className="text-end"), html.Th("Разом", className="text-end"),
+                               html.Th("")]))
+    return html.Div(html.Table([head, html.Tbody(body)], className="table table-sm habits-table mb-0"),
+                    className="habits-table-wrap")
+
+
+def _period_ticks(periods, start=None, end=None) -> list[str]:
+    partial = h.partial_buckets(periods, start, end) if start is not None and end is not None else [False] * len(periods)
+    return [h.bucket_label(p) + ("*" if part else "") for p, part in zip(periods, partial)]
+
+
+def cashback_figure(cb: h.Cashback, currency: str, start=None, end=None) -> go.Figure:
+    t = cb.by_period
+    if t.empty or not t["amount"].sum():
+        return empty_figure("Кешбеку за вибраний період немає", height=240)
+    x = _period_ticks(t["period"], start, end)
+    fig = go.Figure(go.Bar(
+        x=x, y=t["amount"], marker=dict(color=T.income, cornerradius=2),
+        text=[money(a, currency) for a in t["amount"]], textposition="outside", cliponaxis=False,
+        textfont=dict(color=T.text, size=11), hovertext=[f"<b>{lab}</b><br>Нараховано: {money(a, currency)}"
+                                                         for lab, a in zip(x, t["amount"])], hoverinfo="text"))
+    fig.update_layout(_layout_base(height=240, bargap=0.35, margin=dict(l=8, r=8, t=20, b=8)))
+    fig.update_yaxes(visible=False, range=[0, t["amount"].max() * 1.25])
+    fig.update_xaxes(ticks="", tickfont=dict(color=T.text_2))
+    return fig
+
+
+def cashback_caption(cb: h.Cashback, currency: str) -> list:
+    if not cb.accrued and not cb.withdrawals:
+        return ["Немає виписок Mono за цей період або кешбеку не було."]
+    parts = [html.Div([html.Strong(money(cb.accrued, currency)), " нараховано на покупки (до податку). ",
+                       f"Виведено на картку: {money(cb.withdrawn, currency)} за {cb.withdrawals} раз(и) "
+                       "(після податку)."])]
+    if cb.in_spendee_count:
+        parts.append(html.Div(f"У Spendee як дохід записано {cb.in_spendee_count} виведення на "
+                              f"{money(cb.in_spendee, currency)} - вони вже в доходах, тут лише для довідки."))
+    parts.append(html.Div("Кешбек не додається до доходів дашборда, тож двічі не рахується. Джерело - виписки "
+                          "Mono, тому фільтри категорій і вибір вище тут не діють.", className="text-muted"))
+    return parts
+
+
+def _rate(value) -> str:
+    """Exchange result as a share of the amount, to 0.01 %: losses are small."""
+    if value is None or pd.isna(value):
+        return "-"
+    return f"{value * 100:+.2f}%".replace(".", ",")
+
+
+def exchanges_view(table: pd.DataFrame, currency: str) -> html.Div:
+    if table.empty:
+        return html.Div("Обмінів валют між своїми гаманцями за вибраний період немає.", className="small text-muted")
+    body = [html.Tr([
+        html.Td(r.direction, className="text-nowrap"),
+        html.Td(f"{r.count}", className="text-end"),
+        html.Td(money(r.volume, currency), className="text-end text-nowrap"),
+        html.Td(money(r.result, currency), className="text-end text-nowrap fw-semibold "
+                + ("habits-loss" if r.result < 0 else "habits-gain")),
+        html.Td(_rate(r.rate), className="text-end text-muted"),
+    ]) for r in table.itertuples(index=False)]
+    total_volume, total = table["volume"].sum(), table["result"].sum()
+    body.append(html.Tr(className="habits-total", children=[
+        html.Td("Разом"), html.Td(f"{table['count'].sum()}", className="text-end"),
+        html.Td(money(total_volume, currency), className="text-end text-nowrap"),
+        html.Td(money(total, currency), className="text-end text-nowrap fw-semibold"),
+        html.Td(_rate(total / total_volume if total_volume else None), className="text-end text-muted")]))
+    head = html.Thead(html.Tr([html.Th("Напрям"), html.Th("Обмінів", className="text-end"),
+                               html.Th("Обміняно", className="text-end"),
+                               html.Th("Проти НБУ", className="text-end"), html.Th("%", className="text-end")]))
+    return html.Div(html.Table([head, html.Tbody(body)], className="table table-sm habits-table mb-0"),
+                    className="habits-table-wrap")
+
+
+def charity_figure(t: pd.DataFrame, currency: str, start=None, end=None) -> go.Figure:
+    if t.empty or not t["amount"].sum():
+        return empty_figure(f"Немає витрат у категорії {h.CHARITY} за вибраний період", height=240)
+    x = _period_ticks(t["period"], start, end)
+    labels = [money(a, currency, compact=True) + (f"<br>{percent(s)} доходу" if pd.notna(s) else "")
+              for a, s in zip(t["amount"], t["share"])]
+    fig = go.Figure(go.Bar(
+        x=x, y=t["amount"], marker=dict(color=T.expense, cornerradius=2), text=labels, textposition="outside",
+        cliponaxis=False, textfont=dict(color=T.text, size=11), constraintext="none",
+        hovertext=[f"<b>{lab}</b><br>Пожертви: {money(a, currency)} ({n} плат.)<br>Доходи: {money(i, currency)}"
+                   for lab, a, n, i in zip(x, t["amount"], t["count"], t["income"])], hoverinfo="text"))
+    fig.update_layout(_layout_base(height=240, bargap=0.35, margin=dict(l=8, r=8, t=34, b=8)))
+    fig.update_yaxes(visible=False, range=[0, t["amount"].max() * 1.3])
+    fig.update_xaxes(ticks="", tickfont=dict(color=T.text_2))
+    return fig
+
+
 # ---------- KPI tiles ----------
 
 def _tile(title: str, value: str, sub, tile_id: str) -> html.Div:
@@ -284,6 +393,24 @@ def layout():
                 html.Div(id="habits-weekdays-caption", className="small text-muted mb-1"),
                 dcc.Graph(id="habits-weekdays", config=GRAPH_CONFIG)])),
         ]),
+        html.Div(className="habits-row", children=[
+            _card("Топ продавців", html.Div([
+                html.Div(id="habits-merchants-caption", className="small text-muted mb-1"),
+                html.Div(id="habits-merchants")])),
+            _card("Кешбек Mono", html.Div([
+                dcc.Graph(id="habits-cashback", config=GRAPH_CONFIG),
+                html.Div(id="habits-cashback-caption", className="small habits-notes")])),
+        ]),
+        html.Div(className="habits-row", children=[
+            _card("Обмін валют проти курсу НБУ", html.Div([
+                html.Div("Перекази між своїми гаманцями в різних валютах. Мінус - втрачено порівняно з "
+                         "обміном за курсом НБУ на дату. Фільтр категорій тут не діє.",
+                         className="small text-muted mb-1"),
+                html.Div(id="habits-exchanges")])),
+            _card("Благодійність", html.Div([
+                html.Div(id="habits-charity-caption", className="small text-muted mb-1"),
+                dcc.Graph(id="habits-charity", config=GRAPH_CONFIG)])),
+        ]),
     ])
 
 
@@ -323,6 +450,9 @@ def previous_rows(f: Filters, tx: pd.DataFrame, last_date) -> pd.DataFrame | Non
 def register(app, data):
     tx = data.transactions
     first_date = tx["date"].min()
+    statements = data.mono_statements
+    # Wallets that have statements (the Mono card): cashback shows only when one of them is selected.
+    statement_wallets = set(tx.loc[tx["merchant"].notna(), "wallet"]) if "merchant" in tx else set()
 
     @app.callback(Output("habits-category", "options"), Output("habits-category", "value"),
                   Input("filters", "data"), Input("habits-check-by-category", "clickData"),
@@ -367,3 +497,39 @@ def register(app, data):
                 count_check_figure(cc, cur), count_check_caption(cc, freq, scope),
                 prices_figure(prices), prices_caption(prices, freq, scope),
                 weekday_figure(week, cur), weekday_caption(week, scope), note)
+
+    @app.callback(Output("habits-merchants", "children"), Output("habits-merchants-caption", "children"),
+                  Output("habits-cashback", "figure"), Output("habits-cashback-caption", "children"),
+                  Output("habits-exchanges", "children"),
+                  Output("habits-charity", "figure"), Output("habits-charity-caption", "children"),
+                  Input("filters", "data"), Input("habits-category", "value"))
+    @themed
+    def update_more(store, value):
+        if not store or value is None:
+            return (no_update,) * 7
+        f = Filters.from_store(store)
+        last = pd.Timestamp(store["last_date"]) if store.get("last_date") else None
+        cur, category = f.currency, _category(value)
+        rows = f.rows(tx)
+        start, end = covered_period(f, first_date, last)
+        freq = h.period_freq(start, end)
+
+        cov = h.merchant_coverage(rows, cur, category)
+        merchants_caption = (f"{_scope(category)}. Продавець відомий лише для покупок карткою Mono, "
+                             f"знайдених у виписці: {percent(cov)} суми." if cov is not None else "")
+        if f.wallets and not set(f.wallets) & statement_wallets:
+            cb = h.cashback(None, tx, start, end, freq, cur)
+            cb_caption = ["Кешбек є лише в гаманці з виписками Mono, а його не вибрано у фільтрі гаманців."]
+        else:
+            cb = h.cashback(statements, tx, start, end, freq, cur)
+            cb_caption = cashback_caption(cb, cur)
+        all_cats = filter_tx(tx, f.start, f.end, None, f.wallets, f.exclude_one_offs)
+        charity = h.charity_by_period(all_cats, cur, freq)
+        if f.categories and h.CHARITY not in f.categories:
+            charity = charity.iloc[0:0]
+        charity_caption = (f"Категорія {h.CHARITY}, {FREQ_TEXT[freq]}. Частка - від усіх доходів того ж періоду "
+                           "(фільтр категорій на доходи тут не діє).")
+        return (merchants_table(h.top_merchants(rows, cur, category=category), cur, show_category=not category),
+                merchants_caption, cashback_figure(cb, cur, start, end), cb_caption,
+                exchanges_view(h.exchange_summary(data.exchanges, tx, f.start, f.end, f.wallets, cur), cur),
+                charity_figure(charity, cur, start, end), charity_caption)
