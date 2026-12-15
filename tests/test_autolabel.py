@@ -82,3 +82,12 @@ def test_rule_without_merchant_or_note_is_an_error():
     out = apply_rules(RULE_TX, pd.DataFrame(columns=["id", "label", "source"]),
                       rules([["Coffee", "", "", "Restaurant", "", "", ""]]), report)
     assert out.empty and report.by_code("bad_label_rule")
+
+
+def test_rule_amount_with_comma_works_and_text_amount_is_an_error():
+    report = QualityReport()
+    out = apply_rules(RULE_TX, pd.DataFrame(columns=["id", "label", "source"]),
+                      rules([["Big taxi", "", "taxi", "", "149,5", "", ""],
+                             ["Coffee", "Bean Bar", "", "", "100 грн", "", ""]]), report)
+    assert list(out["label"]) == ["Big taxi"]
+    assert report.by_code("bad_label_rule")

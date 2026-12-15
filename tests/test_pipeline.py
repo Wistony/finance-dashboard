@@ -94,3 +94,10 @@ def test_unknown_label_is_reported(tmp_path, basic_rates):
     body = "2024-03-10T12:00:00+00:00,Card,Expense,Other,-5.0,UAH,,BrandNewLabel,A\n"
     data = build(make_settings(tmp_path, {"card": body}, basic_rates))
     assert "BrandNewLabel" in data.report.by_code("unknown_label")[0].details
+
+
+def test_row_with_unreadable_date_is_reported_and_left_out(tmp_path, basic_rates):
+    broken = CARD + "not-a-date,Card,Expense,Restaurant,-70.0,UAH,,,A\n"
+    data = build(make_settings(tmp_path, {"card": broken, "cash": CASH, "savings": USD}, basic_rates))
+    assert data.report.by_code("bad_date")
+    assert len(data.transactions) == 9 and data.transactions["date"].notna().all()
