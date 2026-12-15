@@ -7,7 +7,7 @@ import pandas as pd
 from dash import Dash, Input, Output, dcc, html, no_update
 
 from ..pipeline import Dataset
-from .filters import _segmented, filter_bar, resolve_period, select_labels, selection
+from .filters import _segmented, filter_bar, resolve_period, select_state, selection
 from .pages import PAGES
 from .theme import DEFAULT_THEME, THEME_LABELS, get_theme
 
@@ -63,23 +63,15 @@ def create_app(data: Dataset) -> Dash:
     all_categories = sorted(tx.loc[tx["kind"].isin(["income", "expense"]), "category"].dropna().unique())
     all_wallets = sorted(tx["wallet"].unique())
 
-    def _select_state(value, everything, all_text, some_text):
-        """Untick everything (or press x) -> back to all ticked; style the trigger for "all"."""
-        if not value:
-            return everything, select_labels(everything, everything, all_text, some_text), "select-all"
-        all_ticked = not selection(value, everything)
-        return (no_update, select_labels(value, everything, all_text, some_text),
-                "select-all" if all_ticked else "")
-
-    @app.callback(Output("f-categories", "value"), Output("f-categories", "labels"),
-                  Output("f-categories", "className"), Input("f-categories", "value"))
+    @app.callback(Output("f-categories", "labels"), Output("f-categories", "className"),
+                  Input("f-categories", "value"))
     def categories_state(value):
-        return _select_state(value, all_categories, "Усі категорії", "Категорії")
+        return select_state(value, all_categories, "Усі категорії", "Категорії")
 
-    @app.callback(Output("f-wallets", "value"), Output("f-wallets", "labels"),
-                  Output("f-wallets", "className"), Input("f-wallets", "value"))
+    @app.callback(Output("f-wallets", "labels"), Output("f-wallets", "className"),
+                  Input("f-wallets", "value"))
     def wallets_state(value):
-        return _select_state(value, all_wallets, "Усі гаманці", "Гаманці")
+        return select_state(value, all_wallets, "Усі гаманці", "Гаманці")
 
     @app.callback(Output("app-root", "className"), Output("app-root", "style"), Input("f-theme", "value"))
     def apply_theme(name):

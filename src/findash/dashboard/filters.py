@@ -118,6 +118,15 @@ def select_labels(value, everything, all_text: str, some_text: str) -> dict:
     return {**DROPDOWN_LABELS, "selected_count": all_text if all_ticked else f"{some_text}: {{num_selected}}"}
 
 
+def select_state(value, everything, all_text: str, some_text: str) -> tuple[dict, str]:
+    """Labels and class for a multi-select. "Зняти всі" really unticks everything: the boxes stay empty
+    and the field shows the placeholder, while for the numbers an empty choice still means "all"."""
+    if not value:
+        return select_labels(value, everything, all_text, some_text), "select-none"
+    all_ticked = not selection(value, everything)
+    return select_labels(value, everything, all_text, some_text), "select-all" if all_ticked else ""
+
+
 def _segmented(id_: str, options: list[dict], value: str, class_name: str = "") -> dbc.RadioItems:
     """Radio buttons drawn as one segmented control (keyboard and screen readers still see radios)."""
     return dbc.RadioItems(id=id_, options=options, value=value, inline=True,
