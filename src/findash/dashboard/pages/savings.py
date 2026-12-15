@@ -21,7 +21,7 @@ from ...metrics import filter_tx
 from ...savings import FIXED, MIN_GROWTH, MIN_SHARE, NEVER_CUT, Savings, savings
 from ..components import card, kpi_tile
 from ..filters import Filters
-from ..fmt import money, percent
+from ..fmt import money, percent, signed_money
 
 TITLE = "Де зекономити"
 
@@ -34,10 +34,6 @@ def _per_month(value: float, currency: str) -> str:
 
 def _period(start: pd.Timestamp, end: pd.Timestamp) -> str:
     return f"{start:%d.%m.%Y} - {end:%d.%m.%Y}"
-
-
-def _signed(value: float, currency: str) -> str:
-    return ("+" if value > 0 else "") + money(value, currency)
 
 
 def _count(value: float) -> str:
@@ -86,8 +82,8 @@ def _growth_card(rec, currency: str) -> html.Div:
     if rec.count_effect is not None:
         why.append(html.Div(
             f"Покупок на місяць: {_count(rec.before.count)} → {_count(rec.now.count)} "
-            f"({_signed(rec.count_effect, currency)}/міс). Середній чек: {money(rec.before.check, currency)} → "
-            f"{money(rec.now.check, currency)} ({_signed(rec.check_effect, currency)}/міс)."))
+            f"({signed_money(rec.count_effect, currency)}/міс). Середній чек: {money(rec.before.check, currency)} → "
+            f"{money(rec.now.check, currency)} ({signed_money(rec.check_effect, currency)}/міс)."))
     if rec.drivers:
         items = ", ".join(f"{name} +{money(v, currency)}" for name, v in rec.drivers)
         why.append(html.Div(f"Найбільше виросло: {items} на місяць."))
@@ -150,7 +146,7 @@ def _fact_row(rec, currency: str) -> html.Tr:
     elif rec.kind == "context":
         what = f"{LEVEL_WORDS['category']}: {_per_month(rec.before.amount, currency)} → " \
                f"{_per_month(rec.now.amount, currency)}"
-        value = _signed(rec.now.amount - rec.before.amount, currency) + "/міс"
+        value = signed_money(rec.now.amount - rec.before.amount, currency) + "/міс"
         note = "Житло й комуналка - рішення, а не звичка, тож без поради."
     else:
         what = f"{LEVEL_WORDS.get(rec.level, '')}: нова стаття" + (f" (у {rec.category})" if rec.level == "label" else "")
@@ -198,10 +194,10 @@ def layout():
         html.Div(id="savings-subtitle", className="text-muted mb-3"),
         html.Div(id="savings-warning"),
         dcc.Loading(html.Div(id="savings-kpis"), type="dot"),
-        html.Div(className="mb-3", children=card("savings", "Рекомендації", "найбільша економія зверху",
-                                                  html.Div(id="savings-recs"))),
-        html.Div(className="mb-3", children=card("savings", "Що змінилося, але без оцінки", "факти для контексту",
-                                                  html.Div(id="savings-facts"))),
+        html.Div(className="mb-3", children=card(
+            "savings", "Рекомендації", "найбільша економія зверху", html.Div(id="savings-recs"))),
+        html.Div(className="mb-3", children=card(
+            "savings", "Що змінилося, але без оцінки", "факти для контексту", html.Div(id="savings-facts"))),
         html.Div(id="savings-method", className="small text-muted"),
     ])
 
