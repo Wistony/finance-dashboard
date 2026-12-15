@@ -29,7 +29,7 @@ def labeled_expenses(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.Da
     Labels missing from the dictionary keep them empty.
     """
     exp = _expenses(rows)
-    cols = ["label", "type", "name", "start_date", "end_date"]
+    cols = ["label", "type", "name", "start_date", "end_date", "days"]
     dic = dictionary.reindex(columns=cols).drop_duplicates("label").rename(columns={"type": "label_type"})
     return labels[["id", "label"]].merge(exp, on="id", how="inner").merge(dic, on="label", how="left")
 
@@ -89,7 +89,8 @@ def groups(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame, c
            label_type: str) -> pd.DataFrame:
     """Trips (``label_type="trip"``) or events: one row per name, most recent first.
 
-    ``days`` comes from the dictionary dates (both ends included), ``per_day`` = amount / days.
+    ``days`` is the dictionary's ``days`` column (how long the trip really lasted, filled in by Max);
+    without it there is no ``per_day``: dates in the dictionary may be the span of prepayments.
     ``first_payment`` / ``last_payment`` are the dates of the payments themselves.
     """
     lab = labeled_expenses(rows, labels, dictionary)
@@ -100,9 +101,8 @@ def groups(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame, c
     out = lab.assign(value=lab[col].abs()).groupby("name").agg(
         amount=("value", "sum"), transactions=("id", "size"),
         first_payment=("date", "min"), last_payment=("date", "max"),
-        start_date=("start_date", "min"), end_date=("end_date", "max")).reset_index()
-    days = (out["end_date"] - out["start_date"]).dt.days + 1
-    out["days"] = days.where(days > 0).astype("Int64")
+        start_date=("start_date", "min"), end_date=("end_date", "max"), days=("days", "max")).reset_index()
+    out["days"] = pd.to_numeric(out["days"], errors="coerce").astype("Int64")
     out["per_day"] = out["amount"] / out["days"].astype(float)
     order = out["start_date"].fillna(out["first_payment"])
     return out.assign(_o=order).sort_values("_o", ascending=False).drop(columns="_o").reset_index(drop=True)[GROUP_COLUMNS]
@@ -168,6 +168,42 @@ def subscription_gaps(matrix: pd.DataFrame, complete_until: pd.Timestamp | None 
                         if complete_until is None or m < complete_until]
             i = j
     return pd.DataFrame(out, columns=["name", "month"])
+
+
+def classify_gaps(gaps: pd.DataFrame, rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
+                  tolerance: float = 0.05) -> pd.DataFrame:
+    """Tell a pause from a payment that has no label.
+
+    For each gap month looks for an expense without any label in the same month, in the category the
+    service is usually paid from, within ``tolerance`` of its usual amount in UAH - the median single
+    payment in the nearest paid months before and after the gap (prices drift, so not all-time).
+    Found -> ``status`` "unlabeled" with the candidate's ``date`` and ``amount_uah``; none -> "pause".
+    """
+    cols = ["name", "month", "status", "date", "amount_uah"]
+    if gaps.empty:
+        return pd.DataFrame(columns=cols)
+    lab = labeled_expenses(rows, labels, dictionary)
+    lab = lab[lab["label_type"] == "subscription"].drop_duplicates(["id", "name"])
+    exp = rows[rows["kind"] == "expense"]
+    unlabeled = exp[~exp["id"].isin(set(labels["id"]))]
+    out = []
+    for g in gaps.itertuples():
+        paid = lab[lab["name"] == g.name]
+        before, after = paid[paid["month"] < g.month], paid[paid["month"] > g.month]
+        near = pd.concat([before[before["month"] == before["month"].max()],
+                          after[after["month"] == after["month"].min()]])
+        cand = unlabeled.iloc[0:0]
+        if not near.empty:
+            usual = near["amount_uah"].abs().median()
+            category = paid["category"].mode().iloc[0]
+            cand = unlabeled[(unlabeled["month"] == g.month) & (unlabeled["category"] == category)
+                             & ((unlabeled["amount_uah"].abs() - usual).abs() <= tolerance * usual)]
+        if cand.empty:
+            out.append((g.name, g.month, "pause", pd.NaT, None))
+        else:
+            best = cand.iloc[((cand["amount_uah"].abs() - usual).abs()).argmin()]
+            out.append((g.name, g.month, "unlabeled", best["date"], abs(float(best["amount_uah"]))))
+    return pd.DataFrame(out, columns=cols)
 
 
 def subscriptions_by_year(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,

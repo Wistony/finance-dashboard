@@ -1,12 +1,12 @@
-label,type,name,start_date,end_date,comment,includes
-Coffee,subcategory,Кава,,,,
-Taxi,subcategory,Таксі,,,,
-Music,subscription,Музичний сервіс,,,,
-TV pack,subscription,ТБ-пакет,,,пакет уже включає музичний сервіс,Music
-Friend,person,Друг,,,,
-Corner shop,merchant,Магазин біля дому,,,,
-Sea trip,trip,"Море, липень 2024",2024-07-01,2024-07-07,дати з назви,
-Conference,event,"Конференція 2024",2024-09-20,2024-09-22,,
-Conference city,event,"Конференція 2024",2024-09-20,2024-09-22,мітки з однаковою назвою рахуються як одна подія,
-Side project,income_source,,,,,
-Bank cashback,cashback,,,,,
+label,type,name,start_date,end_date,comment,includes,days
+Coffee,subcategory,Кава,,,,,
+Taxi,subcategory,Таксі,,,,,
+Music,subscription,Музичний сервіс,,,,,
+TV pack,subscription,ТБ-пакет,,,пакет уже включає музичний сервіс,Music,
+Friend,person,Друг,,,,,
+Corner shop,merchant,Магазин біля дому,,,,,
+Sea trip,trip,"Море, липень 2024",2024-07-01,2024-07-07,дати з назви,,7
+Conference,event,Конференція 2024,2024-09-20,2024-09-22,,,3
+Conference city,event,Конференція 2024,2024-09-20,2024-09-22,мітки з однаковою назвою рахуються як одна подія,,3
+Side project,income_source,,,,,,
+Bank cashback,cashback,,,,,,

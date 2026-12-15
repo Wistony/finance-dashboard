@@ -36,6 +36,13 @@ def read_labels(path: Path, labels: pd.DataFrame, report: QualityReport) -> pd.D
         report.add(ERROR, "bad_label_type", "Невідомі типи міток у labels.csv", bad)
     if "includes" not in table:  # optional: labels of services a bundle already includes
         table["includes"] = ""
+    if "days" not in table:  # optional: how many days a trip or event really lasted
+        table["days"] = ""
+    days = pd.to_numeric(table["days"].replace("", pd.NA), errors="coerce")
+    bad_days = sorted(table.loc[(table["days"] != "") & ~(days > 0), "label"])
+    if bad_days:
+        report.add(ERROR, "bad_label_days", "Неправильна кількість днів (days) у labels.csv", bad_days)
+    table["days"] = days.where(days > 0).astype("Int64")
     for col in ("start_date", "end_date"):
         table[col] = pd.to_datetime(table[col].replace("", pd.NA), format="%Y-%m-%d", errors="coerce")
     unknown = sorted(set(labels["label"]) - set(table["label"]))
