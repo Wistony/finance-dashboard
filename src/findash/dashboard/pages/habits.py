@@ -26,6 +26,7 @@ from plotly.subplots import make_subplots
 
 from ... import habits as h
 from ...metrics import filter_tx, previous_period
+from ..components import GAP, GRAPH_CONFIG, bar_label_font, card, empty_figure, layout_base
 from ..filters import Filters
 from ..fmt import money, percent
 from ..theme import T, money_axis, themed
@@ -34,8 +35,6 @@ TITLE = "Звички й ціни"
 
 ALL = "__all__"
 DEFAULT_CATEGORY = "Food & Drink"
-GRAPH_CONFIG = {"displayModeBar": False, "locale": "uk"}
-GAP = " "
 FREQ_TEXT = {"Y": "роками", "Q": "кварталами", "M": "місяцями"}
 
 
@@ -48,26 +47,6 @@ def _scope(category: str | None) -> str:
 
 
 # ---------- shared chart bits ----------
-
-def _layout_base(**kw) -> dict:
-    base = dict(margin=dict(l=8, r=8, t=8, b=8), paper_bgcolor=T.surface, plot_bgcolor=T.surface,
-                font=dict(family=T.font, size=12, color=T.text),
-                hoverlabel=dict(bgcolor=T.surface, bordercolor=T.border, font=dict(color=T.text, family=T.font)),
-                showlegend=False, dragmode=False, separators=", ",
-                template="plotly_dark" if T.dark else "plotly_white")
-    base.update(kw)
-    return base
-
-
-def empty_figure(message: str, height: int = 200) -> go.Figure:
-    fig = go.Figure(layout=_layout_base(height=height, xaxis=dict(visible=False), yaxis=dict(visible=False)))
-    fig.add_annotation(text=message, showarrow=False, font=dict(color=T.text_2, size=13))
-    return fig
-
-
-def _label_font() -> dict:
-    return dict(color=T.text, size=12, weight=500)
-
 
 def _bucket_labels(table: pd.DataFrame) -> list[str]:
     return [h.bucket_label(p) + ("*" if part else "") for p, part in zip(table["period"], table["partial"])]
@@ -88,9 +67,9 @@ def check_bars(table: pd.DataFrame, currency: str, selected: str | None = None) 
                                        table["amount"])]
     fig = go.Figure(go.Bar(
         x=table["mean"], y=table["category"], orientation="h", marker=dict(color=colors, cornerradius=2),
-        text=labels, textposition="outside", cliponaxis=False, textfont=_label_font(),
+        text=labels, textposition="outside", cliponaxis=False, textfont=bar_label_font(),
         customdata=table["category"], hovertext=hover, hoverinfo="text"))
-    fig.update_layout(_layout_base(height=max(220, 26 * len(table) + 20), bargap=0.4,
+    fig.update_layout(layout_base(height=max(220, 26 * len(table) + 20), bargap=0.4,
                                    margin=dict(l=8, r=140, t=4, b=4)))
     fig.update_xaxes(visible=False, range=[0, table["mean"].max() * 1.02])
     fig.update_yaxes(automargin=True, ticks="", ticklabelstandoff=10,
@@ -119,7 +98,7 @@ def count_check_figure(table: pd.DataFrame, currency: str) -> go.Figure:
         textfont=dict(color=T.text, size=11), cliponaxis=False,
         hovertext=[f"<b>{lab}</b><br>Середній чек: {money(m, currency)}" for lab, m in zip(x, table["mean"])],
         hoverinfo="text"), row=2, col=1)
-    fig.update_layout(_layout_base(height=380, bargap=0.35, margin=dict(l=8, r=8, t=28, b=8)))
+    fig.update_layout(layout_base(height=380, bargap=0.35, margin=dict(l=8, r=8, t=28, b=8)))
     fig.update_annotations(font=dict(size=12, color=T.text_2), x=0, xanchor="left")
     fig.update_yaxes(visible=False, row=1, col=1, range=[0, table["count"].max() * 1.25])
     top = float(table["mean"].max()) if table["mean"].notna().any() else 1.0
@@ -150,7 +129,7 @@ def prices_figure(table: pd.DataFrame) -> go.Figure:
                            showarrow=False, xanchor="left", xshift=8, yshift=9 if last >= other else -9,
                            font=dict(color=color, size=12, weight=600))
     fig.add_hline(y=100, line=dict(color=T.axis, width=1))
-    fig.update_layout(_layout_base(height=300, margin=dict(l=8, r=130, t=8, b=8)))
+    fig.update_layout(layout_base(height=300, margin=dict(l=8, r=130, t=8, b=8)))
     fig.update_yaxes(gridcolor=T.grid, zeroline=False, tickfont=dict(color=T.text_2, size=11), ticksuffix="")
     fig.update_xaxes(ticks="", showgrid=False, tickfont=dict(color=T.text_2))
     return fig
@@ -171,7 +150,7 @@ def weekday_figure(table: pd.DataFrame, currency: str) -> go.Figure:
         x=table["day"], y=table["amount"], marker=dict(color=colors, cornerradius=2), text=labels,
         textposition="outside", cliponaxis=False, textfont=dict(color=T.text, size=11),
         hovertext=hover, hoverinfo="text"))
-    fig.update_layout(_layout_base(height=300, bargap=0.3, margin=dict(l=8, r=8, t=36, b=8)))
+    fig.update_layout(layout_base(height=300, bargap=0.3, margin=dict(l=8, r=8, t=36, b=8)))
     fig.update_yaxes(visible=False, range=[0, peak * 1.3])
     fig.update_xaxes(ticks="", tickfont=dict(color=T.text, size=12, weight=500))
     return fig
@@ -214,7 +193,7 @@ def cashback_figure(cb: h.Cashback, currency: str, start=None, end=None) -> go.F
         text=[money(a, currency) for a in t["amount"]], textposition="outside", cliponaxis=False,
         textfont=dict(color=T.text, size=11), hovertext=[f"<b>{lab}</b><br>Нараховано: {money(a, currency)}"
                                                          for lab, a in zip(x, t["amount"])], hoverinfo="text"))
-    fig.update_layout(_layout_base(height=240, bargap=0.35, margin=dict(l=8, r=8, t=20, b=8)))
+    fig.update_layout(layout_base(height=240, bargap=0.35, margin=dict(l=8, r=8, t=20, b=8)))
     fig.update_yaxes(visible=False, range=[0, t["amount"].max() * 1.25])
     fig.update_xaxes(ticks="", tickfont=dict(color=T.text_2))
     return fig
@@ -276,7 +255,7 @@ def charity_figure(t: pd.DataFrame, currency: str, start=None, end=None) -> go.F
         cliponaxis=False, textfont=dict(color=T.text, size=11), constraintext="none",
         hovertext=[f"<b>{lab}</b><br>Пожертви: {money(a, currency)} ({n} плат.)<br>Доходи: {money(i, currency)}"
                    for lab, a, n, i in zip(x, t["amount"], t["count"], t["income"])], hoverinfo="text"))
-    fig.update_layout(_layout_base(height=240, bargap=0.35, margin=dict(l=8, r=8, t=34, b=8)))
+    fig.update_layout(layout_base(height=240, bargap=0.35, margin=dict(l=8, r=8, t=34, b=8)))
     fig.update_yaxes(visible=False, range=[0, t["amount"].max() * 1.3])
     fig.update_xaxes(ticks="", tickfont=dict(color=T.text_2))
     return fig
@@ -359,14 +338,6 @@ def weekday_caption(table: pd.DataFrame, scope: str) -> str:
 
 # ---------- layout and callbacks ----------
 
-def _card(title: str, body, hint: str = "") -> html.Div:
-    return html.Div(className="habits-card", children=[
-        html.Div(className="habits-card-head", children=[html.H6(title, className="mb-0"),
-                                                        html.Span(hint, className="small text-muted")]),
-        body,
-    ])
-
-
 def layout():
     return html.Div(id="habits-body", children=[
         html.H1("Звички й ціни", className="page-title mb-3"),
@@ -378,36 +349,35 @@ def layout():
         ]),
         html.Div(id="habits-kpis", className="mb-3"),
         html.Div(className="habits-row", children=[
-            _card("Середній чек за категоріями",
-                  dcc.Graph(id="habits-check-by-category", config=GRAPH_CONFIG),
-                  "клік по категорії - аналіз нижче"),
-            _card("Кількість × чек", html.Div([
+            card("habits", "Середній чек за категоріями", "клік по категорії - аналіз нижче",
+                 dcc.Graph(id="habits-check-by-category", config=GRAPH_CONFIG)),
+            card("habits", "Кількість × чек", "", html.Div([
                 html.Div(id="habits-count-check-caption", className="small text-muted mb-1"),
                 dcc.Graph(id="habits-count-check", config=GRAPH_CONFIG)])),
         ]),
         html.Div(className="habits-row", children=[
-            _card("Подорожчання: гривня проти долара", html.Div([
+            card("habits", "Подорожчання: гривня проти долара", "", html.Div([
                 html.Div(id="habits-prices-caption", className="small text-muted mb-1"),
                 dcc.Graph(id="habits-prices", config=GRAPH_CONFIG)])),
-            _card("Дні тижня", html.Div([
+            card("habits", "Дні тижня", "", html.Div([
                 html.Div(id="habits-weekdays-caption", className="small text-muted mb-1"),
                 dcc.Graph(id="habits-weekdays", config=GRAPH_CONFIG)])),
         ]),
         html.Div(className="habits-row", children=[
-            _card("Топ продавців", html.Div([
+            card("habits", "Топ продавців", "", html.Div([
                 html.Div(id="habits-merchants-caption", className="small text-muted mb-1"),
                 html.Div(id="habits-merchants")])),
-            _card("Кешбек Mono", html.Div([
+            card("habits", "Кешбек Mono", "", html.Div([
                 dcc.Graph(id="habits-cashback", config=GRAPH_CONFIG),
                 html.Div(id="habits-cashback-caption", className="small habits-notes")])),
         ]),
         html.Div(className="habits-row", children=[
-            _card("Обмін валют проти курсу НБУ", html.Div([
+            card("habits", "Обмін валют проти курсу НБУ", "", html.Div([
                 html.Div("Перекази між своїми гаманцями в різних валютах. Мінус - втрачено порівняно з "
                          "обміном за курсом НБУ на дату. Фільтр категорій тут не діє.",
                          className="small text-muted mb-1"),
                 html.Div(id="habits-exchanges")])),
-            _card("Благодійність", html.Div([
+            card("habits", "Благодійність", "", html.Div([
                 html.Div(id="habits-charity-caption", className="small text-muted mb-1"),
                 dcc.Graph(id="habits-charity", config=GRAPH_CONFIG)])),
         ]),
