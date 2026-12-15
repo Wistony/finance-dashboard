@@ -34,6 +34,8 @@ def read_labels(path: Path, labels: pd.DataFrame, report: QualityReport) -> pd.D
     bad = sorted(set(table["type"]) - LABEL_TYPES)
     if bad:
         report.add(ERROR, "bad_label_type", "Невідомі типи міток у labels.csv", bad)
+    if "includes" not in table:  # optional: labels of services a bundle already includes
+        table["includes"] = ""
     for col in ("start_date", "end_date"):
         table[col] = pd.to_datetime(table[col].replace("", pd.NA), format="%Y-%m-%d", errors="coerce")
     unknown = sorted(set(labels["label"]) - set(table["label"]))
