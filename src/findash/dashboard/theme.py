@@ -74,7 +74,8 @@ class Theme:
 
     @property
     def net(self) -> str:
-        return self.text
+        """The net line: the secondary text colour, so it reads over the bars without shouting."""
+        return self.text_2
 
     def sequential(self, steps: int = 8) -> list[str]:
         """One hue (expenses), surface -> full -> darker, for magnitude (heat map)."""

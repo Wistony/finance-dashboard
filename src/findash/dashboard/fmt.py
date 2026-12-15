@@ -46,3 +46,29 @@ MONTHS = ["січ", "лют", "бер", "квіт", "трав", "черв", "л�
 def month_label(ts, with_year: bool = True) -> str:
     """"квіт 2024" (or just "квіт")."""
     return f"{MONTHS[ts.month - 1]} {ts.year}" if with_year else MONTHS[ts.month - 1]
+
+
+def month_ticks(months) -> tuple[list[int], list[str]]:
+    """Positions and labels for a horizontal month axis that stays readable on long periods.
+
+    Up to 12 months every month is labelled, up to 36 - every quarter (січ, квіт, лип,
+    жовт), longer - only the years (at each January). The year is written under the
+    month name on the first label and on each January, so labels stay short.
+    """
+    months = list(months)
+    n = len(months)
+    if n > 36:
+        idx = [i for i, m in enumerate(months) if m.month == 1]
+        return idx, [str(months[i].year) for i in idx]
+    step = 1 if n <= 12 else 3
+    idx = [i for i, m in enumerate(months) if (m.month - 1) % step == 0]
+    if step > 1 and (not idx or idx[0] >= 2):
+        idx.insert(0, 0)  # the first month gets a label unless a quarter starts right after it
+    shown_year = {months[idx[0]].year} if idx else set()
+    text = []
+    for k, i in enumerate(idx):
+        m = months[i]
+        with_year = k == 0 or m.month == 1 or m.year not in shown_year
+        shown_year.add(m.year)
+        text.append(f"{MONTHS[m.month - 1]}<br>{m.year}" if with_year else MONTHS[m.month - 1])
+    return idx, text
