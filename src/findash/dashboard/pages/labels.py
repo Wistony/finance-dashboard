@@ -20,7 +20,7 @@ from ...label_metrics import (coverage, coverage_by, group_categories, groups, s
                               subscription_matrix, subscriptions_by_year)
 from ...metrics import filter_tx
 from ..components import GRAPH_CONFIG, card, empty_figure, kpi_tile, layout_base
-from ..filters import Filters, _segmented
+from ..filters import Filters, _segmented, period_months
 from ..fmt import money, percent
 from ..theme import T, themed
 
@@ -33,11 +33,6 @@ GAP_MARK = "?"
 
 def month_label(month: pd.Timestamp) -> str:
     return f"{MONTHS_UA[month.month - 1]} {month.year % 100:02d}"
-
-
-def period_months(f: Filters, last_date: pd.Timestamp | None) -> list[pd.Timestamp]:
-    end = min(f.end, last_date) if last_date is not None else f.end
-    return list(pd.date_range(f.start.replace(day=1), end, freq="MS")) if end >= f.start else []
 
 
 # ---------- coverage ----------
@@ -262,9 +257,6 @@ def layout():
     ])
 
 
-def _last_date(store: dict) -> pd.Timestamp | None:
-    return pd.Timestamp(store["last_date"]) if store.get("last_date") else None
-
 
 def register(app, data):
     tx, labels, dictionary = data.transactions, data.labels, data.label_dictionary
@@ -281,7 +273,7 @@ def register(app, data):
         if not store:
             return (no_update,) * 6
         f = Filters.from_store(store)
-        cur, last = f.currency, _last_date(store)
+        cur, last = f.currency, f.last_date
         rows = f.rows(tx)
         months = period_months(f, last)
         matrix = subscription_matrix(rows, labels, dictionary, cur, months) if months else pd.DataFrame()

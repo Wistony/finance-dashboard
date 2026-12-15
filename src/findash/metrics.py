@@ -72,6 +72,26 @@ def previous_period(start, end) -> tuple[pd.Timestamp, pd.Timestamp]:
     return prev_end - length, prev_end
 
 
+def comparable_period(start, end, last_date=None) -> tuple[pd.Timestamp, pd.Timestamp]:
+    """``previous_period``, cut to the same number of days while [start, end] is not over yet.
+
+    Data ends on 14.12 and the period ends on 31.12 -> 1-14 December is compared
+    with 1-14 November, not with the whole of November.
+    """
+    start, end = pd.Timestamp(start), pd.Timestamp(end)
+    prev_start, prev_end = previous_period(start, end)
+    if last_date is not None:
+        last_date = pd.Timestamp(last_date).normalize()
+        if last_date < end:
+            prev_end = min(prev_end, prev_start + (last_date - start))
+    return prev_start, prev_end
+
+
+def data_covers(start, first_date) -> bool:
+    """True when the data reaches back to the month of ``start`` (so a comparison is honest)."""
+    return not pd.isna(first_date) and pd.Timestamp(start) >= pd.Timestamp(first_date).normalize().replace(day=1)
+
+
 def monthly(rows: pd.DataFrame, currency: str) -> pd.DataFrame:
     """One row per month: income, expense, net, savings_rate. Months with no data are filled with 0."""
     col = f"amount_{currency}"

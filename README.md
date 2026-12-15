@@ -105,9 +105,11 @@ python -m pytest
 
 - Глобальні фільтри - `Input("filters", "data")`. Перетвори на об'єкт: `f = Filters.from_store(store)` (`dashboard/filters.py`).
   Поля: `start`, `end` (дати за Києвом, цілі місяці для пресетів), `categories`, `wallets` (порожньо = усі),
-  `currency` (`"uah"` або `"usd"`), `exclude_one_offs`. У сховищі є ще `last_date` - остання дата в даних (щоб позначити неповний місяць).
+  `currency` (`"uah"` або `"usd"`), `exclude_one_offs`, `last_date` - остання дата в даних (щоб позначити неповний місяць).
 - Рядки: `f.rows(data.transactions)` - доходи й витрати за фільтрами, перекази вже виключені;
   `f.previous_rows(...)` - той самий вибір за попередній період такої ж довжини.
+  Якщо поточний період ще не завершився, порівнюй з `metrics.comparable_period` (попередній період, обрізаний до тієї ж
+  кількості днів) і перевір `metrics.data_covers`, що дані сягають так далеко назад.
 - Розрахунки - лише з `findash.metrics` (`totals`, `monthly`, `by_category`, `category_change`, `category_month`, `yearly_summary`),
   щоб усі сторінки рахували однаково.
   Розрахунки однієї сторінки, яких більше ніде немає, - в окремому модулі (напр. `findash.dynamics` для "Динаміки",

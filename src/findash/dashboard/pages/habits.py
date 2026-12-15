@@ -25,7 +25,7 @@ from dash import Input, Output, State, ctx, dcc, html, no_update
 from plotly.subplots import make_subplots
 
 from ... import habits as h
-from ...metrics import filter_tx, previous_period
+from ...metrics import comparable_period, data_covers, filter_tx
 from ..components import GAP, GRAPH_CONFIG, bar_label_font, card, empty_figure, layout_base
 from ..filters import Filters
 from ..fmt import money, percent
@@ -408,11 +408,8 @@ def covered_period(f: Filters, first_date, last_date) -> tuple[pd.Timestamp, pd.
 def previous_rows(f: Filters, tx: pd.DataFrame, last_date) -> pd.DataFrame | None:
     """The previous period of the same length; cut to the same number of days when the current one
     is not over yet. None when the data does not reach that far back."""
-    prev_start, prev_end = previous_period(f.start, f.end)
-    if last_date is not None and pd.Timestamp(last_date) < f.end:
-        prev_end = min(prev_end, prev_start + (pd.Timestamp(last_date).normalize() - f.start))
-    first = tx["date"].min()
-    if pd.isna(first) or prev_start < pd.Timestamp(first).normalize().replace(day=1):
+    prev_start, prev_end = comparable_period(f.start, f.end, last_date)
+    if not data_covers(prev_start, tx["date"].min()):
         return None
     return filter_tx(tx, prev_start, prev_end, f.categories, f.wallets, f.exclude_one_offs)
 
@@ -445,7 +442,7 @@ def register(app, data):
         if not store or value is None:
             return (no_update,) * 9
         f = Filters.from_store(store)
-        last = pd.Timestamp(store["last_date"]) if store.get("last_date") else None
+        last = f.last_date
         cur, category = f.currency, _category(value)
         scope = _scope(category)
         rows = f.rows(tx)
@@ -478,7 +475,7 @@ def register(app, data):
         if not store or value is None:
             return (no_update,) * 7
         f = Filters.from_store(store)
-        last = pd.Timestamp(store["last_date"]) if store.get("last_date") else None
+        last = f.last_date
         cur, category = f.currency, _category(value)
         rows = f.rows(tx)
         start, end = covered_period(f, first_date, last)

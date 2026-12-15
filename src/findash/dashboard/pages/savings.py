@@ -223,7 +223,7 @@ def register(app, data):
         if not store:
             return (no_update,) * 6
         f = Filters.from_store(store)
-        last = pd.Timestamp(store["last_date"]) if store.get("last_date") else None
+        last = f.last_date
         res = compute(data, f, last)
         cur = f.currency
         subtitle = (f"Що виросло за {_period(f.start, min(f.end, last) if last is not None else f.end)} "
