@@ -88,7 +88,7 @@ class Theme:
             "--border": self.border, "--grid": self.grid, "--text": self.text, "--text-2": self.text_2,
             "--income": self.income, "--expense": self.expense, "--accent": self.accent,
             "--accent-text": self.accent_text, "--good": self.good, "--bad": self.bad,
-            "--less": self.less, "--more": self.more,
+            "--less": self.less, "--more": self.more, "--muted": self.muted,
             "--font": self.font, "--heading-font": self.heading_font, "--radius": f"{self.radius}px",
             "--card-border": f"1px solid {self.border}" if self.card_border else "1px solid transparent",
             "--card-shadow": self.card_shadow,
