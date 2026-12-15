@@ -14,6 +14,7 @@ from __future__ import annotations
 import dash_bootstrap_components as dbc
 import pandas as pd
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 from dash import Input, Output, State, ctx, dcc, html, no_update
 
 from ...metrics import by_category, category_change, category_month, previous_period, totals
@@ -117,7 +118,27 @@ def change_bars(change: pd.DataFrame, currency: str, top: int = TOP_CHANGES) -> 
     return fig
 
 
-def heatmap(matrix: pd.DataFrame, currency: str, partial_month: pd.Timestamp | None = None) -> go.Figure:
+def full_months(f: Filters, last_date: pd.Timestamp | None) -> list[pd.Timestamp]:
+    """Months wholly inside the period and the data (no cut first month, no unfinished last one)."""
+    end = min(f.end, last_date) if last_date is not None else f.end
+    out = []
+    for m in pd.date_range(f.start.replace(day=1), end, freq="MS"):
+        if m >= f.start and m + pd.offsets.MonthEnd(0) <= end:
+            out.append(m)
+    return out
+
+
+def category_average(matrix: pd.DataFrame, months: list[pd.Timestamp]) -> pd.Series:
+    """Average expense per category over the given months; a month with no spending counts as 0."""
+    if matrix.empty or not months:
+        return pd.Series(dtype=float)
+    return matrix.reindex(columns=months, fill_value=0.0).sum(axis=1) / len(months)
+
+
+def heatmap(matrix: pd.DataFrame, currency: str, partial_month: pd.Timestamp | None = None,
+            average: pd.Series | None = None) -> go.Figure:
+    """Category x month heat map. ``average`` adds a separate "Середнє" column on the right in a neutral
+    fill, outside the colour scale, so it doesn't change the colours of the months."""
     if matrix.empty:
         return empty_figure("Немає витрат за вибраний період")
     months = list(matrix.columns)
@@ -127,16 +148,34 @@ def heatmap(matrix: pd.DataFrame, currency: str, partial_month: pd.Timestamp | N
     hover = [[f"<b>{c}</b><br>{month_label(m)}: {money(v, currency)}" for m, v in zip(months, row)]
              for c, row in zip(cats, z)]
     show_text = len(months) <= 12
-    text = [[money(v, currency, compact=True).replace("\u00a0грн", "") if v else "" for v in row] for row in z]
-    fig = go.Figure(go.Heatmap(
+    short = lambda v: money(v, currency, compact=True).replace("\u00a0грн", "") if v else ""  # noqa: E731
+    text = [[short(v) for v in row] for row in z]
+    with_avg = average is not None and not average.empty
+    if with_avg:
+        fig = make_subplots(rows=1, cols=2, shared_yaxes=True, horizontal_spacing=0.012,
+                            column_widths=[len(months), max(1.2, len(months) * 0.1)])
+    else:
+        fig = go.Figure()
+    fig.add_trace(go.Heatmap(
         z=z, x=x, y=cats, customdata=[[m.isoformat() for m in months]] * len(cats),
         colorscale=[[i / (len(T.sequential()) - 1), c] for i, c in enumerate(T.sequential())],
         hovertext=hover, hoverinfo="text", xgap=2, ygap=2, showscale=False,
         text=text if show_text else None, texttemplate="%{text}" if show_text else None,
-        textfont=dict(size=10)))
+        textfont=dict(size=10)), **({"row": 1, "col": 1} if with_avg else {}))
+    if with_avg:
+        avg = average.reindex(cats).fillna(0.0)
+        fig.add_trace(go.Heatmap(
+            z=[[0.0] for _ in cats], x=["Середнє"], y=cats, customdata=[[""] for _ in cats],
+            colorscale=[[0, T.surface_2], [1, T.surface_2]], showscale=False, xgap=2, ygap=2,
+            text=[[short(v) or "0"] for v in avg], texttemplate="%{text}",
+            textfont=dict(size=11, color=T.text, weight=600),
+            hovertext=[[f"<b>{c}</b><br>У середньому за місяць: {money(v, currency)}"] for c, v in zip(cats, avg)],
+            hoverinfo="text"), row=1, col=2)
+        fig.update_xaxes(side="top", ticks="", tickfont=dict(color=T.text, weight=600), row=1, col=2)
     fig.update_layout(_layout_base(height=max(240, 24 * len(cats) + 60), margin=dict(l=8, r=8, t=4, b=8)))
     fig.update_yaxes(autorange="reversed", automargin=True, ticks="")
-    fig.update_xaxes(side="top", ticks="", tickangle=0 if len(months) <= 18 else -45, automargin=True)
+    fig.update_xaxes(side="top", ticks="", tickangle=0 if len(months) <= 18 else -45, automargin=True,
+                     **({"row": 1, "col": 1} if with_avg else {}))
     return fig
 
 
@@ -365,12 +404,17 @@ def register(app, data):
                        f"Праворуч - витратили більше, ліворуч - менше. Топ-{TOP_CHANGES} за розміром зміни.")
         matrix = category_month(rows, f.currency)
         partial = last.replace(day=1) if last is not None and f.end > last else None
+        notes = []
         if partial is not None and not matrix.empty and partial in matrix.columns:
-            note = f"* неповний місяць: дані до {last:%d.%m.%Y}."
-        else:
-            note = ""
+            notes.append(f"* неповний місяць: дані до {last:%d.%m.%Y}.")
+        avg_months = full_months(f, last)
+        if avg_months:
+            notes.append(f"Середнє - за {len(avg_months)} повних міс."
+                         + (" без неповного місяця" if partial is not None else "")
+                         + "; місяць без витрат у категорії рахується як 0.")
         return (kpi_tiles(rows, prev, f, last), category_bars(cats, f.currency, selected), change_fig, caption,
-                heatmap(matrix, f.currency, partial), note, list(cats["category"]))
+                heatmap(matrix, f.currency, partial, category_average(matrix, avg_months)), " ".join(notes),
+                list(cats["category"]))
 
     @app.callback(Output("expenses-top", "figure"), Output("expenses-top-caption", "children"),
                   Input("filters", "data"), Input("expenses-drill-category", "value"))
@@ -404,7 +448,7 @@ def register(app, data):
             return point["customdata"], None
         if trigger == "expenses-heatmap" and heat_click:
             point = heat_click["points"][0]
-            return point["y"], point["customdata"]
+            return point["y"], point.get("customdata") or None  # the average column opens the whole period
         if trigger == "expenses-drill-chart" and drill_click:
             return no_update, drill_click["points"][0]["customdata"]
         if trigger == "expenses-drill-reset":
