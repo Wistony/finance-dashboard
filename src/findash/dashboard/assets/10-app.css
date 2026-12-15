@@ -66,6 +66,11 @@ body { margin: 0; }
 .app .dash-dropdown { background: var(--surface); color: var(--text); border-color: var(--border);
                       border-radius: calc(var(--radius) * .7); }
 .app .dash-dropdown-placeholder { color: var(--text-2); }
+/* every box ticked = no filter: say "Усі ..." plainly instead of listing all names */
+.app .dash-dropdown.select-all .dash-dropdown-value,
+.app .dash-dropdown.select-all .dash-dropdown-clear { display: none; }
+.app .dash-dropdown.select-all .dash-dropdown-value-count { background: none; padding: 0; color: var(--text);
+                                                            font-size: inherit; grid-column: 1; justify-self: start; }
 
 /* KPI pieces shared by both looks */
 .overview-kpi-label, .kpi-card > .kpi-sub:first-child { font-size: .78rem; font-weight: 500; color: var(--text-2); }
