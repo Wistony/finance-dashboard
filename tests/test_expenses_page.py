@@ -92,3 +92,25 @@ def test_layout_ids_have_page_prefix():
                 walk(child)
     walk(expenses.layout())
     assert ids and all(i.startswith("expenses-") for i in ids)
+
+
+def test_top_expenses_largest_first_and_only_expenses(tmp_path):
+    rows = _filters().rows(_data(tmp_path).transactions)
+    top = expenses.top_expenses(rows, "uah", n=1)
+    assert top["amount_abs"].tolist() == [80.0]
+    assert set(expenses.top_expenses(rows, "uah")["kind"]) == {"expense"}  # income never in the top
+
+
+def test_top_expenses_bars_keep_equal_labels_apart(tmp_path):
+    body = ("2024-03-10T12:00:00+00:00,Card,Expense,Food,-20.0,UAH,,,A\n"
+            "2024-03-10T13:00:00+00:00,Card,Expense,Food,-20.0,UAH,,,A\n")
+    rows = _filters().rows(build(make_settings(tmp_path, {"card": body}, RATES)).transactions)
+    fig = expenses.top_expenses_bars(expenses.top_expenses(rows, "uah"), "uah")
+    assert len(fig.data[0].y) == 2 and len(set(fig.data[0].y)) == 2
+    assert list(fig.layout.yaxis.ticktext) == ["10.03.2024 · Food"] * 2
+
+
+def test_top_expenses_empty():
+    fig = expenses.top_expenses_bars(expenses.top_expenses(
+        pd.DataFrame(columns=["kind", "amount_uah", "date"]), "uah"), "uah")
+    assert fig.layout.annotations[0].text.startswith("Немає витрат")

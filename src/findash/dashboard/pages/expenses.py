@@ -3,6 +3,7 @@
 Blocks, top to bottom:
 - KPI tiles: expenses for the period vs the previous one, average per month, largest category.
 - Expenses by category (bars) and the change against the previous period (diverging bars).
+- Top 10 single expenses (whole selection, or one category once it is picked in the drill-down).
 - Category x month heat map.
 - Drill-down: monthly expenses of one category and its transactions. Opened by a click on a bar
   or a heat-map cell, or chosen in the dropdown.
@@ -25,6 +26,7 @@ TITLE = "Витрати"
 # Colors come from the active theme (T): expense hue for magnitude, less <-> more for the change.
 MONTHS_UA = ["січ", "лют", "бер", "квіт", "трав", "черв", "лип", "серп", "вер", "жовт", "лист", "груд"]
 TOP_CHANGES = 10
+TOP_EXPENSES = 10
 MAX_TABLE_ROWS = 200
 GRAPH_CONFIG = {"displayModeBar": False, "locale": "uk"}
 
@@ -146,6 +148,51 @@ def category_months(rows: pd.DataFrame, category: str, currency: str, months: li
     return fig
 
 
+def _short(text, limit: int = 38) -> str:
+    text = text.strip() if isinstance(text, str) else ""
+    return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
+
+
+def top_expenses(rows: pd.DataFrame, currency: str, n: int = TOP_EXPENSES) -> pd.DataFrame:
+    """The n largest single expenses, largest first, with a positive ``amount_abs``."""
+    sel = rows[rows["kind"] == "expense"]
+    sel = sel.assign(amount_abs=sel[f"amount_{currency}"].abs())
+    return sel.sort_values(["amount_abs", "date"], ascending=[False, False]).head(n)
+
+
+def top_expenses_bars(top: pd.DataFrame, currency: str) -> go.Figure:
+    """One bar per transaction. Bars are placed by rank, so two equal labels never merge."""
+    if top.empty:
+        return empty_figure("Немає витрат за вибраний період")
+    top = top.iloc[::-1]  # largest on top
+    ranks = list(range(len(top)))
+    ticks = [f"{d:%d.%m.%Y} · {c}" for d, c in zip(top["date"], top["category"])]
+    one_off = top["is_one_off"].fillna(False).astype(bool).tolist() if "is_one_off" in top else [False] * len(top)
+    colors = [T.one_off if o else T.expense for o in one_off]
+    labels = [money(a, currency) + (f" · {_short(n)}" if _short(n) else "") + (" · разова" if o else "")
+              for a, n, o in zip(top["amount_abs"], top["note"], one_off)]
+    hover = []
+    for r, o in zip(top.itertuples(index=False), one_off):
+        lines = [f"<b>{money(r.amount_abs, currency)}</b>", f"{r.date:%d.%m.%Y} · {r.category} · {r.wallet}"]
+        if r.currency.lower() != currency:
+            lines.append(f"Оригінал: {original_amount(abs(r.amount), r.currency)}")
+        if _short(r.note, 80):
+            lines.append(_short(r.note, 80))
+        if o:
+            lines.append("Разова витрата")
+        hover.append("<br>".join(lines))
+    fig = go.Figure(go.Bar(
+        x=top["amount_abs"], y=ranks, orientation="h", marker=dict(color=colors, cornerradius=2),
+        text=labels, textposition="outside", cliponaxis=False, textfont=dict(color=T.text_2, size=11),
+        hovertext=hover, hoverinfo="text"))
+    fig.update_layout(_layout_base(height=max(100, 30 * len(top) + 20), bargap=0.35,
+                                   margin=dict(l=8, r=8, t=4, b=4)))
+    fig.update_xaxes(visible=False, range=[0, top["amount_abs"].max() * 1.9])
+    fig.update_yaxes(tickmode="array", tickvals=ranks, ticktext=ticks, automargin=True, ticks="",
+                     tickfont=dict(size=12))
+    return fig
+
+
 def original_amount(value: float, code: str) -> str:
     """The amount in the wallet's own currency, e.g. "€12" or "$5"."""
     if code in ("UAH", "USD"):
@@ -244,6 +291,10 @@ def layout():
                                                    dcc.Graph(id="expenses-change", config=GRAPH_CONFIG)]))),
         ]),
         html.Div(className="mb-3", children=_card(
+            f"Топ-{TOP_EXPENSES} витрат", "найбільші окремі транзакції",
+            html.Div([html.Div(id="expenses-top-caption", className="small text-muted mb-1"),
+                      dcc.Graph(id="expenses-top", config=GRAPH_CONFIG)]))),
+        html.Div(className="mb-3", children=_card(
             "Категорії по місяцях", "клік по клітинці - транзакції цього місяця",
             html.Div([dcc.Graph(id="expenses-heatmap", config=GRAPH_CONFIG),
                       html.Div(id="expenses-heatmap-note", className="small text-muted")]))),
@@ -307,6 +358,26 @@ def register(app, data):
             note = ""
         return (kpi_tiles(rows, prev, f, last), category_bars(cats, f.currency, selected), change_fig, caption,
                 heatmap(matrix, f.currency, partial), note, list(cats["category"]))
+
+    @app.callback(Output("expenses-top", "figure"), Output("expenses-top-caption", "children"),
+                  Input("filters", "data"), Input("expenses-drill-category", "value"))
+    @themed
+    def update_top(store, category):
+        if not store:
+            return no_update, no_update
+        f = Filters.from_store(store)
+        rows = f.rows(tx)
+        if category:
+            rows = rows[rows["category"] == category]
+            scope = ["У категорії ", html.Strong(category),
+                     " (вибрана в деталізації; очисти вибір там, щоб побачити всі категорії)."]
+        elif f.categories:
+            scope = ["У категоріях, вибраних у фільтрі."]
+        else:
+            scope = ["Усі категорії."]
+        if not f.exclude_one_offs:
+            scope.append(" Разові витрати світліші.")
+        return top_expenses_bars(top_expenses(rows, f.currency), f.currency), scope
 
     @app.callback(Output("expenses-drill-category", "value"), Output("expenses-drill-month", "data"),
                   Input("expenses-by-category", "clickData"), Input("expenses-change", "clickData"),
