@@ -24,6 +24,7 @@ from dash import Input, Output, dcc, html
 from dash.exceptions import PreventUpdate
 
 from .. import fmt
+from ..components import GRAPH_CONFIG
 from ..fmt import MONTHS, month_label
 from ..filters import Filters
 from ..theme import T, _mix, money_axis, style_figure, themed
@@ -32,7 +33,6 @@ from ...metrics import filter_tx
 
 TITLE = "Динаміка"
 
-GRAPH_CONFIG = {"displayModeBar": False}
 TOP_CHANGES = 5
 MIN_TREND_MONTHS = 24
 

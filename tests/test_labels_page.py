@@ -91,7 +91,7 @@ def test_subscription_heatmap_marks_gap(tmp_path):
     gaps = subscription_gaps(matrix)
     fig = page.subscriptions_heatmap(matrix, gaps, "uah")
     assert fig.data[0].text[0] == ["40", page.GAP_MARK, "40"]
-    assert "серп 24" in page.gaps_note(gaps)
+    assert "серп 2024" in page.gaps_note(gaps)
 
 
 def test_yearly_table_and_coverage_figures(tmp_path):
