@@ -1,4 +1,4 @@
-"""Habits & prices, part 2: merchants, Mono cashback, exchanges, charity (synthetic data)."""
+"""Habits & prices, part 2: merchants, Mono cashback, charity (synthetic data)."""
 
 import dataclasses
 
@@ -80,15 +80,6 @@ def test_cashback_without_statements(data):
     assert cb.accrued == 0 and cb.by_period.empty
 
 
-def test_exchange_summary(data):
-    t = h.exchange_summary(data.exchanges, data.transactions, "2024-03-01", "2024-03-31")
-    assert t["direction"].tolist() == ["UAH → USD"]
-    assert t.loc[0, "volume"] == 4000.0 and t.loc[0, "result"] == pytest.approx(-40.0)
-    assert t.loc[0, "rate"] == pytest.approx(-0.01)
-    assert h.exchange_summary(data.exchanges, data.transactions, "2024-03-01", "2024-03-31",
-                              wallets=("Other",)).empty
-
-
 def test_charity_share_of_income(data):
     t = h.charity_by_period(rows(data), "uah", "M")
     assert t.loc[0, "amount"] == 40.0 and t.loc[0, "share"] == pytest.approx(40 / 1080)
@@ -99,9 +90,7 @@ def test_part_two_views_render(data):
     assert page.cashback_figure(cb, "uah").data[0].type == "bar"
     page.cashback_caption(cb, "uah")
     page.merchants_table(h.top_merchants(rows(data), "uah"), "uah")
-    page.exchanges_view(h.exchange_summary(data.exchanges, data.transactions, "2024-03-01", "2024-03-31"), "uah")
     assert page.charity_figure(h.charity_by_period(rows(data), "uah", "M"), "uah").data
-    assert page._rate(-0.0142) == "-1,42%"
 
 
 @pytest.mark.parametrize("count, check, expected", [

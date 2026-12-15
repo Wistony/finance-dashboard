@@ -281,32 +281,6 @@ def cashback(statements: pd.DataFrame, tx: pd.DataFrame, start, end, freq: str, 
                     float(spendee[f"amount_{currency}"].sum()), len(spendee))
 
 
-# ---------- currency exchanges ----------
-
-def exchange_summary(exchanges: pd.DataFrame, tx: pd.DataFrame, start, end, wallets=(),
-                     currency: str = "uah") -> pd.DataFrame:
-    """Exchanges between own wallets by direction: count, amount sent, result vs NBU and as a share.
-
-    Negative result = lost compared with the NBU rate. A wallet filter keeps exchanges with either side in it.
-    """
-    cols = ["direction", "count", "volume", "result", "rate"]
-    if exchanges is None or exchanges.empty:
-        return pd.DataFrame(columns=cols)
-    ex = exchanges[(exchanges["date"] >= pd.Timestamp(start)) & (exchanges["date"] <= pd.Timestamp(end))]
-    if wallets:
-        ex = ex[ex["from_wallet"].isin(wallets) | ex["to_wallet"].isin(wallets)]
-    if ex.empty:
-        return pd.DataFrame(columns=cols)
-    out_legs = tx[(tx["type"] == "Outgoing Transfer") & tx["transfer_pair"].isin(ex["transfer_pair"])]
-    volume = out_legs.set_index("transfer_pair")[f"amount_{currency}"].abs()
-    ex = ex.assign(volume=ex["transfer_pair"].map(volume),
-                   direction=ex["sent_currency"] + " → " + ex["received_currency"])
-    out = (ex.groupby("direction").agg(count=("volume", "size"), volume=("volume", "sum"),
-                                       result=(f"result_{currency}", "sum")).reset_index())
-    out["rate"] = out["result"] / out["volume"].where(out["volume"] > 0)
-    return out.sort_values("volume", ascending=False).reset_index(drop=True)[cols]
-
-
 # ---------- charity ----------
 
 CHARITY = "Charity"

@@ -11,7 +11,6 @@ Blocks, top to bottom:
 - Weekdays: where in the week the money goes and the average check per day.
 - Top merchants (from Mono statements), for the picked category.
 - Mono cashback (from the statements; never added to income).
-- Currency exchanges between own wallets vs the NBU rate.
 - Charity: donations per period and as a share of income.
 
 All calculations live in ``findash.habits``.
@@ -213,37 +212,6 @@ def cashback_caption(cb: h.Cashback, currency: str) -> list:
     return parts
 
 
-def _rate(value) -> str:
-    """Exchange result as a share of the amount, to 0.01 %: losses are small."""
-    if value is None or pd.isna(value):
-        return "-"
-    return f"{value * 100:+.2f}%".replace(".", ",")
-
-
-def exchanges_view(table: pd.DataFrame, currency: str) -> html.Div:
-    if table.empty:
-        return html.Div("Обмінів валют між своїми гаманцями за вибраний період немає.", className="small text-muted")
-    body = [html.Tr([
-        html.Td(r.direction, className="text-nowrap"),
-        html.Td(f"{r.count}", className="text-end"),
-        html.Td(money(r.volume, currency), className="text-end text-nowrap"),
-        html.Td(money(r.result, currency), className="text-end text-nowrap fw-semibold "
-                + ("habits-loss" if r.result < 0 else "habits-gain")),
-        html.Td(_rate(r.rate), className="text-end text-muted"),
-    ]) for r in table.itertuples(index=False)]
-    total_volume, total = table["volume"].sum(), table["result"].sum()
-    body.append(html.Tr(className="habits-total", children=[
-        html.Td("Разом"), html.Td(f"{table['count'].sum()}", className="text-end"),
-        html.Td(money(total_volume, currency), className="text-end text-nowrap"),
-        html.Td(money(total, currency), className="text-end text-nowrap fw-semibold"),
-        html.Td(_rate(total / total_volume if total_volume else None), className="text-end text-muted")]))
-    head = html.Thead(html.Tr([html.Th("Напрям"), html.Th("Обмінів", className="text-end"),
-                               html.Th("Обміняно", className="text-end"),
-                               html.Th("Проти НБУ", className="text-end"), html.Th("%", className="text-end")]))
-    return html.Div(html.Table([head, html.Tbody(body)], className="table table-sm habits-table mb-0"),
-                    className="habits-table-wrap")
-
-
 def charity_figure(t: pd.DataFrame, currency: str, start=None, end=None) -> go.Figure:
     if t.empty or not t["amount"].sum():
         return empty_figure(f"Немає витрат у категорії {h.CHARITY} за вибраний період", height=240)
@@ -376,11 +344,6 @@ def layout():
                 html.Div(id="habits-cashback-caption", className="small habits-notes")])),
         ]),
         html.Div(className="habits-row", children=[
-            card("habits", "Обмін валют проти курсу НБУ", "", html.Div([
-                html.Div("Перекази між своїми гаманцями в різних валютах. Мінус - втрачено порівняно з "
-                         "обміном за курсом НБУ на дату. Фільтр категорій тут не діє.",
-                         className="small text-muted mb-1"),
-                html.Div(id="habits-exchanges")])),
             card("habits", "Благодійність", "", html.Div([
                 html.Div(id="habits-charity-caption", className="small text-muted mb-1"),
                 dcc.Graph(id="habits-charity", config=GRAPH_CONFIG)])),
@@ -454,13 +417,12 @@ def register(app, data):
 
     @app.callback(Output("habits-merchants", "children"), Output("habits-merchants-caption", "children"),
                   Output("habits-cashback", "figure"), Output("habits-cashback-caption", "children"),
-                  Output("habits-exchanges", "children"),
                   Output("habits-charity", "figure"), Output("habits-charity-caption", "children"),
                   Input("filters", "data"), Input("habits-category", "value"))
     @themed
     def update_more(store, value):
         if not store or value is None:
-            return (no_update,) * 7
+            return (no_update,) * 6
         f = Filters.from_store(store)
         cur, category = f.currency, _category(value)
         rows = f.rows(tx)
@@ -484,5 +446,4 @@ def register(app, data):
                            "(фільтр категорій на доходи тут не діє).")
         return (merchants_table(h.top_merchants(rows, cur, category=category), cur, show_category=not category),
                 merchants_caption, cashback_figure(cb, cur, start, end), cb_caption,
-                exchanges_view(h.exchange_summary(data.exchanges, tx, f.start, f.end, f.wallets, cur), cur),
                 charity_figure(charity, cur, start, end), charity_caption)
