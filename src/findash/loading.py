@@ -55,7 +55,11 @@ def clean_transactions(raw: pd.DataFrame, timezone: str, report: QualityReport) 
     ts = pd.to_datetime(df["Date"], utc=True, errors="coerce")
     bad = df.loc[ts.isna(), "Date"]
     if len(bad):
-        report.add(ERROR, "bad_date", f"Не вдалося прочитати дату в {len(bad)} рядках", sorted(set(bad))[:50])
+        # A row without a date fits no period and no exchange rate: report it and leave it out.
+        report.add(ERROR, "bad_date", f"Не вдалося прочитати дату в {len(bad)} рядках, їх пропущено",
+                   sorted(set(bad))[:50])
+        keep = ts.notna()
+        df, raw, ts = df[keep], raw[keep], ts[keep]
     df["timestamp_utc"] = ts
     local = ts.dt.tz_convert(timezone)
     df["date"] = local.dt.tz_localize(None).dt.normalize()

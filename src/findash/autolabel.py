@@ -98,6 +98,12 @@ def apply_rules(tx: pd.DataFrame, labels: pd.DataFrame, rules: pd.DataFrame,
         if not rule.label or not (rule.merchant or rule.note_contains):
             report.add(ERROR, "bad_label_rule", f"label_rules.csv, рядок {n}: потрібні мітка і продавець або нотатка")
             continue
+        low, high = (pd.to_numeric(v.replace(",", "."), errors="coerce") if v else None
+                     for v in (rule.min_amount, rule.max_amount))
+        if (rule.min_amount and pd.isna(low)) or (rule.max_amount and pd.isna(high)):
+            report.add(ERROR, "bad_label_rule",
+                       f"label_rules.csv, рядок {n}: сума має бути числом ({rule.min_amount!r}, {rule.max_amount!r})")
+            continue
         mask = ~taken
         if rule.merchant:
             mask &= merchant == rule.merchant.casefold()
@@ -105,10 +111,10 @@ def apply_rules(tx: pd.DataFrame, labels: pd.DataFrame, rules: pd.DataFrame,
             mask &= note.str.contains(rule.note_contains.casefold(), regex=False)
         if rule.category:
             mask &= free["category"] == rule.category
-        if rule.min_amount:
-            mask &= size >= float(rule.min_amount) - 0.005
-        if rule.max_amount:
-            mask &= size <= float(rule.max_amount) + 0.005
+        if low is not None:
+            mask &= size >= low - 0.005
+        if high is not None:
+            mask &= size <= high + 0.005
         taken |= mask
         added.append(pd.DataFrame({"id": free.loc[mask, "id"], "label": rule.label, "source": "rule"}))
     new = pd.concat(added, ignore_index=True) if added else pd.DataFrame(columns=["id", "label", "source"])
