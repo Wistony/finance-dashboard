@@ -76,3 +76,11 @@ def test_short_period_warning():
     res = _res("2024-12-01", "2024-12-31")
     assert not res.comparable
     assert "від 3 місяців" in _text(page.not_comparable(res))
+
+
+def test_overview_economy_card_links_to_tab():
+    from findash.dashboard.pages import overview
+
+    text = _text(overview.economy_card(_res(), "uah"))
+    assert "/savings" in text and "Fun" in text
+    assert overview.economy_card(_res("2024-12-01", "2024-12-31"), "uah") is None

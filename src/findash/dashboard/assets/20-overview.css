@@ -23,3 +23,13 @@
 .overview-cat-track { height: 6px; background: var(--surface-2); margin: 0.25rem 0; }
 .overview-cat-bar { height: 6px; background: var(--expense); }
 .overview-cat-sub { font-size: 0.8rem; }
+
+/* link to the "Де зекономити" tab */
+.overview-economy { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+                    padding: .75rem 1rem; border-left: 3px solid var(--expense); background: var(--surface-2); }
+.overview-economy-main { display: flex; align-items: baseline; gap: .75rem; flex-wrap: wrap; }
+.overview-economy-title { font-weight: 600; }
+.overview-economy-value { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.overview-economy-link { white-space: nowrap; font-weight: 600; color: var(--text); text-decoration: none; }
+.overview-economy-link:hover { text-decoration: underline; }
+.theme-clean .overview-economy { background: var(--surface); border-radius: var(--radius); box-shadow: var(--card-shadow); }
