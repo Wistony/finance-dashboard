@@ -171,7 +171,8 @@ def cumulative_figure(cum: pd.DataFrame, currency: str, partial_month: pd.Timest
     if cum["cumulative"].iloc[-1] < cum.loc[peak, "cumulative"] - 0.5:
         fig.add_annotation(x=x[peak], y=cum.loc[peak, "cumulative"], text="пік", showarrow=False,
                            yshift=14, font={"size": 11, "color": T.text_2})
-    fig.update_layout(hovermode="x unified", bargap=0.35)
+    # one line, bars explained in the caption: no legend (a bar swatch would take one month's colour)
+    fig.update_layout(hovermode="x unified", bargap=0.35, showlegend=False)
     fig.update_xaxes(tickangle=0, nticks=12)
     low = min(0.0, cum["net"].min(), cum["cumulative"].min())
     high = max(cum["net"].max(), cum["cumulative"].max())
