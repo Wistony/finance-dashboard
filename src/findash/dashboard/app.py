@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import dash_bootstrap_components as dbc
 import pandas as pd
-from dash import Dash, Input, Output, State, dcc, html, no_update
+from dash import Dash, Input, Output, dcc, html, no_update
 
 from ..pipeline import Dataset
 from .filters import _segmented, filter_bar, resolve_period, select_labels, selection
@@ -101,7 +101,7 @@ def create_app(data: Dataset) -> Dash:
                   Input("f-preset", "value"))
     def show_preset_dates(preset):
         if preset == "custom":
-            return dash_no_update(), dash_no_update()
+            return no_update, no_update
         start, end = resolve_period(preset, last, first)
         return start.date(), end.date()
 
@@ -123,8 +123,3 @@ def create_app(data: Dataset) -> Dash:
     for page in PAGES.values():
         page.register(app, data)
     return app
-
-
-def dash_no_update():
-    from dash import no_update
-    return no_update

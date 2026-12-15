@@ -21,12 +21,12 @@ from ...metrics import by_category, category_change, category_month, previous_pe
 from ..components import GAP, GRAPH_CONFIG, bar_label_font, card, empty_figure, kpi_tile, layout_base
 from ..filters import Filters, _segmented, period_months
 from ..fmt import money, percent
+from ..fmt import month_label_short as month_label  # "квіт 24"
 from ..theme import T, money_axis, themed
 
 TITLE = "Витрати"
 
 # Colors come from the active theme (T): expense hue for magnitude, less <-> more for the change.
-MONTHS_UA = ["січ", "лют", "бер", "квіт", "трав", "черв", "лип", "серп", "вер", "жовт", "лист", "груд"]
 TOP_CHANGES = 10
 TOP_EXPENSES = 10
 MAX_TABLE_ROWS = 200
@@ -36,10 +36,6 @@ def _category_axis(fig: go.Figure, **kw) -> None:
     """Category labels left of horizontal bars: a clear gap from the bars and medium weight."""
     fig.update_yaxes(automargin=True, ticks="", ticklabelstandoff=10,
                      tickfont=dict(color=T.text, size=12, weight=500), **kw)
-
-
-def month_label(month: pd.Timestamp) -> str:
-    return f"{MONTHS_UA[month.month - 1]} {month.year % 100:02d}"
 
 
 def months_in_period(f: Filters, last_date: pd.Timestamp | None) -> int:

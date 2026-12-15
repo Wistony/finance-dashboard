@@ -16,10 +16,14 @@ chroma, colour-blind separation, contrast) against the theme's surface.
 from __future__ import annotations
 
 import contextvars
+import functools
+import math
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
 import plotly.graph_objects as go
+
+from .fmt import money
 
 
 def _mix(a: str, b: str, t: float) -> str:
@@ -175,7 +179,6 @@ def style_figure(fig: go.Figure, **layout) -> go.Figure:
 
 def nice_ticks(low: float, high: float, count: int = 6) -> list[float]:
     """Round tick values (1, 2, 2.5, 5 x 10^n) covering [low, high], always including 0."""
-    import math
     low, high = min(low, 0.0), max(high, 0.0)
     span = high - low
     if span <= 0:
@@ -193,7 +196,6 @@ def nice_ticks(low: float, high: float, count: int = 6) -> list[float]:
 
 def money_axis(fig: go.Figure, low: float, high: float, currency: str, axis: str = "y") -> go.Figure:
     """Short money ticks ("200 тис. грн", "$5 тис.") instead of "200 000 грн" on every line."""
-    from .fmt import money
     ticks = nice_ticks(low, high)
     text = [money(v, currency, compact=True) if abs(v) >= 10_000 else money(v, currency) for v in ticks]
     getattr(fig, f"update_{axis}axes")(tickmode="array", tickvals=ticks, ticktext=text)
@@ -202,8 +204,6 @@ def money_axis(fig: go.Figure, low: float, high: float, currency: str, axis: str
 
 def themed(callback):
     """Run a Dash callback whose first argument is the filters store under the theme stored in it."""
-    import functools
-
     @functools.wraps(callback)
     def wrapper(store, *args):
         with use_theme((store or {}).get("theme")):

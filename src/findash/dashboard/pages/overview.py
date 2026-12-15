@@ -27,12 +27,12 @@ from ...metrics import (
 )
 from ...savings import Savings, savings
 from .. import fmt
+from ..fmt import month_label
 from ..filters import Filters
 from ..theme import T, money_axis, style_figure, themed
 
 TITLE = "Огляд"
 
-MONTHS = ["січ", "лют", "бер", "кві", "тра", "чер", "лип", "сер", "вер", "жов", "лис", "гру"]
 
 # Colour carries identity only: income, expenses, one-off expenses, net. Green/red
 # are reserved for "better/worse" in the KPI deltas.
@@ -114,10 +114,6 @@ def shares(f: Filters, tx: pd.DataFrame, start, end) -> Shares:
     return Shares(picked.expense, everything.expense, everything.income)
 
 
-def month_label(ts: pd.Timestamp, with_year: bool = True) -> str:
-    return f"{MONTHS[ts.month - 1]} {ts.year}" if with_year else MONTHS[ts.month - 1]
-
-
 def period_text(start: pd.Timestamp, end: pd.Timestamp) -> str:
     if start.year == end.year:
         return f"{start:%d.%m}-{end:%d.%m.%Y}"
@@ -170,7 +166,7 @@ def kpi_cards(c: Comparison, currency: str) -> list:
     prev = c.previous
     hint = ""  # the comparison period is stated once, in the page caption
     cur = c.current
-    cards = [
+    return [
         _card("Доходи", fmt.money(cur.income, currency, compact=True),
               _money_delta(cur.income, prev.income if prev else None, currency, up_is_good=True),
               hint, "overview-kpi-income"),
@@ -184,7 +180,6 @@ def kpi_cards(c: Comparison, currency: str) -> list:
               _rate_delta(cur.savings_rate, prev.savings_rate if prev else None),
               hint, "overview-kpi-rate"),
     ]
-    return cards
 
 
 def _share_delta(now: float | None, before: float | None) -> html.Span:

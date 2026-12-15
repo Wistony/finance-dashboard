@@ -29,16 +29,17 @@ from dataclasses import dataclass, field
 import pandas as pd
 
 from .label_metrics import labeled_expenses
+from .metrics import previous_period
 
 DAYS_PER_MONTH = 365.25 / 12
 NEVER_CUT = {"Family", "Gifts", "Charity"}
 FIXED = {"Utilities & Rent"}
 MIN_GROWTH = 0.15          # +15% per month or more
 MIN_SHARE = 0.01           # and at least 1% of the average monthly expenses
-MIN_PREVIOUS_COVERAGE = 0.5
-MIN_BASELINE_MONTHS = 0.5  # share of baseline months with spending, else the item is "new"  # the previous period must be covered by data at least by half
-OVERLAP_DAYS = 62
-MIN_PERIOD_DAYS = 85       # about 3 months: one month alone is too noisy to compare          # a bundle and a service it includes paid within this many days = both active
+MIN_PREVIOUS_COVERAGE = 0.5  # the previous period must be covered by data at least by half
+MIN_BASELINE_MONTHS = 0.5  # share of baseline months with spending, else the item is "new"
+OVERLAP_DAYS = 62          # a bundle and a service it includes paid within this many days = both active
+MIN_PERIOD_DAYS = 85       # about 3 months: one month alone is too noisy to compare
 
 
 @dataclass(frozen=True)
@@ -103,8 +104,6 @@ def covered_days(start, end, first_date, last_date) -> int:
 
 def baseline_period(start, end) -> tuple[pd.Timestamp, pd.Timestamp]:
     """Same span a year earlier for periods up to a year, else the same length right before."""
-    from .metrics import previous_period
-
     start, end = pd.Timestamp(start), pd.Timestamp(end)
     if end - start <= pd.Timedelta(days=366):
         return start - pd.DateOffset(years=1), end - pd.DateOffset(years=1)

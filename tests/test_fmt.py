@@ -22,3 +22,12 @@ def test_missing_values():
 def test_percent():
     assert percent(0.333) == "33%"
     assert percent(0.18, signed=True) == "+18%"
+
+
+def test_month_labels():
+    import pandas as pd
+
+    from findash.dashboard.fmt import month_label, month_label_short
+    assert month_label(pd.Timestamp("2024-04-01")) == "кві 2024"
+    assert month_label(pd.Timestamp("2024-04-01"), with_year=False) == "кві"
+    assert month_label_short(pd.Timestamp("2024-04-01")) == "квіт 24"
