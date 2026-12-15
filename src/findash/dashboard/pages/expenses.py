@@ -362,7 +362,7 @@ def register(app, data):
             caption = (f"Порівняння: {comparison_text(f)}.{same_days} "
                        f"Праворуч - витратили більше, ліворуч - менше. Топ-{TOP_CHANGES} за розміром зміни.")
         matrix = category_month(rows, f.currency)
-        partial = last.replace(day=1) if last is not None and f.end > last else None
+        partial = f.partial_month()
         notes = []
         if partial is not None and not matrix.empty and partial in matrix.columns:
             notes.append(f"* неповний місяць: дані до {last:%d.%m.%Y}.")

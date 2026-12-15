@@ -24,7 +24,7 @@ from dash import Input, Output, dcc, html
 from dash.exceptions import PreventUpdate
 
 from .. import fmt
-from ..components import GRAPH_CONFIG
+from ..components import GRAPH_CONFIG, delta, framed, kpi_card
 from ..fmt import MONTHS, month_label
 from ..filters import Filters
 from ..theme import T, _mix, money_axis, style_figure, themed
@@ -46,17 +46,13 @@ def _signed_money(value: float, currency: str, compact: bool = True) -> str:
     return text if text.startswith("-") or abs(value) < 0.5 else "+" + text
 
 
-def _style(fig: go.Figure, height: int = 300) -> go.Figure:
-    return style_figure(fig, height=height, margin={"l": 10, "r": 10, "t": 30, "b": 10})
-
-
 def _empty(text: str, height: int = 300) -> go.Figure:
     fig = go.Figure()
     fig.add_annotation(text=text, showarrow=False, x=0.5, y=0.5, xref="paper", yref="paper",
                        font={"color": T.text_2})
     fig.update_xaxes(visible=False)
     fig.update_yaxes(visible=False)
-    return _style(fig, height)
+    return framed(fig, height)
 
 
 def _pad_x(fig: go.Figure, n: int) -> None:
@@ -69,18 +65,11 @@ def _pad_x(fig: go.Figure, n: int) -> None:
 # ---------------------------------------------------------------- KPI cards
 
 def _delta(text: str, good: bool | None = None, up: bool | None = None) -> html.Span:
-    """Colour says better/worse, the arrow says the direction, so colour is never the only signal."""
-    cls = {True: "dynamics-good", False: "dynamics-bad", None: "dynamics-neutral"}[good]
-    arrow = {True: "▲ ", False: "▼ ", None: ""}[up]
-    return html.Span(arrow + text, className=f"dynamics-delta {cls}")
+    return delta(text, good, up, "dynamics-delta", "dynamics")
 
 
-def _card(label: str, value: str, sub, card_id: str) -> html.Div:
-    return html.Div(className="dynamics-kpi kpi-card", id=card_id, children=[
-        html.Div(label, className="kpi-sub"),
-        html.Div(value, className="kpi-value"),
-        html.Div(sub, className="kpi-sub"),
-    ])
+def _kpi(label: str, value: str, sub, card_id: str) -> html.Div:
+    return kpi_card(label, value, sub, card_id, "dynamics-kpi kpi-card")
 
 
 def _year_ago(roll: pd.DataFrame, month: pd.Timestamp, col: str) -> float | None:
@@ -93,17 +82,17 @@ def kpi_cards(summary: dyn.CumulativeSummary | None, roll: pd.DataFrame, yoy: pd
     no_income = "у вибраних категоріях немає доходів"
     cards = []
     if summary is None:
-        cards.append(_card("Накопичене нетто за період", "-", "немає даних", "dynamics-kpi-cum"))
+        cards.append(_kpi("Накопичене нетто за період", "-", "немає даних", "dynamics-kpi-cum"))
     else:
         sub = (f"пік {_signed_money(summary.peak, currency)} у {month_label(summary.peak_month)}"
                if summary.since_peak < -0.5 else "зараз на піку")
-        cards.append(_card("Накопичене нетто за період", _signed_money(summary.end, currency), sub,
+        cards.append(_kpi("Накопичене нетто за період", _signed_money(summary.end, currency), sub,
                            "dynamics-kpi-cum"))
 
     last = roll.iloc[-1] if not roll.empty else None
     rate = _nan(last["savings_rate"]) if last is not None else None
     if expense_only or rate is None:
-        cards.append(_card("Норма заощаджень за 12 міс.", "-", no_income if expense_only else "замало даних",
+        cards.append(_kpi("Норма заощаджень за 12 міс.", "-", no_income if expense_only else "замало даних",
                            "dynamics-kpi-rate"))
     else:
         before = _year_ago(roll, last["month"], "savings_rate")
@@ -112,7 +101,7 @@ def kpi_cards(summary: dyn.CumulativeSummary | None, roll: pd.DataFrame, yoy: pd
             pp = round((rate - before) * 100)
             sub.append(_delta(f"{'+' if pp > 0 else ''}{pp} п.п. за рік" if pp else "як рік тому",
                               (pp > 0) if pp else None, (pp > 0) if pp else None))
-        cards.append(_card("Норма заощаджень за 12 міс.", fmt.percent(rate), sub, "dynamics-kpi-rate"))
+        cards.append(_kpi("Норма заощаджень за 12 міс.", fmt.percent(rate), sub, "dynamics-kpi-rate"))
 
     row = yoy.iloc[-1] if len(yoy) >= 2 else None
     prev = yoy.iloc[-2] if len(yoy) >= 2 else None
@@ -120,9 +109,9 @@ def kpi_cards(summary: dyn.CumulativeSummary | None, roll: pd.DataFrame, yoy: pd
                                       ("expense", "Витрати, рік до року", False, "dynamics-kpi-expense")):
         g = _nan(row[f"{kind}_growth"]) if row is not None else None
         if kind == "income" and expense_only:
-            cards.append(_card(label, "-", no_income, cid))
+            cards.append(_kpi(label, "-", no_income, cid))
         elif g is None:
-            cards.append(_card(label, "-", "замало даних для порівняння", cid))
+            cards.append(_kpi(label, "-", "замало даних для порівняння", cid))
         else:
             year = int(row["year"])
             sub = [_delta("ріст" if g > 0 else "спад", (g > 0) == up_good, g > 0),
@@ -130,7 +119,7 @@ def kpi_cards(summary: dyn.CumulativeSummary | None, roll: pd.DataFrame, yoy: pd
                              f"{row['start']:%d.%m}-{row['end']:%d.%m}.{year}, "
                              f"у {year - 1}: {fmt.money(prev[kind], currency, compact=True)}",
                              className="dynamics-hint")]
-            cards.append(_card(label, fmt.percent(g, signed=True), sub, cid))
+            cards.append(_kpi(label, fmt.percent(g, signed=True), sub, cid))
     return cards
 
 
@@ -174,7 +163,7 @@ def cumulative_figure(cum: pd.DataFrame, currency: str, partial_month: pd.Timest
     high = max(cum["net"].max(), cum["cumulative"].max())
     money_axis(fig, low, high, currency)
     _pad_x(fig, len(x))
-    return _style(fig, 340)
+    return framed(fig, 340)
 
 
 # ---------------------------------------------------------------- rolling 12 months
@@ -209,7 +198,7 @@ def rolling_figure(roll: pd.DataFrame, currency: str, expense_only: bool) -> go.
     cols = ["expense"] if expense_only else ["income", "expense"]
     money_axis(fig, 0.0, float(roll[cols].max().max()), currency)
     _pad_x(fig, len(x))
-    return _style(fig)
+    return framed(fig, 300)
 
 
 def savings_title(roll: pd.DataFrame) -> str:
@@ -238,7 +227,7 @@ def savings_figure(roll: pd.DataFrame, expense_only: bool) -> go.Figure:
     fig.update_yaxes(tickformat=".0%", zeroline=True, rangemode="tozero")
     fig.update_xaxes(tickangle=0, nticks=6)
     _pad_x(fig, len(x))
-    return _style(fig)
+    return framed(fig, 300)
 
 
 # ---------------------------------------------------------------- growth
@@ -278,7 +267,7 @@ def growth_figure(roll: pd.DataFrame, expense_only: bool) -> go.Figure:
     fig.update_yaxes(tickformat="+.0%", zeroline=True, zerolinewidth=1.5)
     fig.update_xaxes(tickangle=0, nticks=6)
     _pad_x(fig, len(x))
-    return _style(fig)
+    return framed(fig, 300)
 
 
 # ---------------------------------------------------------------- year over year

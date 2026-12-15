@@ -274,7 +274,7 @@ def register(app, data):
         rows = f.rows(tx)
         months = period_months(f, last)
         matrix = subscription_matrix(rows, labels, dictionary, cur, months) if months else pd.DataFrame()
-        partial = last.replace(day=1) if last is not None and f.end > last else None
+        partial = f.partial_month()
         gaps = subscription_gaps(matrix, complete_until=partial) if not matrix.empty else pd.DataFrame(
             columns=["name", "month"])
         note = gaps_note(gaps)

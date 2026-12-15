@@ -27,10 +27,10 @@ from ...metrics import (
 )
 from ...savings import Savings, is_year_earlier, savings
 from .. import fmt
-from ..components import GRAPH_CONFIG
+from ..components import GRAPH_CONFIG, delta, framed
 from ..fmt import month_label
 from ..filters import Filters
-from ..theme import T, money_axis, style_figure, themed
+from ..theme import T, money_axis, themed
 
 TITLE = "Огляд"
 
@@ -124,10 +124,7 @@ def period_text(start: pd.Timestamp, end: pd.Timestamp) -> str:
 # ---------------------------------------------------------------- KPI cards
 
 def _delta(text: str, good: bool | None = None, up: bool | None = None) -> html.Span:
-    """Colour says better/worse, the arrow says the direction, so colour is never the only signal."""
-    cls = {True: "overview-delta-good", False: "overview-delta-bad", None: "overview-delta-neutral"}[good]
-    arrow = {True: "▲ ", False: "▼ ", None: ""}[up]
-    return html.Span(arrow + text, className=f"overview-delta {cls}")
+    return delta(text, good, up, "overview-delta", "overview-delta")
 
 
 def _money_delta(now: float, before: float | None, currency: str, up_is_good: bool) -> html.Span:
@@ -257,7 +254,7 @@ def monthly_figure(table: pd.DataFrame, currency: str, partial_month: pd.Timesta
                            x=0.5, y=0.5, xref="paper", yref="paper", font={"color": COLORS["text"]})
         fig.update_xaxes(visible=False)
         fig.update_yaxes(visible=False)
-        return _style(fig)
+        return framed(fig, 360)
 
     x = [month_label(m) for m in table["month"]]
     is_partial = [partial_month is not None and m == partial_month for m in table["month"]]
@@ -295,11 +292,7 @@ def monthly_figure(table: pd.DataFrame, currency: str, partial_month: pd.Timesta
         money_axis(fig, 0.0, table["expense"].max(), currency)
     else:
         money_axis(fig, min(0.0, table["net"].min()), max(table["income"].max(), table["expense"].max()), currency)
-    return _style(fig)
-
-
-def _style(fig: go.Figure, height: int = 360) -> go.Figure:
-    return style_figure(fig, height=height, margin={"l": 10, "r": 10, "t": 30, "b": 10})
+    return framed(fig, 360)
 
 
 def table_view(table: pd.DataFrame, currency: str, partial_month: pd.Timestamp | None,
@@ -361,7 +354,7 @@ def share_figure(table: pd.DataFrame, partial_month: pd.Timestamp | None) -> go.
                            xref="paper", yref="paper", font={"color": COLORS["text"]})
         fig.update_xaxes(visible=False)
         fig.update_yaxes(visible=False)
-        return _style(fig, height=300)
+        return framed(fig, 300)
     x = [month_label(m) for m in table["month"]]
     partial = [partial_month is not None and m == partial_month for m in table["month"]]
     pct = [fmt.percent(None if pd.isna(v) else v) for v in table["share"]]
@@ -377,7 +370,7 @@ def share_figure(table: pd.DataFrame, partial_month: pd.Timestamp | None) -> go.
     if len(x) < 6:
         pad = (6 - len(x)) / 2
         fig.update_xaxes(range=[-0.5 - pad, len(x) - 0.5 + pad])
-    return _style(fig, height=300)
+    return framed(fig, 300)
 
 
 # ---------------------------------------------------------------- savings rate
@@ -414,7 +407,7 @@ def savings_figure(st: pd.DataFrame, partial_month: pd.Timestamp | None) -> go.F
                            font={"color": COLORS["text"]})
         fig.update_xaxes(visible=False)
         fig.update_yaxes(visible=False)
-        return _style(fig, height=300)
+        return framed(fig, 300)
     x = [month_label(m) for m in st["month"]]
     partial = [partial_month is not None and m == partial_month for m in st["month"]]
     pct = [fmt.percent(None if pd.isna(v) else v) for v in st["savings_rate"]]
@@ -435,7 +428,7 @@ def savings_figure(st: pd.DataFrame, partial_month: pd.Timestamp | None) -> go.F
     if len(x) < 6:
         pad = (6 - len(x)) / 2
         fig.update_xaxes(range=[-0.5 - pad, len(x) - 0.5 + pad])
-    return _style(fig, height=300)
+    return framed(fig, 300)
 
 
 # ---------------------------------------------------------------- top categories
