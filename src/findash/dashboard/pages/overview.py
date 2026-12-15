@@ -280,8 +280,8 @@ def monthly_figure(table: pd.DataFrame, currency: str, partial_month: pd.Timesta
         # Many months: the line alone; dots only while each one is easy to tell apart.
         dots = len(x) <= 18
         fig.add_scatter(name="Нетто", x=x, y=table["net"], mode="lines+markers" if dots else "lines",
-                        line={"color": COLORS["net"], "width": 1.5},
-                        marker={"size": 6, "line": {"color": T.surface, "width": 1}},
+                        line={"color": COLORS["net"], "width": 2.25},
+                        marker={"size": 7, "line": {"color": T.surface, "width": 1}},
                         customdata=custom(table["net"]), hovertemplate="%{customdata}")
     if any(is_partial):
         fig.add_annotation(x=x[-1], y=1, yref="paper", yanchor="bottom", showarrow=False,
