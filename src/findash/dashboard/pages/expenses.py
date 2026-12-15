@@ -29,6 +29,18 @@ TOP_CHANGES = 10
 TOP_EXPENSES = 10
 MAX_TABLE_ROWS = 200
 GRAPH_CONFIG = {"displayModeBar": False, "locale": "uk"}
+GAP = "\u2002"  # space between a bar's end and its value label (plotly has no padding for outside text)
+
+
+def _bar_label_font() -> dict:
+    """Value labels next to bars: full text colour, medium weight, so they read on both themes."""
+    return dict(color=T.text, size=12, weight=500)
+
+
+def _category_axis(fig: go.Figure, **kw) -> None:
+    """Category labels left of horizontal bars: a clear gap from the bars and medium weight."""
+    fig.update_yaxes(automargin=True, ticks="", ticklabelstandoff=10,
+                     tickfont=dict(color=T.text, size=12, weight=500), **kw)
 
 
 def month_label(month: pd.Timestamp) -> str:
@@ -66,17 +78,18 @@ def category_bars(cats: pd.DataFrame, currency: str, selected: str | None = None
         return empty_figure("Немає витрат за вибраний період")
     cats = cats.iloc[::-1]  # largest on top
     colors = [T.expense if not selected or c == selected else T.muted for c in cats["category"]]
-    labels = [f"{money(a, currency, compact=True)} · {percent(s)}" for a, s in zip(cats["amount"], cats["share"])]
+    labels = [f"{GAP}{money(a, currency, compact=True)} · {percent(s)}"
+              for a, s in zip(cats["amount"], cats["share"])]
     hover = [f"<b>{c}</b><br>{money(a, currency)} · {percent(s)} витрат<br>Транзакцій: {n}"
              for c, a, s, n in zip(cats["category"], cats["amount"], cats["share"], cats["transactions"])]
     fig = go.Figure(go.Bar(
         x=cats["amount"], y=cats["category"], orientation="h", marker=dict(color=colors, cornerradius=2),
-        text=labels, textposition="outside", cliponaxis=False, textfont=dict(color=T.text_2, size=11),
+        text=labels, textposition="outside", cliponaxis=False, textfont=_bar_label_font(),
         customdata=cats["category"], hovertext=hover, hoverinfo="text"))
     fig.update_layout(_layout_base(height=max(220, 26 * len(cats) + 20), bargap=0.4,
                                    margin=dict(l=8, r=110, t=4, b=4)))
     fig.update_xaxes(visible=False, range=[0, cats["amount"].max() * 1.02])
-    fig.update_yaxes(automargin=True, ticks="", tickfont=dict(size=12))
+    _category_axis(fig)
     return fig
 
 
@@ -87,19 +100,20 @@ def change_bars(change: pd.DataFrame, currency: str, top: int = TOP_CHANGES) -> 
     change = change.iloc[::-1]
     colors = [T.more if v > 0 else T.less for v in change["change"]]
     labels = [("+" if v > 0 else "") + money(v, currency, compact=True) for v in change["change"]]
+    bar_text = [GAP + t if v > 0 else t + GAP for t, v in zip(labels, change["change"])]
     hover = [f"<b>{c}</b><br>Зараз: {money(cur, currency)}<br>Раніше: {money(prev, currency)}<br>"
              f"Різниця: {lab}" for c, cur, prev, lab in
              zip(change["category"], change["current"], change["previous"], labels)]
     span = change["change"].abs().max()
     fig = go.Figure(go.Bar(
         x=change["change"], y=change["category"], orientation="h", marker=dict(color=colors, cornerradius=2),
-        text=labels, textposition="outside", cliponaxis=False, textfont=dict(color=T.text_2, size=11),
+        text=bar_text, textposition="outside", cliponaxis=False, textfont=_bar_label_font(),
         customdata=change["category"], hovertext=hover, hoverinfo="text"))
     fig.update_layout(_layout_base(height=max(220, 26 * len(change) + 40), bargap=0.4,
                                    margin=dict(l=8, r=70, t=4, b=4)))
     fig.update_xaxes(range=[-span * 1.35, span * 1.35], zeroline=True, zerolinecolor=T.axis,
                      zerolinewidth=1, showgrid=False, showticklabels=False)
-    fig.update_yaxes(automargin=True, ticks="")
+    _category_axis(fig)
     return fig
 
 
@@ -169,7 +183,7 @@ def top_expenses_bars(top: pd.DataFrame, currency: str) -> go.Figure:
     ticks = [f"{d:%d.%m.%Y} · {c}" for d, c in zip(top["date"], top["category"])]
     one_off = top["is_one_off"].fillna(False).astype(bool).tolist() if "is_one_off" in top else [False] * len(top)
     colors = [T.one_off if o else T.expense for o in one_off]
-    labels = [money(a, currency) + (f" · {_short(n)}" if _short(n) else "") + (" · разова" if o else "")
+    labels = [GAP + money(a, currency) + (f" · {_short(n)}" if _short(n) else "") + (" · разова" if o else "")
               for a, n, o in zip(top["amount_abs"], top["note"], one_off)]
     hover = []
     for r, o in zip(top.itertuples(index=False), one_off):
@@ -183,13 +197,12 @@ def top_expenses_bars(top: pd.DataFrame, currency: str) -> go.Figure:
         hover.append("<br>".join(lines))
     fig = go.Figure(go.Bar(
         x=top["amount_abs"], y=ranks, orientation="h", marker=dict(color=colors, cornerradius=2),
-        text=labels, textposition="outside", cliponaxis=False, textfont=dict(color=T.text_2, size=11),
+        text=labels, textposition="outside", cliponaxis=False, textfont=_bar_label_font(),
         hovertext=hover, hoverinfo="text"))
     fig.update_layout(_layout_base(height=max(100, 30 * len(top) + 20), bargap=0.35,
                                    margin=dict(l=8, r=8, t=4, b=4)))
     fig.update_xaxes(visible=False, range=[0, top["amount_abs"].max() * 1.9])
-    fig.update_yaxes(tickmode="array", tickvals=ranks, ticktext=ticks, automargin=True, ticks="",
-                     tickfont=dict(size=12))
+    _category_axis(fig, tickmode="array", tickvals=ranks, ticktext=ticks)
     return fig
 
 
