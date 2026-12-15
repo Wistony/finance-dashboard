@@ -1,0 +1,190 @@
+"""Calculations for the "Звички й ціни" page: average check, count x check, prices, weekdays.
+
+Every function takes rows already filtered by the global filters (``Filters.rows``)
+and works on expenses only. Amounts are positive. ``currency`` is "uah" or "usd".
+
+"Check" (чек) = one expense transaction. The average check of a category is its
+total divided by the number of transactions.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import pandas as pd
+
+WEEKDAYS_UA = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"]
+
+
+def expenses(rows: pd.DataFrame, category: str | None = None) -> pd.DataFrame:
+    """Expense rows, optionally of one category (None or "" = every category)."""
+    out = rows[rows["kind"] == "expense"]
+    if category:
+        out = out[out["category"] == category]
+    return out
+
+
+def _amounts(rows: pd.DataFrame, currency: str) -> pd.Series:
+    return rows[f"amount_{currency}"].abs()
+
+
+def check_by_category(rows: pd.DataFrame, currency: str) -> pd.DataFrame:
+    """Per category: purchases, total, average and median check. Largest average first."""
+    sel = expenses(rows)
+    if sel.empty:
+        return pd.DataFrame(columns=["category", "count", "amount", "mean", "median"])
+    out = (sel.assign(_a=_amounts(sel, currency)).groupby("category")["_a"]
+           .agg(count="count", amount="sum", mean="mean", median="median").reset_index())
+    return out.sort_values(["mean", "category"], ascending=[False, True]).reset_index(drop=True)
+
+
+@dataclass(frozen=True)
+class CheckStats:
+    count: int
+    amount: float
+    mean: float | None
+    median: float | None
+
+
+def check_stats(rows: pd.DataFrame, currency: str, category: str | None = None) -> CheckStats:
+    a = _amounts(expenses(rows, category), currency)
+    if a.empty:
+        return CheckStats(0, 0.0, None, None)
+    return CheckStats(int(a.size), float(a.sum()), float(a.mean()), float(a.median()))
+
+
+def period_freq(start, end) -> str:
+    """Bucket size for trends: years for 2+ years, quarters for 6+ months, months otherwise."""
+    start, end = pd.Timestamp(start), pd.Timestamp(end)
+    months = (end.year - start.year) * 12 + end.month - start.month + 1
+    if months >= 24:
+        return "Y"
+    if months >= 6:
+        return "Q"
+    return "M"
+
+
+def bucket_label(period: pd.Period) -> str:
+    if period.freqstr.startswith("Y"):
+        return str(period.year)
+    if period.freqstr.startswith("Q"):
+        return f"{period.quarter} кв. {period.year}"
+    return f"{period.month:02d}.{period.year}"
+
+
+def coverage(periods, start, end) -> list[float]:
+    """Share of each bucket's days that lie inside [start, end]: 1.0 = whole, 1/31 = one day of a month."""
+    start, end = pd.Timestamp(start).normalize(), pd.Timestamp(end).normalize()
+    out = []
+    for p in periods:
+        a, b = p.start_time.normalize(), p.end_time.normalize()
+        inside = (min(b, end) - max(a, start)).days + 1
+        out.append(max(inside, 0) / ((b - a).days + 1))
+    return out
+
+
+def partial_buckets(periods, start, end) -> list[bool]:
+    """True for a bucket that is only partly inside [start, end] (e.g. data from December only)."""
+    return [c < 1 for c in coverage(periods, start, end)]
+
+
+def count_x_check(rows: pd.DataFrame, currency: str, freq: str, category: str | None = None,
+                  start=None, end=None) -> pd.DataFrame:
+    """Per period: purchases, total and average check (total = count x average).
+
+    With ``start``/``end`` (the dates the data really covers) buckets cut by them get ``partial``.
+    """
+    sel = expenses(rows, category)
+    if sel.empty:
+        return pd.DataFrame(columns=["period", "count", "amount", "mean", "partial"])
+    out = (sel.assign(_a=_amounts(sel, currency), period=sel["date"].dt.to_period(freq))
+           .groupby("period")["_a"].agg(count="count", amount="sum", mean="mean"))
+    full = pd.period_range(out.index.min(), out.index.max(), freq=freq)
+    out = out.reindex(full)
+    out["count"] = out["count"].fillna(0).astype(int)
+    out["amount"] = out["amount"].fillna(0.0)
+    out = out.rename_axis("period").reset_index()
+    out["partial"] = (partial_buckets(out["period"], start, end) if start is not None and end is not None
+                      else False)
+    return out
+
+
+@dataclass(frozen=True)
+class Decomposition:
+    """Change of spending between two periods split into "more purchases" and "pricier purchases".
+
+    total change = count_effect + check_effect (exactly), using the average of
+    both periods as the weight (symmetric, so the order does not matter).
+    """
+    before: CheckStats
+    now: CheckStats
+
+    @property
+    def change(self) -> float:
+        return self.now.amount - self.before.amount
+
+    @property
+    def count_effect(self) -> float | None:
+        if self.before.mean is None or self.now.mean is None:
+            return None
+        return (self.now.count - self.before.count) * (self.now.mean + self.before.mean) / 2
+
+    @property
+    def check_effect(self) -> float | None:
+        if self.before.mean is None or self.now.mean is None:
+            return None
+        return (self.now.mean - self.before.mean) * (self.now.count + self.before.count) / 2
+
+
+def decompose(current: pd.DataFrame, previous: pd.DataFrame, currency: str,
+              category: str | None = None) -> Decomposition:
+    return Decomposition(check_stats(previous, currency, category), check_stats(current, currency, category))
+
+
+def price_index(rows: pd.DataFrame, freq: str, category: str | None = None, start=None, end=None) -> pd.DataFrame:
+    """Median check per period in UAH and USD, and as an index (base period = 100).
+
+    Shows how much of the price growth in hryvnias is left when counted in dollars.
+    The median, not the mean: one big purchase must not look like a price jump.
+    A period cut by ``start``/``end`` is ``partial``; one covered by less than half is left out,
+    since a few weeks (say, only December) say little about a year's prices. The base is the
+    first whole period, or the first period when none is whole.
+    """
+    sel = expenses(rows, category)
+    if sel.empty:
+        return pd.DataFrame(columns=["period", "count", "median_uah", "median_usd", "index_uah", "index_usd",
+                                     "partial", "is_base"])
+    out = (sel.assign(_u=sel["amount_uah"].abs(), _d=sel["amount_usd"].abs(),
+                      period=sel["date"].dt.to_period(freq))
+           .groupby("period").agg(count=("_u", "count"), median_uah=("_u", "median"), median_usd=("_d", "median"))
+           .reset_index())
+    if start is not None and end is not None:
+        cov = pd.Series(coverage(out["period"], start, end), index=out.index)
+        out = out[cov >= 0.5].reset_index(drop=True)
+        out["partial"] = cov[cov >= 0.5].lt(1).to_numpy()
+    else:
+        out["partial"] = False
+    if out.empty:
+        return out.assign(is_base=pd.Series(dtype=bool), index_uah=pd.Series(dtype=float),
+                          index_usd=pd.Series(dtype=float))
+    whole = out.index[~out["partial"]]
+    base_i = whole[0] if len(whole) else out.index[0]
+    out["is_base"] = out.index == base_i
+    for cur in ("uah", "usd"):
+        base = out.loc[base_i, f"median_{cur}"]
+        out[f"index_{cur}"] = out[f"median_{cur}"] / base * 100 if base else float("nan")
+    return out
+
+
+def by_weekday(rows: pd.DataFrame, currency: str, category: str | None = None) -> pd.DataFrame:
+    """Purchases, total, share of total and average check per weekday (0 = Monday), all 7 days."""
+    sel = expenses(rows, category)
+    out = (sel.assign(_a=_amounts(sel, currency), weekday=sel["date"].dt.weekday)
+           .groupby("weekday")["_a"].agg(count="count", amount="sum", mean="mean")
+           .reindex(range(7)))
+    out["count"] = out["count"].fillna(0).astype(int)
+    out["amount"] = out["amount"].fillna(0.0)
+    total = out["amount"].sum()
+    out["share"] = out["amount"] / total if total else 0.0
+    out["day"] = WEEKDAYS_UA
+    return out.rename_axis("weekday").reset_index()
