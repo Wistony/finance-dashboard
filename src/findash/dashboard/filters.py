@@ -31,17 +31,23 @@ class Filters:
     currency: str
     exclude_one_offs: bool
     last_date: pd.Timestamp | None = None  # the last date in the data (marks an unfinished period)
+    first_date: pd.Timestamp | None = None  # the first date in the data (no averages over empty months)
 
     @classmethod
     def from_store(cls, store: dict) -> Filters:
         return cls(pd.Timestamp(store["start"]), pd.Timestamp(store["end"]),
                    tuple(store.get("categories") or ()), tuple(store.get("wallets") or ()),
                    store.get("currency", "uah"), bool(store.get("exclude_one_offs")),
-                   pd.Timestamp(store["last_date"]) if store.get("last_date") else None)
+                   pd.Timestamp(store["last_date"]) if store.get("last_date") else None,
+                   pd.Timestamp(store["first_date"]) if store.get("first_date") else None)
 
     def rows(self, tx: pd.DataFrame) -> pd.DataFrame:
         """Income and expense rows for the selected period, categories, wallets and one-off switch."""
         return filter_tx(tx, self.start, self.end, self.categories, self.wallets, self.exclude_one_offs)
+
+    def data_start(self) -> pd.Timestamp:
+        """The start of the period, or the first date in the data if the period starts earlier."""
+        return max(self.start, self.first_date) if self.first_date is not None else self.start
 
     def shown_end(self) -> pd.Timestamp:
         """The end of the period, or the last date in the data if the period is not over yet."""
@@ -61,9 +67,10 @@ class Filters:
 
 
 def period_months(f: Filters, last_date: pd.Timestamp | None) -> list[pd.Timestamp]:
-    """Calendar months of the period up to the last date in the data (the first one may be cut)."""
+    """Calendar months of the period that the data covers (the first and the last may be cut)."""
+    start = f.data_start()
     end = min(f.end, last_date) if last_date is not None else f.end
-    return list(pd.date_range(f.start.replace(day=1), end, freq="MS")) if end >= f.start else []
+    return list(pd.date_range(start.replace(day=1), end, freq="MS")) if end >= start else []
 
 
 def resolve_period(preset: str, last_date: pd.Timestamp, first_date: pd.Timestamp,

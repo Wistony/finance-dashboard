@@ -105,7 +105,8 @@ python -m pytest
 
 - Глобальні фільтри - `Input("filters", "data")`. Перетвори на об'єкт: `f = Filters.from_store(store)` (`dashboard/filters.py`).
   Поля: `start`, `end` (дати за Києвом, цілі місяці для пресетів), `categories`, `wallets` (порожньо = усі),
-  `currency` (`"uah"` або `"usd"`), `exclude_one_offs`, `last_date` - остання дата в даних (щоб позначити неповний місяць).
+  `currency` (`"uah"` або `"usd"`), `exclude_one_offs`, `first_date` і `last_date` - перша й остання дати в даних (щоб позначити неповний місяць і не рахувати
+  середнє за місяці до початку даних; `f.data_start()`, `f.shown_end()`).
 - Рядки: `f.rows(data.transactions)` - доходи й витрати за фільтрами, перекази вже виключені;
   `f.previous_rows(...)` - той самий вибір за попередній період такої ж довжини.
   Якщо поточний період ще не завершився, порівнюй з `metrics.comparable_period` (попередній період, обрізаний до тієї ж
