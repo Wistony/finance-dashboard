@@ -15,3 +15,6 @@
 .drill-reset { font-size: .85rem; padding: 0; color: var(--expense); text-decoration: none; }
 .drill-reset:hover { color: var(--text); text-decoration: underline; }
 .drill-sort-label { font-size: .85rem; color: var(--text-2); }
+/* Plotly's automargin leaves a few px too little for long category labels
+   ("10.12.2026 · Entertainment & Chill"), so their first letters were cut off. */
+#expenses-by-category .main-svg, #expenses-change .main-svg, #expenses-top .main-svg { overflow: visible; }
