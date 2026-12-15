@@ -109,7 +109,9 @@ python -m pytest
 - Рядки: `f.rows(data.transactions)` - доходи й витрати за фільтрами, перекази вже виключені;
   `f.previous_rows(...)` - той самий вибір за попередній період такої ж довжини.
 - Розрахунки - лише з `findash.metrics` (`totals`, `monthly`, `by_category`, `category_change`, `category_month`, `yearly_summary`),
-  щоб усі сторінки рахували однаково. Суми додатні, колонка суми - `amount_uah` або `amount_usd`.
+  щоб усі сторінки рахували однаково.
+  Розрахунки однієї сторінки, яких більше ніде немає, - в окремому модулі (напр. `findash.dynamics` для "Динаміки"),
+  побудованому на `findash.metrics`. Суми додатні, колонка суми - `amount_uah` або `amount_usd`.
 - Формат чисел - `dashboard/fmt.py` (`money`, `percent`, `currency_label`).
 
 Сторінка не змінює глобальні фільтри і не читає файли напряму.
