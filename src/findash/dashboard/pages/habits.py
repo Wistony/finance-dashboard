@@ -276,6 +276,13 @@ def _change_text(now: float | None, before: float | None, currency: str | None) 
     return [html.Span(arrow + percent(diff, signed=True), className="habits-delta"), f" проти {shown} раніше"]
 
 
+def _why_labels(count_effect: float, check_effect: float) -> tuple[str, str]:
+    """Short sign-aware labels for the two parts of the spending change."""
+    count = "Покупок менше" if count_effect < 0 else "Покупок більше" if count_effect > 0 else "Покупок стільки ж"
+    check = "Чек нижчий" if check_effect < 0 else "Чек вищий" if check_effect > 0 else "Чек той самий"
+    return count, check
+
+
 def kpi_tiles(now: h.CheckStats, before: h.CheckStats | None, dec: h.Decomposition | None,
               currency: str) -> html.Div:
     b = before if before is not None and before.count else None
@@ -290,9 +297,10 @@ def kpi_tiles(now: h.CheckStats, before: h.CheckStats | None, dec: h.Decompositi
     if dec is not None and b and dec.count_effect is not None:
         def signed(v):
             return signed_money(v, currency, compact=True)
+        count_label, check_label = _why_labels(dec.count_effect, dec.check_effect)
         tiles.append(_tile("Чому змінились витрати", signed(dec.change),
-                           [f"більше чи менше покупок: {signed(dec.count_effect)}", html.Br(),
-                            f"дорожчий чи дешевший чек: {signed(dec.check_effect)}"],
+                           [f"{count_label}: {signed(dec.count_effect)}", html.Br(),
+                            f"{check_label}: {signed(dec.check_effect)}"],
                            "habits-kpi-why"))
     else:
         tiles.append(_tile("Чому змінились витрати", "-", "За попередній період даних немає", "habits-kpi-why"))

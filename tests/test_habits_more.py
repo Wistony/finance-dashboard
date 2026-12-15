@@ -102,3 +102,12 @@ def test_part_two_views_render(data):
     page.exchanges_view(h.exchange_summary(data.exchanges, data.transactions, "2024-03-01", "2024-03-31"), "uah")
     assert page.charity_figure(h.charity_by_period(rows(data), "uah", "M"), "uah").data
     assert page._rate(-0.0142) == "-1,42%"
+
+
+@pytest.mark.parametrize("count, check, expected", [
+    (-10.0, 5.0, ("Покупок менше", "Чек вищий")),
+    (10.0, -5.0, ("Покупок більше", "Чек нижчий")),
+    (0.0, 0.0, ("Покупок стільки ж", "Чек той самий")),
+])
+def test_why_labels_follow_sign(count, check, expected):
+    assert page._why_labels(count, check) == expected
