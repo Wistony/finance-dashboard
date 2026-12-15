@@ -84,3 +84,11 @@ def test_overview_economy_card_links_to_tab():
     text = _text(overview.economy_card(_res(), "uah"))
     assert "/savings" in text and "Fun" in text
     assert overview.economy_card(_res("2024-12-01", "2024-12-31"), "uah") is None
+
+
+def test_overview_economy_card_names_the_baseline():
+    from findash.dashboard.pages import overview
+
+    assert "рік тому" in _text(overview.economy_card(_res(), "uah"))
+    long = _res("2023-01-01", "2024-12-31")
+    assert overview.baseline_text(long).startswith("попереднім періодом такої ж довжини (01.01.2021")

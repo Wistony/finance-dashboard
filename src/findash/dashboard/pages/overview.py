@@ -25,7 +25,7 @@ from ...metrics import (
     monthly,
     totals,
 )
-from ...savings import Savings, savings
+from ...savings import Savings, is_year_earlier, savings
 from .. import fmt
 from ..fmt import month_label
 from ..filters import Filters
@@ -527,6 +527,13 @@ def render(store: dict | None, tx: pd.DataFrame):
             top_categories_view(top, f.currency, c.previous_rows is not None))
 
 
+def baseline_text(res: Savings) -> str:
+    """What the savings are compared with: a year earlier, or the period of equal length right before."""
+    b_start, b_end = res.baseline
+    kind = "тим самим періодом рік тому" if is_year_earlier(res) else "попереднім періодом такої ж довжини"
+    return f"{kind} ({b_start:%d.%m.%Y} - {b_end:%d.%m.%Y})"
+
+
 def economy_card(res: Savings, currency: str):
     """One line about the "Де зекономити" tab: total possible saving and the biggest items."""
     if not res.comparable or not res.recommendations:
@@ -537,7 +544,7 @@ def economy_card(res: Savings, currency: str):
         html.Div(className="overview-economy-main", children=[
             html.Span("Де можна зекономити", className="overview-economy-title"),
             html.Span(f"до {fmt.money(res.total, currency)}/міс", className="overview-economy-value"),
-            html.Span(f"{n} рекомендацій, найбільше: {top}. Порівняння з тим самим періодом рік тому, "
+            html.Span(f"{n} рекомендацій, найбільше: {top}. Порівняння з {baseline_text(res)}, "
                       "без разових витрат.", className="overview-caption"),
         ]),
         dcc.Link("Детальніше →", href="/savings", className="overview-economy-link"),
