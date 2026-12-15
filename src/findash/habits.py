@@ -9,10 +9,11 @@ total divided by the number of transactions.
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass
 
 import pandas as pd
+
+from .merchants import PEOPLE_KEY, display_name, merchant_key
 
 WEEKDAYS_UA = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Нд"]
 
@@ -194,26 +195,6 @@ def by_weekday(rows: pd.DataFrame, currency: str, category: str | None = None) -
 # ---------- merchants (Mono statements) ----------
 
 PEOPLE = "Перекази людям"
-_PERSON = re.compile(r"[A-ZА-ЯІЇЄҐ][a-zа-яіїєґ'’-]+ [A-ZА-ЯІЇЄҐ]\.")   # "Name S." as the bank shows a person
-
-
-def merchant_key(name: str) -> str:
-    """Spelling-insensitive key: "Equador Coffee", "equadorcoffee" and "EQUADOR-COFFEE 2" are one shop.
-
-    Payments to people (a card number like "5168****1234" or a name like "Name S.") share one key.
-    """
-    text = str(name).strip()
-    if re.search(r"\d{4}\*+\d{4}", text) or re.fullmatch(r"[\d*\s]+", text) or _PERSON.fullmatch(text):
-        return "people"
-    return re.sub(r"[^a-zа-яіїєґ]", "", text.lower()) or text
-
-
-def _display_name(variants: pd.Series) -> str:
-    """The most common spelling, without phone or shop numbers."""
-    name = variants.value_counts().index[0]
-    clean = re.sub(r"\s*\+?\d[\d\s-]{2,}\d", "", name)          # phone numbers
-    clean = re.sub(r"[\s_#№-]+\d+$", "", clean).strip(" -_,")       # shop number at the end
-    return clean or name
 
 
 def top_merchants(rows: pd.DataFrame, currency: str, n: int = 12, category: str | None = None) -> pd.DataFrame:
@@ -223,11 +204,13 @@ def top_merchants(rows: pd.DataFrame, currency: str, n: int = 12, category: str 
     cols = ["merchant", "count", "amount", "mean", "category", "share"]
     if sel.empty:
         return pd.DataFrame(columns=cols)
-    sel = sel.assign(_a=_amounts(sel, currency), _k=sel["merchant"].map(merchant_key))
+    # merchant_name: the bank merchant joined with its aliases (merchant_aliases.csv)
+    names = sel["merchant_name"].fillna(sel["merchant"]) if "merchant_name" in sel else sel["merchant"]
+    sel = sel.assign(_a=_amounts(sel, currency), _n=names, _k=names.map(merchant_key))
     grp = sel.groupby("_k")
     out = grp["_a"].agg(count="count", amount="sum", mean="mean")
-    out["merchant"] = grp["merchant"].agg(_display_name)
-    out.loc[out.index == "people", "merchant"] = PEOPLE
+    out["merchant"] = grp["_n"].agg(display_name)
+    out.loc[out.index == PEOPLE_KEY, "merchant"] = PEOPLE
     out["category"] = grp["category"].agg(lambda c: c.value_counts().index[0])
     out["share"] = out["amount"] / out["amount"].sum()
     return out.sort_values("amount", ascending=False).head(n)[cols].reset_index(drop=True)

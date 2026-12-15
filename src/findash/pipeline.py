@@ -15,6 +15,7 @@ import pandas as pd
 from .autolabel import OVERRIDE_COLUMNS, RULE_COLUMNS, apply_overrides, apply_rules, read_csv_optional
 from .config import Settings, load_settings
 from .loading import clean_transactions, explode_labels, read_spendee
+from .merchants import ALIAS_COLUMNS, apply_aliases
 from .mono import attach_merchants, read_mono_statements
 from .quality import QualityReport
 from .rates import convert, lookup_rates, read_rates
@@ -64,6 +65,8 @@ def build(settings: Settings | None = None) -> Dataset:
             raise FileNotFoundError(
                 f"Немає довідника {ref / name}. Скопіюй шаблон з config/examples і заповни його.")
     wallets = read_wallets(ref / "wallets.csv", tx, report)
+    aliases = read_csv_optional(ref / "merchant_aliases.csv", ALIAS_COLUMNS, report)
+    tx = apply_aliases(tx, aliases, report)
     tx = tx.merge(wallets[["wallet", "role"]].rename(columns={"role": "wallet_role"}), on="wallet", how="left")
     roles = dict(zip(wallets["wallet"], wallets["role"]))
     tx["is_loan"] = tx["is_transfer"] & (
