@@ -17,7 +17,7 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 from dash import Input, Output, State, ctx, dcc, html, no_update
 
-from ...metrics import by_category, category_change, category_month, previous_period, totals
+from ...metrics import by_category, category_change, category_month, totals
 from ..components import GAP, GRAPH_CONFIG, bar_label_font, card, empty_figure, kpi_tile, layout_base
 from ..filters import Filters, _segmented, period_months
 from ..fmt import money, month_label_short, percent
@@ -255,16 +255,25 @@ def transactions_table(rows: pd.DataFrame, currency: str, sort: str = "date") ->
 
 # ---------- KPI tiles ----------
 
-def kpi_tiles(rows: pd.DataFrame, prev: pd.DataFrame, f: Filters, last_date: pd.Timestamp | None) -> dbc.Row:
+def comparison_text(f: Filters) -> str:
+    """Which two periods are compared, e.g. "01.01-14.12.2026 з 01.01-14.12.2025"."""
+    p_start, p_end = f.previous_period()
+    return f"{f.start:%d.%m.%Y} - {f.shown_end():%d.%m.%Y} з {p_start:%d.%m.%Y} - {p_end:%d.%m.%Y}"
+
+
+def kpi_tiles(rows: pd.DataFrame, prev: pd.DataFrame | None, f: Filters,
+              last_date: pd.Timestamp | None) -> dbc.Row:
     cur = f.currency
     now = totals(rows, cur).expense
-    before = totals(prev, cur).expense
+    before = totals(prev, cur).expense if prev is not None else 0.0
     if before:
         diff = (now - before) / before
         word = "більше" if diff > 0 else "менше"
+        p_start, p_end = f.previous_period()
         cmp = html.Span([html.Span("▲ " if diff > 0 else "▼ ", className="expenses-up" if diff > 0
                                    else "expenses-down"),
-                         f"на {percent(abs(diff))} {word}, ніж за попередній період ({money(before, cur)})"])
+                         f"на {percent(abs(diff))} {word}, ніж за {p_start:%d.%m.%Y} - {p_end:%d.%m.%Y} "
+                         f"({money(before, cur)})"])
     else:
         cmp = "За попередній період даних немає"
     n_months = months_in_period(f, last_date)
@@ -343,12 +352,13 @@ def register(app, data):
         last = f.last_date
         rows, prev = f.rows(tx), f.previous_rows(tx)
         cats = by_category(rows, f.currency)
-        if prev[prev["kind"] == "expense"].empty:
+        if prev is None or prev[prev["kind"] == "expense"].empty:
             change_fig, caption = empty_figure("За попередній період даних немає"), ""
         else:
-            p_start, p_end = previous_period(f.start, f.end)
             change_fig = change_bars(category_change(rows, prev, f.currency), f.currency)
-            caption = (f"Попередній період: {p_start:%d.%m.%Y} - {p_end:%d.%m.%Y}. "
+            same_days = (" Поточний період ще триває, тому попередній узято по той самий день."
+                         if f.last_date is not None and f.last_date < f.end else "")
+            caption = (f"Порівняння: {comparison_text(f)}.{same_days} "
                        f"Праворуч - витратили більше, ліворуч - менше. Топ-{TOP_CHANGES} за розміром зміни.")
         matrix = category_month(rows, f.currency)
         partial = last.replace(day=1) if last is not None and f.end > last else None
