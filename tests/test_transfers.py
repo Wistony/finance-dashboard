@@ -1,8 +1,7 @@
 import pandas as pd
-import pytest
 
 from findash.quality import QualityReport
-from findash.transfers import exchange_costs, pair_transfers
+from findash.transfers import pair_transfers
 
 
 def _tx(rows):
@@ -43,11 +42,11 @@ def test_too_far_apart_is_not_paired():
     assert pair_transfers(df, QualityReport())["transfer_pair"].isna().all()
 
 
-def test_exchange_cost():
+def test_cross_currency_exchange_is_paired():
     df = _tx([
         ("a", "2024-01-01T10:00:00Z", "Card", "Outgoing Transfer", -4000.0, "UAH", -4000.0),
         ("b", "2024-01-01T10:00:30Z", "Savings", "Incoming Transfer", 98.0, "USD", 3920.0),
     ])
     out = pair_transfers(df, QualityReport())
-    ex = exchange_costs(out).iloc[0]
-    assert ex["result_uah"] == pytest.approx(-80.0)
+    assert out["transfer_pair"].notna().all()
+    assert out["transfer_pair"].nunique() == 1

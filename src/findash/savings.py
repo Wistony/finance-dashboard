@@ -2,7 +2,7 @@
 
 The input is the income/expense rows of the whole history with the category and wallet
 filters applied (the function cuts the periods itself), the selected period, the label tables
-from ``Dataset`` and the currency exchanges. Amounts are positive, ``currency`` is "uah" or "usd".
+from ``Dataset``. Amounts are positive, ``currency`` is "uah" or "usd".
 
 Rules (kept simple and honest):
 
@@ -60,9 +60,9 @@ class Level:
 
 @dataclass
 class Recommendation:
-    kind: str                       # "growth", "overlap", "new", "context", "exchange"
+    kind: str                       # "growth", "overlap", "new", "context"
     item: str                       # category or label name
-    level: str                      # "category", "label", "subscription", "exchange"
+    level: str                      # "category", "label", "subscription"
     category: str | None
     now: Level | None = None
     before: Level | None = None
@@ -88,7 +88,7 @@ class Recommendation:
 @dataclass
 class Savings:
     recommendations: list[Recommendation]   # with a saving estimate, largest first
-    notes: list[Recommendation]             # new spending, context, exchanges: facts without an estimate
+    notes: list[Recommendation]             # new spending, context: facts without an estimate
     total: float                            # sum of the estimates, per month
     months_now: float
     months_before: float
@@ -262,24 +262,8 @@ def new_subscriptions(now: pd.DataFrame, before: pd.DataFrame, labels: pd.DataFr
     return out
 
 
-def exchange_losses(exchanges: pd.DataFrame, start, end, currency: str, months: float,
-                    wallets=()) -> Recommendation | None:
-    """Exchanges between own wallets in the period: result vs the NBU rate (negative = lost)."""
-    if exchanges is None or exchanges.empty or months <= 0:
-        return None
-    ex = exchanges[(exchanges["date"] >= pd.Timestamp(start)) & (exchanges["date"] <= pd.Timestamp(end))]
-    if wallets:
-        ex = ex[ex["from_wallet"].isin(wallets) | ex["to_wallet"].isin(wallets)]
-    if ex.empty:
-        return None
-    result = float(ex[f"result_{currency}"].sum())
-    return Recommendation(kind="exchange", item="Обмін валют", level="exchange", category=None,
-                          details={"result": result, "per_month": result / months, "count": len(ex)})
-
-
 def savings(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
-            currency: str, start, end, first_date, last_date, exchanges: pd.DataFrame | None = None,
-            wallets=()) -> Savings:
+            currency: str, start, end, first_date, last_date) -> Savings:
     """Everything the page shows. See the module docstring for the rules."""
     start, end = pd.Timestamp(start), pd.Timestamp(end)
     p_start, p_end = baseline_period(start, end)
@@ -351,9 +335,6 @@ def savings(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
     overlaps = subscription_overlaps(now, labels, dictionary, currency, until, _expenses(rows))
     recs += overlaps
     notes = [n for n in notes if not (n.level == "subscription" and n.item in {o.item for o in overlaps})]
-    ex = exchange_losses(exchanges, start, end, currency, m_now, wallets)
-    if ex is not None and ex.details["result"] < 0:
-        notes.append(ex)
 
     recs.sort(key=lambda r: r.saving or 0.0, reverse=True)
     total = float(sum(r.saving or 0.0 for r in recs))

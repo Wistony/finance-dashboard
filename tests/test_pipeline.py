@@ -49,9 +49,8 @@ def test_transfers_paired_including_exchange(data):
     tx = data.transactions
     assert tx.loc[tx["is_transfer"], "transfer_pair"].notna().all()
     assert not data.report.by_code("unpaired_transfer")
-    ex = data.exchanges.iloc[0]
-    assert ex["sent_currency"] == "UAH" and ex["received_currency"] == "USD"
-    assert ex["result_uah"] == pytest.approx(9.8 * 40 - 400)  # 8 UAH lost on the exchange
+    pairs = tx[tx["is_transfer"]].groupby("transfer_pair")["currency"].nunique()
+    assert (pairs > 1).any()  # the UAH -> USD exchange is paired too
 
 
 def test_transfers_are_not_income_or_expense(data):

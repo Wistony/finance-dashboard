@@ -4,7 +4,7 @@ Blocks, top to bottom:
 - KPI tiles: possible saving per month (and per year), number of recommendations, average monthly expenses.
 - Recommendations, largest saving first: what grew, by how much, more purchases vs pricier purchases,
   what grew inside, and a small "before / now" bar pair. Subscription duplicates go here too.
-- Facts without an estimate: new spending, rent and utilities, new subscriptions, exchange losses.
+- Facts without an estimate: new spending, rent and utilities, new subscriptions.
 - How it is counted.
 
 Calculations live in ``findash.savings``. The period, categories, wallets and currency filters apply.
@@ -133,13 +133,6 @@ def recommendations(res: Savings, currency: str) -> html.Div:
 # ---------- facts without an estimate ----------
 
 def _fact_row(rec, currency: str) -> html.Tr:
-    if rec.kind == "exchange":
-        d = rec.details
-        what = f"Обмін між власними гаманцями: {d['count']} разів"
-        value = f"{money(d['result'], currency)} ({_per_month(d['per_month'], currency)})"
-        note = "Втрати порівняно з курсом НБУ. Сума невелика, тож це довідка, а не порада."
-        return html.Tr([html.Td("Обмін валют", className="savings-fact-name"), html.Td(what),
-                        html.Td(value, className="text-end text-nowrap"), html.Td(note, className="text-muted")])
     if rec.level == "subscription":
         d = rec.details
         what = f"Нова підписка, перший платіж {d['first']:%d.%m.%Y}"
@@ -208,8 +201,7 @@ def compute(data, f: Filters, last_date: pd.Timestamp | None) -> Savings:
     tx = data.transactions
     rows = filter_tx(tx, None, None, f.categories, f.wallets, exclude_one_offs=True)
     return savings(rows, data.labels, data.label_dictionary, f.currency, f.start, f.end,
-                   tx["date"].min(), last_date if last_date is not None else tx["date"].max(),
-                   data.exchanges, f.wallets)
+                   tx["date"].min(), last_date if last_date is not None else tx["date"].max())
 
 
 def register(app, data):

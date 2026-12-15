@@ -27,16 +27,13 @@
 .theme-clean .habits-kpi { background: var(--surface); border-radius: var(--radius); box-shadow: var(--card-shadow);
                            padding: 1.1rem 1.25rem; }
 
-/* tables: merchants, exchanges */
+/* tables: merchants */
 .habits-table { font-size: .85rem; font-variant-numeric: tabular-nums; }
 .habits-table th { font-weight: 600; color: var(--text-2); font-size: .8rem; background: none; }
 .habits-table td, .habits-table th { background: none; }
 .habits-merchant { font-weight: 500; max-width: 14rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .habits-share-track { width: 3.5rem; height: 6px; background: var(--surface-2); margin-top: .45rem; }
 .habits-share-bar { height: 6px; background: var(--expense); }
-.habits-total td { font-weight: 600; border-top: 1px solid var(--text-2); }
-.app .habits-table td.habits-loss { color: var(--bad); }
-.app .habits-table td.habits-gain { color: var(--good); }
 .habits-notes > div { margin-top: .35rem; }
 .habits-card { min-width: 0; }
 .habits-table-wrap { overflow-x: auto; }

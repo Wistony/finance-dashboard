@@ -19,7 +19,7 @@ from .mono import attach_merchants, read_mono_statements
 from .quality import QualityReport
 from .rates import convert, lookup_rates, read_rates
 from .reference import mark_one_offs, read_labels, read_one_offs, read_wallets
-from .transfers import exchange_costs, pair_transfers
+from .transfers import pair_transfers
 
 
 @dataclass
@@ -29,7 +29,6 @@ class Dataset:
     label_dictionary: pd.DataFrame
     wallets: pd.DataFrame
     one_off_rules: list[dict]
-    exchanges: pd.DataFrame      # currency exchanges between own wallets and their cost vs NBU
     report: QualityReport
     # Mono card statement lines (bank_time, date, merchant, mcc, bank_amount, cashback, usd_rate,
     # cashback_usd); empty without statements
@@ -87,7 +86,7 @@ def build(settings: Settings | None = None) -> Dataset:
         "Гаманців": tx["wallet"].nunique(),
         **report.stats,
     }
-    return Dataset(tx, labels, label_dictionary, wallets, rules, exchange_costs(tx), report, statements)
+    return Dataset(tx, labels, label_dictionary, wallets, rules, report, statements)
 
 
 def save_cache(data: Dataset, settings: Settings | None = None) -> None:
@@ -95,5 +94,4 @@ def save_cache(data: Dataset, settings: Settings | None = None) -> None:
     settings.cache_dir.mkdir(parents=True, exist_ok=True)
     data.transactions.to_parquet(settings.cache_dir / "transactions.parquet", index=False)
     data.labels.to_parquet(settings.cache_dir / "transaction_labels.parquet", index=False)
-    data.exchanges.to_parquet(settings.cache_dir / "exchanges.parquet", index=False)
     (settings.cache_dir / "quality_report.txt").write_text(data.report.to_text(max_details=1000), encoding="utf-8")
