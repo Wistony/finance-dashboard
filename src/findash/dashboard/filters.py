@@ -72,6 +72,20 @@ DROPDOWN_LABELS = {"select_all": "Вибрати всі", "deselect_all": "Зн�
                    "selected_count": "вибрано: {num_selected}"}
 
 
+def selection(value, everything) -> list:
+    """What the multi-select means for filtering: all ticked (or none) -> no filter -> []."""
+    chosen = list(value or [])
+    if not chosen or set(everything) <= set(chosen):
+        return []
+    return chosen
+
+
+def select_labels(value, everything, all_text: str, some_text: str) -> dict:
+    """Dropdown labels: "Усі категорії" when every box is ticked, otherwise "Категорії: 3"."""
+    all_ticked = not selection(value, everything)
+    return {**DROPDOWN_LABELS, "selected_count": all_text if all_ticked else f"{some_text}: {{num_selected}}"}
+
+
 def _segmented(id_: str, options: list[dict], value: str, class_name: str = "") -> dbc.RadioItems:
     """Radio buttons drawn as one segmented control (keyboard and screen readers still see radios)."""
     return dbc.RadioItems(id=id_, options=options, value=value, inline=True,
@@ -99,11 +113,13 @@ def filter_bar(tx: pd.DataFrame, one_off_names: list[str]) -> html.Div:
         ]),
         html.Div(className="filter-row", children=[
             html.Div(className="filter-select", children=dcc.Dropdown(
-                id="f-categories", options=categories, multi=True, placeholder="Усі категорії",
-                labels=DROPDOWN_LABELS, maxHeight=360)),
+                id="f-categories", options=categories, value=categories, multi=True, className="select-all",
+                placeholder="Усі категорії", maxHeight=360,
+                labels=select_labels(categories, categories, "Усі категорії", "Категорії"))),
             html.Div(className="filter-select", children=dcc.Dropdown(
-                id="f-wallets", options=wallets, multi=True, placeholder="Усі гаманці",
-                labels=DROPDOWN_LABELS, maxHeight=360)),
+                id="f-wallets", options=wallets, value=wallets, multi=True, className="select-all",
+                placeholder="Усі гаманці", maxHeight=360,
+                labels=select_labels(wallets, wallets, "Усі гаманці", "Гаманці"))),
             # The list of one-offs is shown right next to the toggle, never hidden.
             html.Div(className="filter-oneoff", children=[
                 html.Span(f"Разові витрати ({len(one_off_names)})", className="filter-oneoff-title"),

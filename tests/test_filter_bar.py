@@ -45,3 +45,21 @@ def test_one_off_list_is_visible_next_to_switch(tmp_path, basic_rates):
     assert switch.value == "include"
     text = str(bar.to_plotly_json())
     assert "Разові витрати (2)" in text and "Item A, Item B" in text
+
+
+def test_all_ticked_or_none_means_no_filter():
+    from findash.dashboard.filters import selection
+    everything = ["A", "B", "C"]
+    assert selection(["A", "B", "C"], everything) == []
+    assert selection([], everything) == []
+    assert selection(None, everything) == []
+    assert selection(["B"], everything) == ["B"]
+
+
+def test_dropdowns_start_with_every_box_ticked(tmp_path, basic_rates):
+    from findash.dashboard.filters import select_labels
+    ids = _ids(_bar(tmp_path, basic_rates))
+    cats = ids["f-categories"]
+    assert cats.value == cats.options and "select-all" in cats.className
+    assert select_labels(["A", "B"], ["A", "B"], "Усі", "Кат")["selected_count"] == "Усі"
+    assert select_labels(["A"], ["A", "B"], "Усі", "Кат")["selected_count"] == "Кат: {num_selected}"

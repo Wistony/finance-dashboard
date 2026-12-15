@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import dash_bootstrap_components as dbc
 import pandas as pd
-from dash import Dash, Input, Output, State, dcc, html
+from dash import Dash, Input, Output, State, dcc, html, no_update
 
 from ..pipeline import Dataset
-from .filters import _segmented, filter_bar, resolve_period
+from .filters import _segmented, filter_bar, resolve_period, select_labels, selection
 from .pages import PAGES
 from .theme import DEFAULT_THEME, THEME_LABELS, get_theme
 
@@ -60,6 +60,27 @@ def create_app(data: Dataset) -> Dash:
                                                  html.Div(id="page", className="page")]),
     ])
 
+    all_categories = sorted(tx.loc[tx["kind"].isin(["income", "expense"]), "category"].dropna().unique())
+    all_wallets = sorted(tx["wallet"].unique())
+
+    def _select_state(value, everything, all_text, some_text):
+        """Untick everything (or press x) -> back to all ticked; style the trigger for "all"."""
+        if not value:
+            return everything, select_labels(everything, everything, all_text, some_text), "select-all"
+        all_ticked = not selection(value, everything)
+        return (no_update, select_labels(value, everything, all_text, some_text),
+                "select-all" if all_ticked else "")
+
+    @app.callback(Output("f-categories", "value"), Output("f-categories", "labels"),
+                  Output("f-categories", "className"), Input("f-categories", "value"))
+    def categories_state(value):
+        return _select_state(value, all_categories, "Усі категорії", "Категорії")
+
+    @app.callback(Output("f-wallets", "value"), Output("f-wallets", "labels"),
+                  Output("f-wallets", "className"), Input("f-wallets", "value"))
+    def wallets_state(value):
+        return _select_state(value, all_wallets, "Усі гаманці", "Гаманці")
+
     @app.callback(Output("app-root", "className"), Output("app-root", "style"), Input("f-theme", "value"))
     def apply_theme(name):
         theme = get_theme(name)
@@ -90,8 +111,8 @@ def create_app(data: Dataset) -> Dash:
                   Input("f-currency", "value"), Input("f-one-offs", "value"), Input("f-theme", "value"))
     def collect_filters(preset, d_start, d_end, categories, wallets, currency, one_offs, theme):
         start, end = resolve_period("custom" if d_start and d_end else preset, last, first, d_start, d_end)
-        return {"start": start.isoformat(), "end": end.isoformat(), "categories": categories or [],
-                "wallets": wallets or [], "currency": currency, "exclude_one_offs": one_offs == "exclude",
+        return {"start": start.isoformat(), "end": end.isoformat(), "categories": selection(categories, all_categories),
+                "wallets": selection(wallets, all_wallets), "currency": currency, "exclude_one_offs": one_offs == "exclude",
                 "last_date": pd.Timestamp(last).isoformat(), "theme": theme or DEFAULT_THEME}
 
     @app.callback(Output("page", "children"), Input("url", "pathname"))
