@@ -147,3 +147,10 @@ def test_unfinished_period_is_compared_up_to_the_same_day(tmp_path):
     assert expenses.comparison_text(f) == "01.03.2024 - 15.03.2024 з 01.02.2024 - 15.02.2024"
     early = Filters.from_store({"start": "2020-01-01", "end": "2020-01-31", "currency": "uah"})
     assert early.previous_rows(tx) is None
+
+
+def test_average_counts_only_months_with_data():
+    f = Filters.from_store({"start": "2024-01-01", "end": "2024-12-31", "currency": "uah",
+                            "first_date": "2024-09-01", "last_date": "2024-12-14"})
+    assert expenses.months_in_period(f, f.last_date) == 4
+    assert expenses.full_months(f, f.last_date) == list(pd.date_range("2024-09-01", "2024-11-01", freq="MS"))

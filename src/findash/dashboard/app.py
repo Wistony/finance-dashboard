@@ -113,7 +113,8 @@ def create_app(data: Dataset) -> Dash:
         start, end = resolve_period("custom" if d_start and d_end else preset, last, first, d_start, d_end)
         return {"start": start.isoformat(), "end": end.isoformat(), "categories": selection(categories, all_categories),
                 "wallets": selection(wallets, all_wallets), "currency": currency, "exclude_one_offs": one_offs == "exclude",
-                "last_date": pd.Timestamp(last).isoformat(), "theme": theme or DEFAULT_THEME}
+                "first_date": pd.Timestamp(first).isoformat(), "last_date": pd.Timestamp(last).isoformat(),
+                "theme": theme or DEFAULT_THEME}
 
     @app.callback(Output("page", "children"), Input("url", "pathname"))
     def route(path):

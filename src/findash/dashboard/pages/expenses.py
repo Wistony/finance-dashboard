@@ -90,10 +90,11 @@ def change_bars(change: pd.DataFrame, currency: str, top: int = TOP_CHANGES) -> 
 
 def full_months(f: Filters, last_date: pd.Timestamp | None) -> list[pd.Timestamp]:
     """Months wholly inside the period and the data (no cut first month, no unfinished last one)."""
+    start = f.data_start()
     end = min(f.end, last_date) if last_date is not None else f.end
     out = []
-    for m in pd.date_range(f.start.replace(day=1), end, freq="MS"):
-        if m >= f.start and m + pd.offsets.MonthEnd(0) <= end:
+    for m in pd.date_range(start.replace(day=1), end, freq="MS"):
+        if m >= start and m + pd.offsets.MonthEnd(0) <= end:
             out.append(m)
     return out
 
