@@ -128,15 +128,6 @@ def test_short_period_and_missing_baseline_are_not_compared():
     assert late.reason == "no_baseline" and late.recommendations == []
 
 
-def test_exchange_losses_are_a_note():
-    rows = _monthly(2023, "Food", 1000) + _monthly(2024, "Food", 1000)
-    ex = pd.DataFrame({"date": pd.to_datetime(["2024-03-01", "2023-03-01"]), "from_wallet": ["a", "a"],
-                       "to_wallet": ["b", "b"], "result_uah": [-120.0, -50.0], "result_usd": [-3.0, -1.0]})
-    res = _run(rows, exchanges=ex)
-    [note] = [n for n in res.notes if n.kind == "exchange"]
-    assert note.details["result"] == -120.0 and note.details["count"] == 1
-
-
 def test_payment_months_from_gaps_between_payments():
     from findash.savings import payment_months
     monthly = pd.to_datetime(["2024-01-11", "2024-02-11", "2024-03-12"])

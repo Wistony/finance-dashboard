@@ -585,7 +585,7 @@ def register(app, data):
         last = pd.Timestamp(store["last_date"]) if store.get("last_date") else tx["date"].max()
         rows = filter_tx(tx, None, None, f.categories, f.wallets, exclude_one_offs=True)
         res = savings(rows, data.labels, data.label_dictionary, f.currency, f.start, f.end,
-                      tx["date"].min(), last, data.exchanges, f.wallets)
+                      tx["date"].min(), last)
         return economy_card(res, f.currency)
 
     @app.callback(Output("overview-period", "children"), Output("overview-kpis", "children"),
