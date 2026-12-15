@@ -5,6 +5,10 @@ usually a few hours later than the bank time. A Spendee transaction is matched
 to the statement line with exactly the same UAH amount and the closest bank
 time inside a window (bank time from 72 hours before to 24 hours after the
 Spendee time). Each statement line is used at most once.
+
+Statements also keep the cashback Mono accrued per line ("Сума кешбеку (UAH)").
+It is information only and is never added to income: a cashback withdrawal that
+was recorded in Spendee is already income there.
 """
 
 from __future__ import annotations
@@ -21,13 +25,14 @@ COLUMNS = {
     "MCC": "mcc",
     "Сума в валюті картки (UAH)": "bank_amount",
 }
+CASHBACK_COLUMN = "Сума кешбеку (UAH)"  # optional: older statements may not have it
 WINDOW_BEFORE = pd.Timedelta(hours=72)
 WINDOW_AFTER = pd.Timedelta(hours=24)
 
 
 def read_mono_statements(folder: Path, timezone: str, report: QualityReport) -> pd.DataFrame:
     """Read every *.csv statement in the folder. Missing folder -> empty table."""
-    empty = pd.DataFrame(columns=list(COLUMNS.values()))
+    empty = pd.DataFrame(columns=[*COLUMNS.values(), "cashback"])
     files = sorted(Path(folder).glob("*.csv")) if Path(folder).is_dir() else []
     if not files:
         report.add(INFO, "no_mono_statements", f"Виписок Mono немає в {folder}: продавців не додано")
@@ -39,19 +44,21 @@ def read_mono_statements(folder: Path, timezone: str, report: QualityReport) -> 
         if missing:
             report.add(ERROR, "mono_columns", f"У виписці {path.name} немає колонок: {', '.join(missing)}")
             continue
-        frames.append(frame[list(COLUMNS)].rename(columns=COLUMNS).assign(file=path.name))
+        cashback = frame[CASHBACK_COLUMN] if CASHBACK_COLUMN in frame.columns else ""
+        frames.append(frame[list(COLUMNS)].rename(columns=COLUMNS).assign(cashback=cashback, file=path.name))
     if not frames:
         return empty
     st = pd.concat(frames, ignore_index=True)
     # Overlapping statements: a line already read from an earlier file is skipped.
     # Identical lines inside one file are kept (two equal payments can be real).
-    content = list(COLUMNS.values())
+    content = [*COLUMNS.values(), "cashback"]
     seen_in = st.groupby(content, sort=False)["file"].transform("first")
     st = st[st["file"] == seen_in].drop(columns="file")
     st["bank_time"] = pd.to_datetime(st["bank_time"], format="%d.%m.%Y %H:%M:%S", errors="coerce")
     st["bank_time"] = st["bank_time"].dt.tz_localize(timezone, ambiguous="NaT", nonexistent="NaT")
     st["bank_amount"] = pd.to_numeric(st["bank_amount"], errors="coerce")
     st["mcc"] = pd.to_numeric(st["mcc"], errors="coerce").astype("Int64")
+    st["cashback"] = pd.to_numeric(st["cashback"], errors="coerce")  # "—" (none) -> NaN
     bad = st["bank_time"].isna() | st["bank_amount"].isna()
     if bad.any():
         report.add(WARNING, "mono_bad_rows", f"У виписках Mono не прочитано {int(bad.sum())} рядків")
