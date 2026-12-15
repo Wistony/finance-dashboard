@@ -58,7 +58,7 @@ def category_bars(cats: pd.DataFrame, currency: str, selected: str | None = None
         text=labels, textposition="outside", cliponaxis=False, textfont=bar_label_font(),
         customdata=cats["category"], hovertext=hover, hoverinfo="text"))
     fig.update_layout(layout_base(height=max(220, 26 * len(cats) + 20), bargap=0.4,
-                                   margin=dict(l=8, r=110, t=4, b=4)))
+                                   margin=dict(l=8, r=140, t=4, b=4)))
     fig.update_xaxes(visible=False, range=[0, cats["amount"].max() * 1.02])
     _category_axis(fig)
     return fig
