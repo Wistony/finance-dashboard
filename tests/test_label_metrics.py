@@ -2,7 +2,7 @@
 
 import pandas as pd
 
-from findash.label_metrics import (coverage, coverage_by, group_categories, groups, labeled_expenses,
+from findash.label_metrics import (classify_gaps, coverage, coverage_by, group_categories, groups, labeled_expenses,
                                    subscription_gaps, subscription_matrix, subscriptions_by_year)
 
 
@@ -32,6 +32,7 @@ DICT = pd.DataFrame({
     "name": ["Sea 2024", "Sea 2024", "Music service", "Coffee", "Job"],
     "start_date": pd.to_datetime(["2024-01-06", "2024-01-06", None, None, None]),
     "end_date": pd.to_datetime(["2024-01-08", "2024-01-08", None, None, None]),
+    "days": pd.array([3, 3, None, None, None], dtype="Int64"),
 })
 
 
@@ -76,6 +77,11 @@ def test_trip_with_two_labels_counted_once():
     assert row["days"] == 3 and round(row["per_day"], 2) == round(500 / 3, 2)
 
 
+def test_no_days_no_cost_per_day():
+    trips = groups(_rows(), LABELS, DICT.assign(days=pd.array([None] * 5, dtype="Int64")), "uah", "trip")
+    assert pd.isna(trips.iloc[0]["days"]) and pd.isna(trips.iloc[0]["per_day"])
+
+
 def test_trip_amounts_in_usd():
     assert groups(_rows(), LABELS, DICT, "usd", "trip").iloc[0]["amount"] == 12.5
 
@@ -114,3 +120,35 @@ def test_subscription_matrix_uses_given_months():
 def test_subscriptions_by_year():
     out = subscriptions_by_year(_rows(), LABELS, DICT, "uah")
     assert out.loc["Music service", 2024] == 100.0
+
+
+def test_gap_without_similar_payment_is_a_pause_and_with_one_is_unlabeled():
+    months = list(pd.date_range("2024-02-01", "2024-04-01", freq="MS"))
+    rows = _rows()
+    gaps = pd.DataFrame({"name": ["Music service"], "month": [months[1]]})
+    out = classify_gaps(gaps, rows, LABELS, DICT)
+    assert out["status"].tolist() == ["pause"]          # nothing in Fun around 50 in March
+
+    extra = pd.DataFrame({"id": ["x", "y"], "date": pd.to_datetime(["2024-03-05", "2024-03-06"]),
+                          "kind": "expense", "category": ["Fun", "Food"], "amount_uah": [-51.0, -50.0]})
+    extra["month"] = extra["date"].dt.to_period("M").dt.to_timestamp()
+    extra["amount_usd"] = extra["amount_uah"] / 40
+    out = classify_gaps(gaps, pd.concat([rows, extra], ignore_index=True), LABELS, DICT)
+    assert out["status"].tolist() == ["unlabeled"]       # only the same category counts
+    assert out["amount_uah"].tolist() == [51.0] and out["date"].dt.day.tolist() == [5]
+
+
+def test_classify_no_gaps():
+    assert classify_gaps(pd.DataFrame(), _rows(), LABELS, DICT).empty
+
+
+def test_usual_amount_comes_from_neighbour_months():
+    """An old cheap price must not hide a payment near today's price."""
+    data = [("p1", "2023-01-05", -100.0), ("p2", "2024-02-05", -200.0), ("p3", "2024-04-05", -200.0),
+            ("u", "2024-03-05", -205.0)]
+    rows = pd.DataFrame(data, columns=["id", "date", "amount_uah"]).assign(kind="expense", category="Fun")
+    rows["date"] = pd.to_datetime(rows["date"])
+    rows["month"] = rows["date"].dt.to_period("M").dt.to_timestamp()
+    labels = pd.DataFrame({"id": ["p1", "p2", "p3"], "label": "Music"})
+    gaps = pd.DataFrame({"name": ["Music service"], "month": [pd.Timestamp("2024-03-01")]})
+    assert classify_gaps(gaps, rows, labels, DICT)["status"].tolist() == ["unlabeled"]
