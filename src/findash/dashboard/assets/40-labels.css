@@ -1,0 +1,29 @@
+/* Labels page ("labels-" ids and classes only). */
+.labels-card { height: 100%; }
+.labels-card-head h6 { font-size: 1.2rem; font-weight: 700; }
+.labels-card-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+                    margin-bottom: 0.5rem; flex-wrap: wrap; }
+.labels-table-wrap { overflow-x: auto; }
+.labels-table th { position: sticky; top: 0; background: var(--surface); font-weight: 600; color: var(--text-2);
+                   font-size: 0.8rem; white-space: nowrap; }
+.labels-table td { font-size: 0.85rem; vertical-align: middle; }
+.labels-table tfoot td { border-bottom: 0; border-top: 1px solid var(--text-2); }
+.labels-name { font-weight: 500; }
+.labels-partial { font-size: .72rem; color: var(--text-2); font-style: italic; font-weight: 400; }
+.labels-bar-cell { width: 22%; min-width: 7rem; }
+.labels-bar-track { height: .55rem; }
+.labels-bar { height: 100%; background: var(--expense); border-radius: 0 2px 2px 0; }
+.labels-comp { font-size: .8rem !important; }
+
+/* editorial: rules instead of boxes (same as other pages) */
+.theme-editorial .labels-card {
+  background: none; border: 0; border-top: 2px solid var(--text); border-radius: 0; padding: .9rem 0 .5rem; }
+.theme-editorial #labels-kpis > .row {
+  border-top: 2px solid var(--text); border-bottom: 1px solid var(--border); margin-left: 0; margin-right: 0; gap: 0; }
+.theme-editorial #labels-kpis > .row > * { padding: 0; }
+.theme-editorial #labels-kpis .row > :first-child .kpi-card { border-left: 0; padding-left: 0; }
+
+/* clean: white cards */
+.theme-clean .labels-card {
+  background: var(--surface); border: 0; border-radius: var(--radius); box-shadow: var(--card-shadow);
+  padding: 1.1rem 1.35rem .7rem; }

@@ -96,6 +96,13 @@ def test_subscription_matrix_and_gap():
     gaps = subscription_gaps(matrix)
     assert gaps["month"].dt.month.tolist() == [3]
     assert subscription_gaps(matrix, complete_until=pd.Timestamp("2024-03-01")).empty
+    assert subscription_gaps(matrix, max_run=0).empty  # a longer break is not a gap
+
+
+def test_gap_needs_paid_months_on_both_sides():
+    months = list(pd.date_range("2024-01-01", "2024-06-01", freq="MS"))
+    matrix = pd.DataFrame([[0, 5, 0, 0, 5, 0]], index=["S"], columns=months, dtype=float)
+    assert subscription_gaps(matrix)["month"].dt.month.tolist() == [3, 4]
 
 
 def test_subscription_matrix_uses_given_months():
