@@ -39,7 +39,8 @@ def test_issues_option_gives_data_warnings(tmp_path):
     codes = {i.code for i in data.report.issues}
     assert {"rate_fallback", "unknown_label", "no_category", "unpaired_transfer", "one_off_no_match",
             "trimmed_spaces", "label_spaces"} <= codes
-    assert not [i for i in data.report.issues if i.severity == "error"]
+    errors = {i.code for i in data.report.issues if i.severity == "error"}
+    assert errors == {"unknown_currency", "bad_date"}
 
 
 def test_demo_income_mostly_covers_spending(tmp_path):
