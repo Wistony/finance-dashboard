@@ -62,7 +62,9 @@ body { margin: 0; }
                     padding: .4rem .6rem .4rem 0; border-bottom: 1px solid var(--border); }
 .quality-table td { padding: .6rem .6rem .6rem 0; border-bottom: 1px solid var(--border); vertical-align: top; }
 .quality-table tr:last-child td { border-bottom: 0; }
-.quality-message { font-weight: 600; width: 45%; }
+.quality-message { width: 55%; }
+.quality-what { font-weight: 600; }
+.quality-hint { margin-top: .2rem; color: var(--text-2); }
 .quality-tag { display: inline-block; font-size: .7rem; font-weight: 600; padding: .1rem .4rem; white-space: nowrap;
                color: color-mix(in srgb, var(--warn) 70%, #000); background: color-mix(in srgb, var(--warn) 12%, var(--surface)); }
 .quality-tag-error { --warn: var(--bad); }

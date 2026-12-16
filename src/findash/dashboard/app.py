@@ -66,7 +66,10 @@ def _quality_window(data: Dataset) -> html.Div | None:
                   if errors else "Цифри пораховано, але з цими припущеннями."))
     rows = [html.Tr([
         html.Td(html.Span(_SEVERITY_LABELS[i.severity], className=f"quality-tag quality-tag-{i.severity}")),
-        html.Td(i.message, className="quality-message"),
+        html.Td(className="quality-message", children=[
+            html.Div(i.message, className="quality-what"),
+            html.Div(i.hint, className="quality-hint") if i.hint else None,
+        ]),
         html.Td(_detail_list(i.details)),
     ]) for i in issues]
     return html.Div(id="quality-window", className="quality-window d-none", children=[
@@ -76,7 +79,7 @@ def _quality_window(data: Dataset) -> html.Div | None:
             html.H3("Зауваження до даних", id="quality-title", className="quality-title"),
             html.Div(summary, className="quality-summary"),
             html.Div(className="quality-scroll", children=html.Table(className="quality-table", children=[
-                html.Thead(html.Tr([html.Th(""), html.Th("Що не так"), html.Th("Деталі")])),
+                html.Thead(html.Tr([html.Th(""), html.Th("Що сталося і що зробити"), html.Th("Деталі")])),
                 html.Tbody(rows),
             ])),
         ]),
