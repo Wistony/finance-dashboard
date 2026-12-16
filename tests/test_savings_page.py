@@ -58,12 +58,12 @@ def test_recommendations_show_growth_and_overlap():
     text = _text(page.recommendations(_res(), "uah"))
     assert "Fun" in text and "Було 100 грн/міс" in text
     assert "Stream: можливий дубль підписки" in text and "Pack" in text
-    assert "Utilities & Rent" not in text
+    assert "Utilities & Rent" in text   # rent and utilities follow the same rules as the rest
 
 
-def test_facts_show_rent_as_context():
+def test_facts_have_no_context_rows():
     text = _text(page.facts(_res(), "uah"))
-    assert "Utilities & Rent" in text and "рішення, а не звичка" in text
+    assert "Utilities & Rent" not in text and "рішення, а не звичка" not in text
 
 
 def test_kpi_total_matches_sum():
