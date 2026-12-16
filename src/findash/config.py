@@ -10,6 +10,9 @@ for tests and one-off runs:
 - ``FINDASH_REFERENCE_DIR``
 - ``FINDASH_MONO_STATEMENTS_DIR``
 
+``FINDASH_CONFIG`` points to another settings file instead of ``config.yaml``
+(for example ``demo/config.yaml`` with invented demo data).
+
 Personal reference files (one-off expenses, label dictionary, wallets) live
 next to the data, outside git. ``config/examples`` holds templates only.
 """
@@ -63,7 +66,9 @@ def _resolve(value: str) -> Path:
 def load_settings(config_file: Path | None = None) -> Settings:
     """Read settings from config.yaml, then apply environment overrides."""
     values = dict(_DEFAULTS)
-    config_file = config_file or REPO_ROOT / "config.yaml"
+    if config_file is None:
+        config_file = _resolve(os.environ["FINDASH_CONFIG"]) if os.environ.get("FINDASH_CONFIG") \
+            else REPO_ROOT / "config.yaml"
     if config_file.exists():
         with open(config_file, encoding="utf-8") as fh:
             values.update({k: v for k, v in (yaml.safe_load(fh) or {}).items() if v is not None})

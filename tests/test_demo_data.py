@@ -1,0 +1,34 @@
+"""The demo data generator gives a clean data set that the whole pipeline reads without problems."""
+
+import subprocess
+import sys
+
+from findash.config import REPO_ROOT, load_settings
+from findash.pipeline import build
+
+SCRIPT = REPO_ROOT / "tools" / "make_demo_data.py"
+
+
+def _generate(tmp_path, seed):
+    out = tmp_path / f"demo{seed}"
+    subprocess.run([sys.executable, str(SCRIPT), "--out", str(out), "--seed", str(seed), "--years", "2",
+                    "--end", "2026-06-30"], check=True, capture_output=True)
+    return out
+
+
+def test_demo_data_builds_without_warnings(tmp_path):
+    data = build(load_settings(_generate(tmp_path, 3) / "config.yaml"))
+    issues = [i for i in data.report.issues if i.severity in ("error", "warning")]
+    assert issues == []
+    tx = data.transactions
+    assert {"income", "expense", "transfer"} <= set(tx["kind"])
+    assert tx["is_one_off"].any()
+    assert tx["merchant"].notna().any()
+    assert set(data.label_dictionary["type"]) >= {"subscription", "trip", "subcategory"}
+
+
+def test_same_seed_same_data_and_new_seed_new_trends(tmp_path):
+    a, b, c = (_generate(tmp_path / str(n), seed) for n, seed in enumerate((5, 5, 6)))
+    read = lambda out: (out / "spendee" / "mono.csv").read_text(encoding="utf-8")
+    assert read(a) == read(b)
+    assert read(a) != read(c)
