@@ -97,6 +97,7 @@ class Tx:
     note: str = ""
     labels: list[str] = field(default_factory=list)
     shop: str | None = None  # merchant for the Mono statement
+    everyday: bool = False   # ordinary spending that balance() may scale
 
 
 class Generator:
@@ -229,7 +230,7 @@ class Generator:
                     if cat == "Gifts" and r.random() < 0.5:
                         shop = r.choice(PEOPLE)
                     self.add(Tx(self.moment(d), CASH if cash else CARD, "Expense", cat, -amount, "UAH",
-                                r.choice(NOTES), labels, None if cash else shop))
+                                r.choice(NOTES), labels, None if cash else shop, everyday=True))
 
     def poisson(self, lam: float) -> int:
         lam = max(lam, 0)
@@ -382,6 +383,34 @@ class Generator:
         self.big_purchases()
         self.own_transfers()
         self.tx.sort(key=lambda t: t.when)
+        self.balance()
+
+    def balance(self) -> None:
+        """Keep spending believable next to income: random trends stay, but over any half-year
+        everyday spending does not run far above income, so many months end in plus."""
+        r = self.r
+        months = list(self.months())
+        key = lambda t: date(t.when.year, t.when.month, 1)
+        income = {m: 0.0 for m in months}
+        spent = {m: 0.0 for m in months}
+        for t in self.tx:
+            if t.type == "Income":
+                income[key(t)] += self.to_uah(t.amount, t.currency, t.when.date())
+            elif t.type == "Expense":
+                spent[key(t)] += -t.amount
+        # Overall level: spending is a random share of income.
+        target = r.uniform(0.72, 0.93)
+        overall = sum(spent.values()) / max(sum(income.values()), 1)
+        cap = r.uniform(0.8, 0.95)  # spending over a half-year stays below income
+        scale = {}
+        for n, m in enumerate(months):
+            window = months[max(0, n - 5):n + 1]
+            inc = sum(income[w] for w in window)
+            out = sum(spent[w] for w in window) * target / overall
+            scale[m] = target / overall * min(1.0, cap * inc / out if out else 1.0)
+        for t in self.tx:
+            if t.everyday:
+                t.amount = -max(15, round(-t.amount * scale[key(t)], 0 if -t.amount > 100 else 1))
 
     # ---------- writing ----------
     def write(self, out: Path) -> None:
