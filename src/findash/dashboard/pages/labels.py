@@ -14,12 +14,12 @@ from __future__ import annotations
 import dash_bootstrap_components as dbc
 import pandas as pd
 import plotly.graph_objects as go
-from dash import Input, Output, dcc, html, no_update
+from dash import Input, Output, html, no_update
 
 from ...label_metrics import (classify_gaps, coverage, coverage_by, group_categories, groups, subscription_gaps,
                               subscription_matrix, subscriptions_by_year)
 from ...metrics import filter_tx
-from ..components import GRAPH_CONFIG, card, empty_figure, kpi_tile, layout_base
+from ..components import card, empty_figure, graph, kpi_tile, layout_base
 from ..filters import Filters, _segmented, period_months
 from ..fmt import money, month_label, percent
 from ..theme import T, themed
@@ -273,9 +273,9 @@ def layout():
         html.Div(id="labels-kpis"),
         dbc.Row(className="g-3 mb-3", children=[
             dbc.Col(lg=6, children=card("labels", "Покриття мітками по місяцях", "частка суми витрат з міткою",
-                                         dcc.Graph(id="labels-coverage-months", config=GRAPH_CONFIG))),
+                                         graph("labels-coverage-months", 330))),
             dbc.Col(lg=6, children=card("labels", "Покриття за категоріями", f"топ-{TOP_CATEGORIES} категорій за сумою",
-                                         dcc.Graph(id="labels-coverage-categories", config=GRAPH_CONFIG))),
+                                         graph("labels-coverage-categories", 360))),
         ]),
         html.Div(className="mb-3", children=card(
             "labels", "Поїздки", _sort_control("labels-trips-sort"),
@@ -285,7 +285,7 @@ def layout():
             html.Div([html.Div(id="labels-events"), html.Div(DAYS_NOTE, className="small text-muted mt-1")]))),
         html.Div(className="mb-3", children=card(
             "labels", "Підписки по місяцях", "наведи на клітинку - сума",
-            html.Div([dcc.Graph(id="labels-subs-matrix", config=GRAPH_CONFIG),
+            html.Div([graph("labels-subs-matrix", 180),
                       html.Div(id="labels-subs-note", className="small text-muted")]))),
         card("labels", "Підписки за рік", "за календарний рік, у межах вибраного періоду",
              html.Div(id="labels-subs-years")),

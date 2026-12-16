@@ -8,19 +8,22 @@ from __future__ import annotations
 
 import dash_bootstrap_components as dbc
 import plotly.graph_objects as go
-from dash import html
+from dash import dcc, html
 
 from .theme import T, style_figure
 
 # No plotly toolbar; Ukrainian month names and number format in charts.
 GRAPH_CONFIG = {"displayModeBar": False, "locale": "uk"}
+# Charts draw no background of their own: the card's CSS colour shows through, so after a
+# style switch the background changes at once instead of waiting for the new figure.
+TRANSPARENT = "rgba(0,0,0,0)"
 # Space between a bar's end and its value label (plotly has no padding for outside text).
 GAP = " "
 
 
 def layout_base(**kw) -> dict:
     """Plotly layout of the compact page charts: theme colours and fonts, no legend, no zoom."""
-    base = dict(margin=dict(l=8, r=8, t=8, b=8), paper_bgcolor=T.surface, plot_bgcolor=T.surface,
+    base = dict(margin=dict(l=8, r=8, t=8, b=8), paper_bgcolor=TRANSPARENT, plot_bgcolor=TRANSPARENT,
                 font=dict(family=T.font, size=12, color=T.text),
                 hoverlabel=dict(bgcolor=T.surface, bordercolor=T.border, font=dict(color=T.text, family=T.font)),
                 showlegend=False, dragmode=False, separators=", ",
@@ -73,3 +76,17 @@ def card(page: str, title: str, hint, body) -> html.Div:
                                                          html.Span(hint, className="small text-muted")]),
         body,
     ])
+
+
+def placeholder_figure(height: int = 320) -> dict:
+    """What a chart shows until its callback answers: nothing at all, at roughly its final height.
+    Without it plotly draws a default white plot with axes from -1 to 6 for a moment."""
+    hidden = {"visible": False}
+    return {"data": [], "layout": {"height": height, "paper_bgcolor": TRANSPARENT,
+                                   "plot_bgcolor": TRANSPARENT, "xaxis": hidden, "yaxis": hidden,
+                                   "margin": {"l": 0, "r": 0, "t": 0, "b": 0}}}
+
+
+def graph(graph_id: str, height: int = 320) -> dcc.Graph:
+    """A page chart: no toolbar, an empty placeholder until the data comes (see ``placeholder_figure``)."""
+    return dcc.Graph(id=graph_id, config=GRAPH_CONFIG, figure=placeholder_figure(height))

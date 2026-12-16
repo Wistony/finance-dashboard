@@ -192,7 +192,7 @@ def style_figure(fig: go.Figure, **layout) -> go.Figure:
     """The shared chart look: theme fonts and colours, recessive grid, unified hover label."""
     fig.update_layout(
         template="plotly_dark" if T.dark else "plotly_white",
-        paper_bgcolor=T.surface, plot_bgcolor=T.surface,
+        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",  # the card's CSS colour shows through
         font={"family": T.font, "size": 12, "color": T.text},
         hoverlabel={"bgcolor": T.surface, "bordercolor": T.border, "font": {"color": T.text, "family": T.font}},
         legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "left", "x": 0,

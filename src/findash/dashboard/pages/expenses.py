@@ -19,7 +19,7 @@ from dash import Input, Output, State, ctx, dcc, html, no_update
 
 from ...metrics import by_category, category_change, category_month, totals
 from ...metrics import full_months as _full_months
-from ..components import GAP, GRAPH_CONFIG, bar_label_font, card, empty_figure, kpi_tile, layout_base
+from ..components import GAP, bar_label_font, card, empty_figure, graph, kpi_tile, layout_base
 from ..filters import Filters, _segmented, period_months
 from ..fmt import money, month_label, percent
 from ..theme import T, money_axis, themed
@@ -313,19 +313,19 @@ def layout():
         dbc.Row(className="g-3 mb-3", children=[
             dbc.Col(lg=6, children=card(
                 "expenses", "Витрати за категоріями", "клік по категорії - деталізація",
-                dcc.Graph(id="expenses-by-category", config=GRAPH_CONFIG))),
+                graph("expenses-by-category", 410))),
             dbc.Col(lg=6, children=card(
                 "expenses", "Зміна проти попереднього періоду", "",
                 html.Div([html.Div(id="expenses-change-caption", className="small text-muted mb-1"),
-                          dcc.Graph(id="expenses-change", config=GRAPH_CONFIG)]))),
+                          graph("expenses-change", 300)]))),
         ]),
         html.Div(className="mb-3", children=card(
             "expenses", f"Топ-{TOP_EXPENSES} витрат", "найбільші окремі транзакції",
             html.Div([html.Div(id="expenses-top-caption", className="small text-muted mb-1"),
-                      dcc.Graph(id="expenses-top", config=GRAPH_CONFIG)]))),
+                      graph("expenses-top", 320)]))),
         html.Div(className="mb-3", children=card(
             "expenses", "Категорії по місяцях", "клік по клітинці - транзакції цього місяця",
-            html.Div([dcc.Graph(id="expenses-heatmap", config=GRAPH_CONFIG),
+            html.Div([graph("expenses-heatmap", 420),
                       html.Div(id="expenses-heatmap-note", className="small text-muted")]))),
         card("expenses", "Деталізація", "", html.Div([
             # One row on one baseline, styled like the global filter bar.
@@ -340,7 +340,7 @@ def layout():
                 _segmented("expenses-sort", [{"label": "За датою", "value": "date"},
                                              {"label": "За сумою", "value": "amount"}], "date"),
             ]),
-            dcc.Graph(id="expenses-drill-chart", config=GRAPH_CONFIG),
+            graph("expenses-drill-chart", 80),
             html.Div(id="expenses-drill-table"),
         ])),
         dcc.Store(id="expenses-drill-month"),

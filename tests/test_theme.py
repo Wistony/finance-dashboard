@@ -42,7 +42,8 @@ def test_sequential_ramp_goes_from_surface_tone_to_dark():
 
 def test_style_figure_applies_theme():
     fig = style_figure(go.Figure(), height=200)
-    assert fig.layout.paper_bgcolor == T.surface
+    assert fig.layout.font.color == T.text
+    assert fig.layout.hoverlabel.bgcolor == T.surface
     assert fig.layout.height == 200
 
 
@@ -51,7 +52,7 @@ def test_use_theme_switches_and_restores():
     assert T.name == "editorial"
     with use_theme("clean"):
         assert T.surface == CLEAN.surface
-        assert style_figure(go.Figure()).layout.paper_bgcolor == CLEAN.surface
+        assert style_figure(go.Figure()).layout.hoverlabel.bgcolor == CLEAN.surface
     assert T.surface == EDITORIAL.surface
 
 
@@ -113,4 +114,35 @@ def test_dark_theme_charts():
     import plotly.graph_objects as go
     with use_theme("dusk"):
         fig = style_figure(go.Figure())
-    assert fig.layout.paper_bgcolor == "#222a40"
+    assert fig.layout.hoverlabel.bgcolor == "#222a40"
+
+
+def test_charts_have_no_background_of_their_own():
+    """The card's CSS colour shows through, so a style switch changes it at once."""
+    from findash.dashboard.components import layout_base
+    fig = style_figure(go.Figure())
+    assert fig.layout.paper_bgcolor == fig.layout.plot_bgcolor == "rgba(0,0,0,0)"
+    assert layout_base()["paper_bgcolor"] == "rgba(0,0,0,0)"
+
+
+def test_every_page_chart_starts_with_an_empty_placeholder():
+    """Before its callback answers a chart is blank (no default plotly axes) and close to its final height."""
+    from dash import dcc
+    from findash.dashboard.pages import PAGES
+
+    def graphs(node):
+        if isinstance(node, dcc.Graph):
+            yield node
+        children = getattr(node, "children", None)
+        for child in children if isinstance(children, (list, tuple)) else [children]:
+            if child is not None and hasattr(child, "to_plotly_json"):
+                yield from graphs(child)
+
+    found = [g for page in PAGES.values() for g in graphs(page.layout())]
+    assert len(found) >= 20
+    for g in found:
+        layout = g.figure["layout"]
+        assert g.figure["data"] == [], g.id
+        assert layout["xaxis"]["visible"] is False and layout["yaxis"]["visible"] is False, g.id
+        assert layout["paper_bgcolor"] == "rgba(0,0,0,0)", g.id
+        assert layout["height"] >= 80, g.id
