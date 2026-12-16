@@ -46,3 +46,39 @@ def test_every_page_follows_the_contract():
     for path, page in PAGES.items():
         assert path.startswith("/") and page.TITLE
         assert callable(page.layout) and callable(page.register)
+
+
+def test_plural_forms():
+    from findash.dashboard.app import _plural
+    forms = ("зауваження", "зауваження", "зауважень")
+    assert [_plural(n, *forms) for n in (1, 3, 5, 11, 12, 21, 22, 25)] == [
+        "зауваження", "зауваження", "зауважень", "зауважень", "зауважень", "зауваження", "зауваження", "зауважень"]
+
+
+def _find(component, id_):
+    if getattr(component, "id", None) == id_:
+        return component
+    children = getattr(component, "children", None)
+    for child in children if isinstance(children, list) else [children]:
+        if child is not None and not isinstance(child, str) and (found := _find(child, id_)) is not None:
+            return found
+    return None
+
+
+def test_quality_issues_open_in_a_window(tmp_path, basic_rates):
+    body = ("2024-03-10T12:00:00+00:00,Card,Expense,,-5.0,UAH,,,A\n"
+            "2024-03-11T12:00:00+00:00,Card,Expense,Food,-5.0,UAH,,,A\n")
+    app = create_app(build(make_settings(tmp_path, {"card": body}, basic_rates)))
+    badge = _find(app.layout, "quality-open")
+    assert badge is not None and "до даних" in badge.children[1].children
+    window = _find(app.layout, "quality-window")
+    assert "d-none" in window.className
+    assert _find(window, "quality-close") is not None
+
+
+def test_no_quality_window_without_issues(tmp_path, basic_rates):
+    body = "2024-03-10T12:00:00+00:00,Card,Expense,Food,-5.0,UAH,,,A\n"
+    data = build(make_settings(tmp_path, {"card": body}, basic_rates))
+    data.report.issues = [i for i in data.report.issues if i.severity == "info"]
+    app = create_app(data)
+    assert _find(app.layout, "quality-open") is None and _find(app.layout, "quality-window") is None
