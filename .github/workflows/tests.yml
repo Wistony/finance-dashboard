@@ -14,6 +14,8 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+      # Personal data must never be tracked: fail if git holds data files.
+      - run: python tools/check_repo_clean.py
       - run: pip install -r requirements.txt
       # Synthetic data only: tests/test_real_data.py skips itself without config.yaml.
       - run: python -m pytest -q
