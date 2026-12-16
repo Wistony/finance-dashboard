@@ -92,6 +92,20 @@ def data_covers(start, first_date) -> bool:
     return not pd.isna(first_date) and pd.Timestamp(start) >= pd.Timestamp(first_date).normalize().replace(day=1)
 
 
+def full_months(start, end, first_date=None, last_date=None) -> list[pd.Timestamp]:
+    """Calendar months wholly inside [start, end] and the data: no cut first month, no unfinished last one.
+
+    Every "average per month" on the dashboard divides by these months only.
+    """
+    start, end = pd.Timestamp(start), pd.Timestamp(end)
+    if first_date is not None and not pd.isna(first_date):
+        start = max(start, pd.Timestamp(first_date).normalize())
+    if last_date is not None and not pd.isna(last_date):
+        end = min(end, pd.Timestamp(last_date).normalize())
+    return [m for m in pd.date_range(start.replace(day=1), end, freq="MS")
+            if m >= start and m + pd.offsets.MonthEnd(0) <= end]
+
+
 def monthly(rows: pd.DataFrame, currency: str) -> pd.DataFrame:
     """One row per month: income, expense, net, savings_rate. Months with no data are filled with 0."""
     col = f"amount_{currency}"

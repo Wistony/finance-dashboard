@@ -165,7 +165,7 @@ def method_note(res: Savings) -> str:
     never = ", ".join(sorted(NEVER_CUT))
     fixed = ", ".join(sorted(FIXED))
     return (f"Порівняння: вибраний період проти {base} (для періодів до року - той самий відрізок рік тому, щоб "
-            f"не плутати сезони). Суми - на місяць, неповний останній місяць враховано за кількістю днів. "
+            f"не плутати сезони). Суми - на місяць, лише за повні місяці: неповний перший і незавершений останній не враховано. "
             f"Рекомендація з'являється, коли стаття виросла щонайменше на {percent(MIN_GROWTH)} і на "
             f"{percent(MIN_SHARE)} середніх витрат на місяць. Економія - це скільки на місяць дасть повернення до "
             f"рівня порівняння, нічого понад це не припускається. Разові витрати не враховуються ніколи; "
@@ -216,7 +216,8 @@ def register(app, data):
         last = f.last_date
         res = compute(data, f, last)
         cur = f.currency
-        subtitle = (f"Що виросло за {_period(f.start, min(f.end, last) if last is not None else f.end)} "
+        shown = res.period or (f.start, min(f.end, last) if last is not None else f.end)
+        subtitle = (f"Що виросло за {_period(*shown)} "
                     f"порівняно з {_period(*res.baseline)}, і скільки дасть повернення до того рівня. "
                     "Разові витрати не враховуються.")
         warning = not_comparable(res) if not res.comparable else None
