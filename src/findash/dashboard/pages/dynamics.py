@@ -26,10 +26,10 @@ from dash.exceptions import PreventUpdate
 from .. import fmt
 from ..components import delta, framed, graph, kpi_card
 from ..fmt import MONTHS, month_label
+from .. import cache
 from ..filters import Filters
 from ..theme import T, _mix, money_axis, style_figure, themed
 from ... import dynamics as dyn
-from ...metrics import filter_tx
 
 TITLE = "Динаміка"
 
@@ -441,7 +441,7 @@ def render(store: dict | None, tx: pd.DataFrame):
     first_date = pd.Timestamp(tx["date"].min()).normalize()
     end = min(f.end, last_date)
     # the whole history with the same categories, wallets and one-off switch
-    history = filter_tx(tx, None, None, f.categories, f.wallets, f.exclude_one_offs)
+    history = cache.rows(tx, None, None, f.categories, f.wallets, f.exclude_one_offs)
     expense_only = not (history["kind"] == "income").any() and not history.empty
     rows = f.rows(tx)
 
@@ -554,6 +554,7 @@ def register(app, data):
                   Output("dynamics-changes-title", "children"), Output("dynamics-changes", "figure"),
                   Output("dynamics-changes-note", "children"),
                   Input("filters", "data"))
+    @cache.memo
     @themed
     def update(store):
         return render(store, tx)

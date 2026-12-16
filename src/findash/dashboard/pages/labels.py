@@ -18,8 +18,8 @@ from dash import Input, Output, html, no_update
 
 from ...label_metrics import (classify_gaps, coverage, coverage_by, group_categories, groups, subscription_gaps,
                               subscription_matrix, subscriptions_by_year)
-from ...metrics import filter_tx
 from ..components import card, empty_figure, graph, kpi_tile, layout_base
+from .. import cache
 from ..filters import Filters, _segmented, period_months
 from ..fmt import money, month_label, percent
 from ..theme import T, themed
@@ -296,12 +296,13 @@ def register(app, data):
     tx, labels, dictionary = data.transactions, data.labels, data.label_dictionary
 
     def _all_time(f: Filters) -> pd.DataFrame:
-        return filter_tx(tx, None, None, f.categories, f.wallets, f.exclude_one_offs)
+        return cache.rows(tx, None, None, f.categories, f.wallets, f.exclude_one_offs)
 
     @app.callback(Output("labels-kpis", "children"), Output("labels-coverage-months", "figure"),
                   Output("labels-coverage-categories", "figure"), Output("labels-subs-matrix", "figure"),
                   Output("labels-subs-note", "children"), Output("labels-subs-years", "children"),
                   Input("filters", "data"))
+    @cache.memo
     @themed
     def update_page(store):
         if not store:
@@ -326,6 +327,7 @@ def register(app, data):
 
     def _groups_callback(output_id: str, sort_id: str, label_type: str, kind: str):
         @app.callback(Output(output_id, "children"), Input("filters", "data"), Input(sort_id, "value"))
+        @cache.memo
         @themed
         def update(store, sort):
             if not store:

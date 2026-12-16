@@ -24,8 +24,8 @@ from dash import Input, Output, State, ctx, dcc, html, no_update
 from plotly.subplots import make_subplots
 
 from ... import habits as h
-from ...metrics import filter_tx
 from ..components import GAP, bar_label_font, card, empty_figure, graph, kpi_card, layout_base
+from .. import cache
 from ..filters import Filters
 from ..fmt import money, percent, signed_money
 from ..theme import T, money_axis, themed
@@ -387,6 +387,7 @@ def register(app, data):
                   Output("habits-weekdays", "figure"), Output("habits-weekdays-caption", "children"),
                   Output("habits-picker-note", "children"),
                   Input("filters", "data"), Input("habits-category", "value"))
+    @cache.memo
     @themed
     def update(store, value):
         if not store or value is None:
@@ -419,6 +420,7 @@ def register(app, data):
                   Output("habits-cashback", "figure"), Output("habits-cashback-caption", "children"),
                   Output("habits-charity", "figure"), Output("habits-charity-caption", "children"),
                   Input("filters", "data"), Input("habits-category", "value"))
+    @cache.memo
     @themed
     def update_more(store, value):
         if not store or value is None:
@@ -438,7 +440,7 @@ def register(app, data):
         else:
             cb = h.cashback(statements, tx, start, end, freq, cur)
             cb_caption = cashback_caption(cb, cur)
-        all_cats = filter_tx(tx, f.start, f.end, None, f.wallets, f.exclude_one_offs)
+        all_cats = cache.rows(tx, f.start, f.end, None, f.wallets, f.exclude_one_offs)
         charity = h.charity_by_period(all_cats, cur, freq)
         if f.categories and h.CHARITY not in f.categories:
             charity = charity.iloc[0:0]
