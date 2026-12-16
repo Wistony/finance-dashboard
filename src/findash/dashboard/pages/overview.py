@@ -30,7 +30,7 @@ from .. import fmt
 from ..components import GRAPH_CONFIG, delta, framed
 from ..fmt import month_label, month_ticks
 from ..filters import Filters
-from ..theme import T, money_axis, themed
+from ..theme import T, money_axis, soft_bar, themed
 
 TITLE = "Огляд"
 
@@ -266,15 +266,15 @@ def monthly_figure(table: pd.DataFrame, currency: str, partial_month: pd.Timesta
 
     if not expense_mode:
         fig.add_bar(name="Доходи", x=x, y=table["income"], offsetgroup="income",
-                    marker={"color": COLORS["income"], "pattern": pattern},
+                    marker={**soft_bar(COLORS["income"], T.surface), "pattern": pattern},
                     customdata=custom(table["income"]), hovertemplate="%{customdata}")
     regular = table["expense"] - table["one_off"]
     fig.add_bar(name="Витрати", x=x, y=regular, offsetgroup="expense",
-                marker={"color": COLORS["expense"], "pattern": pattern},
+                marker={**soft_bar(COLORS["expense"], T.surface), "pattern": pattern},
                 customdata=custom(regular), hovertemplate="%{customdata}")
     if (table["one_off"] > 0).any():
         fig.add_bar(name="з них разові", x=x, y=table["one_off"], base=regular, offsetgroup="expense",
-                    marker={"color": COLORS["one_off"], "pattern": pattern},
+                    marker={**soft_bar(COLORS["one_off"], T.surface), "pattern": pattern},
                     customdata=custom(table["one_off"]), hovertemplate="%{customdata}")
     if not expense_mode:
         # Many months: the line alone; dots only while each one is easy to tell apart.

@@ -33,6 +33,11 @@ def _mix(a: str, b: str, t: float) -> str:
     return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(ca, cb))
 
 
+def soft_bar(color: str, surface: str) -> dict:
+    """Marker of a bar: pale fill, thin outline in the series colour, rounded corners."""
+    return {"color": _mix(color, surface, 0.28), "line": {"color": color, "width": 1.6}, "cornerradius": 6}
+
+
 @dataclass(frozen=True)
 class Theme:
     name: str
