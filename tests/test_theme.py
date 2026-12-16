@@ -73,9 +73,44 @@ def test_themed_callback_reads_theme_from_store():
     assert callback(None, 2) == ("editorial", 2)
 
 
-def test_both_themes_have_valid_tokens():
+def test_all_themes_have_valid_tokens():
     from findash.dashboard.theme import THEMES
     for theme in THEMES.values():
         for key, value in theme.css_vars().items():
             if key not in ("--font", "--heading-font", "--num-font", "--radius", "--card-border", "--card-shadow"):
                 assert value.startswith("#") and len(value) == 7, (theme.name, key)
+
+
+def _contrast(a: str, b: str) -> float:
+    def lum(h):
+        c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+        return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+    hi, lo = sorted((lum(a), lum(b)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def test_dark_theme_contrast():
+    from findash.dashboard.theme import DUSK
+    assert DUSK.dark
+    for bg in (DUSK.surface, DUSK.bg):
+        assert _contrast(DUSK.text, bg) >= 4.5
+        assert _contrast(DUSK.text_2, bg) >= 4.5
+        for colour in (DUSK.income, DUSK.expense, DUSK.good, DUSK.bad):
+            assert _contrast(colour, bg) >= 3
+    assert _contrast(DUSK.text_2, DUSK.surface_2) >= 4.5
+
+
+def test_css_class_uses_layout_family():
+    from findash.dashboard.theme import CLEAN, DUSK, EDITORIAL
+    assert EDITORIAL.css_class == "app theme-editorial"
+    assert CLEAN.css_class == "app theme-clean"
+    assert DUSK.css_class == "app theme-clean theme-dusk theme-dark"
+
+
+def test_dark_theme_charts():
+    from findash.dashboard.theme import style_figure, use_theme
+    import plotly.graph_objects as go
+    with use_theme("dusk"):
+        fig = style_figure(go.Figure())
+    assert fig.layout.paper_bgcolor == "#222a40"
