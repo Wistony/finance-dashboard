@@ -1,0 +1,24 @@
+/* Smaller screens and zoom. Browser zoom (Ctrl +/-) and Windows display scaling make the page
+   narrower and shorter in CSS pixels: 1920x1080 at 150% is about 1280x650, at 200% about 960x480.
+   Loaded last, so these rules win over the page files. */
+
+/* ---------- KPI rows that wrap: no stray left rule at the start of a row ---------- */
+@media (max-width: 992px) {
+  .theme-editorial .overview-kpi:nth-child(odd),
+  .theme-editorial .dynamics-kpi:nth-child(odd) { border-left: 0; padding-left: 0; }
+  .theme-editorial .overview-kpi:nth-child(n+3),
+  .theme-editorial .dynamics-kpi:nth-child(n+3) { border-top: 1px solid var(--border); }
+}
+@media (max-width: 767.98px) {
+  /* bootstrap rows (md=4) and the habits grid turn into one column here */
+  .theme-editorial #expenses-kpis .kpi-card, .theme-editorial #labels-kpis .kpi-card,
+  .theme-editorial #savings-kpis .kpi-card, .theme-editorial .habits-kpi { border-left: 0; padding-left: 0; }
+  .theme-editorial #expenses-kpis .row > * + * .kpi-card, .theme-editorial #labels-kpis .row > * + * .kpi-card,
+  .theme-editorial #savings-kpis .row > * + * .kpi-card,
+  .theme-editorial .habits-kpi + .habits-kpi { border-top: 1px solid var(--border); }
+}
+@media (max-width: 576px) {
+  .theme-editorial .overview-kpi, .theme-editorial .dynamics-kpi { border-left: 0; padding-left: 0; }
+  .theme-editorial .overview-kpi + .overview-kpi,
+  .theme-editorial .dynamics-kpi + .dynamics-kpi { border-top: 1px solid var(--border); }
+}
