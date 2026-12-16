@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from findash.savings import DAYS_PER_MONTH, baseline_period, covered_days, savings
+from findash.savings import baseline_period, savings
 
 FIRST, LAST = pd.Timestamp("2023-01-01"), pd.Timestamp("2024-12-31")
 
@@ -40,10 +40,6 @@ def test_baseline_is_same_span_a_year_earlier_for_short_periods():
     assert baseline_period("2023-01-01", "2024-12-31") == (pd.Timestamp("2021-01-01"), pd.Timestamp("2022-12-31"))
 
 
-def test_covered_days_clips_to_data():
-    assert covered_days("2024-12-01", "2024-12-31", FIRST, "2024-12-14") == 14
-
-
 def test_growth_saving_is_return_to_previous_level_and_splits_exactly():
     rows = (_monthly(2023, "Food", 1000) + _monthly(2024, "Food", 1000)
             + _monthly(2023, "Fun", 100, count=2) + _monthly(2024, "Fun", 150, count=3))
@@ -52,7 +48,7 @@ def test_growth_saving_is_return_to_previous_level_and_splits_exactly():
     [rec] = res.recommendations
     assert rec.item == "Fun" and rec.kind == "growth"
     assert (rec.now.total, rec.before.total) == (5400, 2400)
-    assert rec.now.amount == pytest.approx(5400 / (366 / DAYS_PER_MONTH))
+    assert rec.now.amount == pytest.approx(5400 / 12)  # 12 whole months
     assert rec.saving == pytest.approx(rec.now.amount - rec.before.amount)
     assert rec.count_effect + rec.check_effect == pytest.approx(rec.saving)
     assert rec.count_effect > 0 and rec.check_effect > 0

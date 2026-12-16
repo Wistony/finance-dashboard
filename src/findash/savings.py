@@ -12,8 +12,9 @@ Rules (kept simple and honest):
   is a decision, not a habit.
 - The baseline is the same span a year earlier for periods up to 12 months (so seasons do not
   distort it: summer is compared with last summer), otherwise the period of the same length right
-  before. Both periods are compared per month (amount / covered days x 30.44), so a partial last month
-  or a period that starts before the data does not distort the comparison.
+  before. Both periods are compared per month over whole calendar months only (as every average per
+  month on the dashboard): a cut first month or the unfinished last one is left out of both, and the
+  baseline is taken for the same whole months.
 - The possible saving of a growing item = how much more per month it costs now than before,
   i.e. what going back to the previous level would save. Nothing is guessed beyond that.
 - An item that was paid in less than half of the baseline months is "new" (e.g. a car bought
@@ -29,7 +30,7 @@ from dataclasses import dataclass, field
 import pandas as pd
 
 from .label_metrics import labeled_expenses
-from .metrics import previous_period
+from .metrics import full_months, previous_period
 
 DAYS_PER_MONTH = 365.25 / 12
 NEVER_CUT = {"Family", "Gifts", "Charity"}
@@ -90,19 +91,13 @@ class Savings:
     recommendations: list[Recommendation]   # with a saving estimate, largest first
     notes: list[Recommendation]             # new spending, context: facts without an estimate
     total: float                            # sum of the estimates, per month
-    months_now: float
-    months_before: float
+    months_now: int                         # whole months compared now
+    months_before: int                      # whole months of the baseline that the data covers
     baseline: tuple[pd.Timestamp, pd.Timestamp]
     comparable: bool                        # False: period too short or baseline has too little data
     reason: str | None                      # "short" or "no_baseline" when not comparable
     monthly_expense: float                  # average monthly expenses now (one-offs excluded)
-
-
-def covered_days(start, end, first_date, last_date) -> int:
-    """Days of [start, end] that the data covers."""
-    s = max(pd.Timestamp(start), pd.Timestamp(first_date).normalize())
-    e = min(pd.Timestamp(end), pd.Timestamp(last_date).normalize())
-    return max((e - s).days + 1, 0)
+    period: tuple[pd.Timestamp, pd.Timestamp] | None = None  # the whole months compared now
 
 
 def baseline_period(start, end) -> tuple[pd.Timestamp, pd.Timestamp]:
@@ -266,15 +261,20 @@ def savings(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
             currency: str, start, end, first_date, last_date) -> Savings:
     """Everything the page shows. See the module docstring for the rules."""
     start, end = pd.Timestamp(start), pd.Timestamp(end)
-    p_start, p_end = baseline_period(start, end)
-    current = rows[(rows["date"] >= start) & (rows["date"] <= end)]
-    previous = rows[(rows["date"] >= p_start) & (rows["date"] <= p_end)]
-    d_now = covered_days(start, end, first_date, last_date)
-    d_before = covered_days(p_start, p_end, first_date, last_date)
-    m_now, m_before = d_now / DAYS_PER_MONTH, d_before / DAYS_PER_MONTH
-    full_before = ((pd.Timestamp(p_end) - pd.Timestamp(p_start)).days + 1) / DAYS_PER_MONTH
+    # only whole months count: a cut first month and the unfinished last one are left out
+    months_now = full_months(start, end, first_date, last_date)
+    if months_now:
+        s_now, e_now = months_now[0], months_now[-1] + pd.offsets.MonthEnd(0)
+    else:
+        s_now, e_now = start, min(end, pd.Timestamp(last_date).normalize())
+    p_start, p_end = baseline_period(s_now, e_now)
+    months_before = full_months(p_start, p_end, first_date, last_date)
+    current = rows[(rows["date"] >= s_now) & (rows["date"] <= e_now)]
+    previous = rows[rows["month"].isin(months_before)] if months_before else rows.iloc[0:0]
+    m_now, m_before = len(months_now), len(months_before)
+    full_before = len(full_months(p_start, p_end))
     reason = None
-    if (end - start).days + 1 < MIN_PERIOD_DAYS:
+    if (end - start).days + 1 < MIN_PERIOD_DAYS or not m_now:
         reason = "short"
     elif not (m_before > 0 and m_before >= MIN_PREVIOUS_COVERAGE * full_before):
         reason = "no_baseline"
@@ -299,8 +299,8 @@ def savings(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
                 if a.amount - b.amount >= threshold:
                     notes.append(Recommendation("context", str(cat), "category", str(cat), a, b))
                 continue
-            if _active_share(before[before["category"] == cat], max(p_start, pd.Timestamp(first_date)),
-                             p_end) < MIN_BASELINE_MONTHS:
+            if _active_share(before[before["category"] == cat], months_before[0],
+                             months_before[-1] + pd.offsets.MonthEnd(0)) < MIN_BASELINE_MONTHS:
                 if a.amount >= threshold:
                     notes.append(Recommendation("new", str(cat), "category", str(cat), a, b))
                 continue
@@ -318,7 +318,7 @@ def savings(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
             a = _level(grp, currency, m_now)
             b_rows = lab_before[lab_before["name"] == name]
             b = _level(b_rows, currency, m_before)
-            if _active_share(b_rows, max(p_start, pd.Timestamp(first_date)), p_end) < MIN_BASELINE_MONTHS:
+            if _active_share(b_rows, months_before[0], months_before[-1] + pd.offsets.MonthEnd(0)) < MIN_BASELINE_MONTHS:
                 if a.amount >= threshold:
                     notes.append(Recommendation("new", str(name), "label", str(cat), a, b))
                 continue
@@ -339,4 +339,4 @@ def savings(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
     recs.sort(key=lambda r: r.saving or 0.0, reverse=True)
     total = float(sum(r.saving or 0.0 for r in recs))
     return Savings(recs, notes, total, m_now, m_before, (p_start, p_end), comparable, reason,
-                   monthly_expense)
+                   monthly_expense, (s_now, e_now) if months_now else None)
