@@ -89,5 +89,6 @@ def apply_aliases(tx: pd.DataFrame, aliases: pd.DataFrame, report: QualityReport
     out.loc[hit.index, "merchant_name"] = hit.map(target)
     unused = sorted(a for a in aliases["merchant"] if merchant_key(a) not in set(keys))
     if unused:
-        report.add(WARNING, "unused_merchant_alias", "Продавці з merchant_aliases.csv, яких немає у виписках", unused)
+        report.add(WARNING, "unused_merchant_alias", "У довіднику продавців є назви, яких немає у виписках Mono", unused,
+                   hint="На цифри не впливає. Якщо продавця більше немає, рядок у merchant_aliases.csv можна видалити.")
     return out

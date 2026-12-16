@@ -11,21 +11,25 @@ from .quality import ERROR, WARNING, QualityReport
 
 LABEL_TYPES = {"subcategory", "subscription", "person", "merchant", "trip", "event", "income_source", "cashback"}
 WALLET_ROLES = {"card", "cash", "savings", "business", "loan"}
+_ONE_OFF_KEYS = "date, category, wallet, amount, note"
 
 
 def read_wallets(path: Path, df: pd.DataFrame, report: QualityReport) -> pd.DataFrame:
     wallets = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
     bad_roles = sorted(set(wallets["role"]) - WALLET_ROLES)
     if bad_roles:
-        report.add(ERROR, "bad_wallet_role", "Невідомі ролі гаманців у wallets.csv", bad_roles)
+        report.add(ERROR, "bad_wallet_role", "У довіднику гаманців є невідома роль гаманця", bad_roles,
+                   hint=f"Виправ колонку role у wallets.csv. Можливі ролі: {', '.join(sorted(WALLET_ROLES))}.")
     unknown = sorted(set(df["wallet"]) - set(wallets["wallet"]))
     if unknown:
-        report.add(WARNING, "unknown_wallet", "Гаманці, яких немає в wallets.csv (додай їх туди)", unknown)
+        report.add(WARNING, "unknown_wallet", "У Spendee є гаманці, яких немає в довіднику гаманців", unknown,
+                   hint="Додай їх у wallets.csv (назва, роль, валюта).")
     data_cur = df.groupby("wallet")["currency"].agg(lambda s: ", ".join(sorted(set(s))))
     for row in wallets.itertuples():
         if row.wallet in data_cur and data_cur[row.wallet] != row.currency:
-            report.add(WARNING, "wallet_currency", f"Валюта гаманця {row.wallet} у даних: {data_cur[row.wallet]}, "
-                       f"у wallets.csv: {row.currency}")
+            report.add(WARNING, "wallet_currency", f"Гаманець {row.wallet}: у Spendee валюта {data_cur[row.wallet]}, "
+                       f"а в довіднику гаманців - {row.currency}",
+                       hint="Перевір, яка валюта правильна, і виправ wallets.csv.")
     return wallets
 
 
@@ -33,7 +37,8 @@ def read_labels(path: Path, labels: pd.DataFrame, report: QualityReport) -> pd.D
     table = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
     bad = sorted(set(table["type"]) - LABEL_TYPES)
     if bad:
-        report.add(ERROR, "bad_label_type", "Невідомі типи міток у labels.csv", bad)
+        report.add(ERROR, "bad_label_type", "У словнику міток є невідомий тип мітки", bad,
+                   hint="Виправ колонку type у labels.csv.")
     if "includes" not in table:  # optional: labels of services a bundle already includes
         table["includes"] = ""
     if "days" not in table:  # optional: how many days a trip or event really lasted
@@ -41,16 +46,20 @@ def read_labels(path: Path, labels: pd.DataFrame, report: QualityReport) -> pd.D
     days = pd.to_numeric(table["days"].replace("", pd.NA), errors="coerce")
     bad_days = sorted(table.loc[(table["days"] != "") & ~(days > 0), "label"])
     if bad_days:
-        report.add(ERROR, "bad_label_days", "Неправильна кількість днів (days) у labels.csv", bad_days)
+        report.add(ERROR, "bad_label_days", "У словнику міток неправильна кількість днів поїздки", bad_days,
+                   hint="У колонці days у labels.csv має бути ціле число більше 0 або нічого.")
     table["days"] = days.where(days > 0).astype("Int64")
     for col in ("start_date", "end_date"):
         table[col] = pd.to_datetime(table[col].replace("", pd.NA), format="%Y-%m-%d", errors="coerce")
     unknown = sorted(set(labels["label"]) - set(table["label"]))
     if unknown:
-        report.add(WARNING, "unknown_label", "Нові мітки, яких немає в словнику labels.csv", unknown)
+        report.add(WARNING, "unknown_label", "У Spendee є нові мітки, яких ще немає у словнику міток", unknown,
+                   hint="Додай їх у labels.csv і вкажи тип.")
     unused = sorted(set(table["label"]) - set(labels["label"]))
     if unused:
-        report.add(WARNING, "unused_label", "Мітки зі словника, яких немає в даних", unused)
+        report.add(WARNING, "unused_label", "У словнику міток є мітки, яких немає в жодній транзакції", unused,
+                   hint="На цифри не впливає. Якщо мітку перейменовано в Spendee - виправ назву в labels.csv, "
+                        "якщо вона більше не потрібна - видали рядок.")
     return table
 
 
@@ -68,7 +77,8 @@ def mark_one_offs(df: pd.DataFrame, rules: list[dict], report: QualityReport) ->
         name = rule.get("name", "?")
         match = rule.get("match") or {}
         if not match:
-            report.add(ERROR, "bad_one_off", f"Правило разових витрат без умов: {name}")
+            report.add(ERROR, "bad_one_off", f"Разова витрата «{name}»: не вказано, як її знайти",
+                       hint=f"Додай у one_offs.yaml умову match: {_ONE_OFF_KEYS}.")
             continue
         mask = out["type"] == "Expense"
         for key, value in match.items():
@@ -83,13 +93,17 @@ def mark_one_offs(df: pd.DataFrame, rules: list[dict], report: QualityReport) ->
             elif key == "note":
                 mask &= out["note"].fillna("") == str(value)
             else:
-                report.add(ERROR, "bad_one_off", f"Невідома умова '{key}' у правилі: {name}")
+                report.add(ERROR, "bad_one_off", f"Разова витрата «{name}»: незрозуміла умова «{key}»",
+                           hint=f"У one_offs.yaml можна вказати лише: {_ONE_OFF_KEYS}.")
                 mask &= False
         if not mask.any():
-            report.add(WARNING, "one_off_no_match", f"Правило разових витрат не знайшло жодної транзакції: {name}")
+            report.add(WARNING, "one_off_no_match", f"Разову витрату «{name}» не знайдено серед транзакцій",
+                       hint="Тому перемикач «Без разових» її не прибирає. Перевір в one_offs.yaml дату, суму "
+                            "й категорію: вони мають точно збігатися з транзакцією в Spendee.")
         already = mask & out["is_one_off"]
         if already.any():
-            report.add(WARNING, "one_off_overlap", f"Правило '{name}' збігається з транзакціями іншого правила")
+            report.add(WARNING, "one_off_overlap", f"Разова витрата «{name}» знаходить ті самі транзакції, що й інша",
+                       hint="Спільні транзакції віднесено до першої з них. Уточни умови в one_offs.yaml.")
         out.loc[mask & ~out["is_one_off"], "one_off_name"] = name
         out.loc[mask, "is_one_off"] = True
     report.stats["Разових витрат"] = int(out["is_one_off"].sum())

@@ -19,6 +19,7 @@ class Issue:
     code: str
     message: str
     details: list[str] = field(default_factory=list)
+    hint: str = ""  # what Max can do about it, in plain words
 
 
 @dataclass
@@ -26,8 +27,8 @@ class QualityReport:
     issues: list[Issue] = field(default_factory=list)
     stats: dict[str, object] = field(default_factory=dict)
 
-    def add(self, severity: str, code: str, message: str, details: list[str] | None = None) -> None:
-        self.issues.append(Issue(severity, code, message, list(details or [])))
+    def add(self, severity: str, code: str, message: str, details: list[str] | None = None, hint: str = "") -> None:
+        self.issues.append(Issue(severity, code, message, list(details or []), hint))
 
     def by_code(self, code: str) -> list[Issue]:
         return [i for i in self.issues if i.code == code]
@@ -47,6 +48,8 @@ class QualityReport:
             lines += ["", f"{_TITLES[severity]} ({len(group)}):"]
             for issue in group:
                 lines.append(f"- [{issue.code}] {issue.message}")
+                if issue.hint:
+                    lines.append(f"    Що зробити: {issue.hint}")
                 for detail in issue.details[:max_details]:
                     lines.append(f"    {detail}")
                 if len(issue.details) > max_details:

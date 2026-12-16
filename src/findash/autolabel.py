@@ -42,7 +42,8 @@ def read_csv_optional(path: Path, columns: list[str], report: QualityReport) -> 
     table = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
     missing = [c for c in columns if c not in table.columns]
     if missing:
-        report.add(ERROR, "bad_reference_columns", f"У файлі {Path(path).name} немає колонок: {', '.join(missing)}")
+        report.add(ERROR, "bad_reference_columns", f"У довіднику {Path(path).name} бракує колонок: {', '.join(missing)}",
+                   hint="Файл не використано. Порівняй його з прикладом у config/examples.")
         return pd.DataFrame(columns=columns)
     return table[columns].apply(lambda s: s.str.strip())
 
@@ -57,7 +58,8 @@ def apply_overrides(tx: pd.DataFrame, labels: pd.DataFrame, overrides: pd.DataFr
     amount = pd.to_numeric(overrides["amount"], errors="coerce")
     bad = overrides[when.isna() | amount.isna() | (overrides["label"] == "")]
     if len(bad):
-        report.add(ERROR, "bad_override", f"Не прочитано {len(bad)} рядків label_overrides.csv",
+        report.add(ERROR, "bad_override", f"У погоджених мітках не вдалося прочитати {len(bad)} рядків",
+                   hint="Ці рядки пропущено. Перевір дату й суму в label_overrides.csv.", details=
                    [f"{r.date_utc} {r.wallet} {r.amount} {r.label}" for r in bad.itertuples()])
     ov = overrides.assign(when=when, amt=amount).drop(bad.index)
     keys = tx[["id", "timestamp_utc", "wallet", "amount"]].rename(columns={"amount": "tx_amount"})
@@ -65,11 +67,14 @@ def apply_overrides(tx: pd.DataFrame, labels: pd.DataFrame, overrides: pd.DataFr
     hits = hits[(hits["amt"] - hits["tx_amount"]).abs() < 0.005]
     lost = ov.loc[~ov.index.isin(hits["index"])]
     if len(lost):
-        report.add(WARNING, "override_no_match", f"Погоджені мітки без транзакції в Spendee: {len(lost)}",
+        report.add(WARNING, "override_no_match", f"Погоджені мітки, для яких не знайшлося транзакції: {len(lost)}",
+                   hint="Мабуть, транзакцію змінили чи видалили в Spendee, тож мітку не додано. "
+                        "Перевір ці рядки в label_overrides.csv.", details=
                    [f"{r.date_utc} {r.wallet} {r.amount} {r.label}" for r in lost.itertuples()])
     many = hits["index"].value_counts()
     if (many > 1).any():
-        report.add(WARNING, "override_many", "Погоджена мітка підходить до кількох однакових транзакцій",
+        report.add(WARNING, "override_many", "Одна погоджена мітка підходить до кількох однакових транзакцій",
+                   hint="Мітку додано до всіх них. Перевір, чи це правильно.", details=
                    [f"{ov.loc[i, 'date_utc']} {ov.loc[i, 'wallet']} {ov.loc[i, 'amount']}" for i in many[many > 1].index])
     drop = hits[hits["replaces"] != ""][["id", "replaces"]].rename(columns={"replaces": "label"})
     gone = set(zip(drop["id"], drop["label"]))
@@ -96,13 +101,15 @@ def apply_rules(tx: pd.DataFrame, labels: pd.DataFrame, rules: pd.DataFrame,
     added = []
     for n, rule in enumerate(rules.itertuples(), start=2):
         if not rule.label or not (rule.merchant or rule.note_contains):
-            report.add(ERROR, "bad_label_rule", f"label_rules.csv, рядок {n}: потрібні мітка і продавець або нотатка")
+            report.add(ERROR, "bad_label_rule", f"Правило міток у рядку {n} неповне",
+                       hint="У label_rules.csv потрібні мітка і продавець або нотатка.")
             continue
         low, high = (pd.to_numeric(v.replace(",", "."), errors="coerce") if v else None
                      for v in (rule.min_amount, rule.max_amount))
         if (rule.min_amount and pd.isna(low)) or (rule.max_amount and pd.isna(high)):
             report.add(ERROR, "bad_label_rule",
-                       f"label_rules.csv, рядок {n}: сума має бути числом ({rule.min_amount!r}, {rule.max_amount!r})")
+                       f"Правило міток у рядку {n}: сума не число ({rule.min_amount!r}, {rule.max_amount!r})",
+                       hint="Виправ min_amount / max_amount у label_rules.csv.")
             continue
         mask = ~taken
         if rule.merchant:
