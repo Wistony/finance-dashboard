@@ -272,7 +272,8 @@ def monthly_figure(table: pd.DataFrame, currency: str, partial_month: pd.Timesta
                 marker={**soft_bar(COLORS["expense"], T.surface), "pattern": pattern},
                 customdata=custom(regular), hovertemplate="%{customdata}")
     if (table["one_off"] > 0).any():
-        fig.add_bar(name="з них разові", x=x, y=table["one_off"], base=regular, offsetgroup="expense",
+        one_off = table["one_off"].where(table["one_off"] > 0)  # zero/None: draw nothing, no stray outline
+        fig.add_bar(name="з них разові", x=x, y=one_off, base=regular, offsetgroup="expense",
                     marker={**soft_bar(COLORS["one_off"], T.surface), "pattern": pattern},
                     customdata=custom(table["one_off"]), hovertemplate="%{customdata}")
     if not expense_mode:

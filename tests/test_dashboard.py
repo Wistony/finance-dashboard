@@ -84,3 +84,13 @@ def test_no_quality_window_without_issues(tmp_path, basic_rates):
     data.report.issues = [i for i in data.report.issues if i.severity == "info"]
     app = create_app(data)
     assert _find(app.layout, "quality-open") is None and _find(app.layout, "quality-window") is None
+
+
+def test_zero_one_off_months_draw_no_bar():
+    from findash.dashboard.pages.overview import monthly_figure
+    months = pd.to_datetime(["2024-01-01", "2024-02-01"])
+    table = pd.DataFrame({"month": months, "income": [100.0, 100.0], "expense": [50.0, 60.0],
+                          "one_off": [0.0, 10.0], "net": [50.0, 40.0]})
+    fig = monthly_figure(table, "UAH", None, months[-1])
+    bar = next(t for t in fig.data if t.name == "з них разові")
+    assert pd.isna(bar.y[0]) and bar.y[1] == 10.0
