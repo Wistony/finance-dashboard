@@ -9,10 +9,10 @@ from findash.pipeline import build
 SCRIPT = REPO_ROOT / "tools" / "make_demo_data.py"
 
 
-def _generate(tmp_path, seed):
+def _generate(tmp_path, seed, *extra):
     out = tmp_path / f"demo{seed}"
     subprocess.run([sys.executable, str(SCRIPT), "--out", str(out), "--seed", str(seed), "--years", "2",
-                    "--end", "2026-06-30"], check=True, capture_output=True)
+                    "--end", "2026-06-30", *extra], check=True, capture_output=True)
     return out
 
 
@@ -32,3 +32,11 @@ def test_same_seed_same_data_and_new_seed_new_trends(tmp_path):
     read = lambda out: (out / "spendee" / "mono.csv").read_text(encoding="utf-8")
     assert read(a) == read(b)
     assert read(a) != read(c)
+
+
+def test_issues_option_gives_data_warnings(tmp_path):
+    data = build(load_settings(_generate(tmp_path, 3, "--issues") / "config.yaml"))
+    codes = {i.code for i in data.report.issues}
+    assert {"rate_fallback", "unknown_label", "no_category", "unpaired_transfer", "one_off_no_match",
+            "trimmed_spaces", "label_spaces"} <= codes
+    assert not [i for i in data.report.issues if i.severity == "error"]

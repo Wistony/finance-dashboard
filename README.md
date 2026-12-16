@@ -68,6 +68,7 @@ python -m findash.dashboard
 ```powershell
 python tools/make_demo_data.py            # новий набір у папці demo (ігнорується git)
 python tools/make_demo_data.py --seed 7   # той самий набір ще раз; --years 4 - тривалість
+python tools/make_demo_data.py --issues   # плюс типові проблеми в даних, щоб показати зауваження
 $env:PYTHONPATH = "src"
 $env:FINDASH_CONFIG = "demo/config.yaml"
 $env:FINDASH_PORT = "8051"                # щоб не заважати справжньому дашборду на 8050
