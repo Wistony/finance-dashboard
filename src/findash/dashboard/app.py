@@ -17,7 +17,7 @@ MAX_DETAILS = 5
 
 
 def _plural(n: int, one: str, few: str, many: str) -> str:
-    """Ukrainian noun form for a count: 1 зауваження, 3 зауваження, 5 зауважень."""
+    """Ukrainian noun form for a count: 1 неточність, 3 неточності, 5 неточностей."""
     if n % 10 == 1 and n % 100 != 11:
         return one
     if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
@@ -35,13 +35,13 @@ def _quality_badge(data: Dataset) -> html.Div | html.Button:
     """One line in the sidebar; the full list opens in a window, so the sidebar stays short."""
     issues = _quality_issues(data)
     if not issues:
-        return html.Div([html.Span(className="dot-ok"), "Дані без зауважень"], className="sidebar-status")
+        return html.Div([html.Span(className="dot-ok"), "Дані без неточностей"], className="sidebar-status")
     level = "error" if any(i.severity == "error" for i in issues) else "warning"
     n = len(issues)
     return html.Button(id="quality-open", type="button", className=f"quality-badge quality-{level}",
-                       title="Показати зауваження до даних", children=[
-                           html.Span(className="quality-dot"),
-                           html.Span(f"{n} {_plural(n, 'зауваження', 'зауваження', 'зауважень')} до даних"),
+                       title="Показати неточності в даних", children=[
+                           html.Span("⚠", className="quality-icon", **{"aria-hidden": "true"}),
+                           html.Span(f"{n} {_plural(n, 'неточність', 'неточності', 'неточностей')} у\u00a0даних"),
                            html.Span("→", className="quality-arrow"),
                        ])
 
@@ -76,7 +76,7 @@ def _quality_window(data: Dataset) -> html.Div | None:
         html.Div(id="quality-backdrop", className="quality-backdrop"),
         html.Div(className="quality-dialog", role="dialog", **{"aria-labelledby": "quality-title"}, children=[
             html.Button("×", id="quality-close", type="button", className="quality-close", title="Закрити"),
-            html.H3("Зауваження до даних", id="quality-title", className="quality-title"),
+            html.H3("Неточності в даних", id="quality-title", className="quality-title"),
             html.Div(summary, className="quality-summary"),
             html.Div(className="quality-scroll", children=html.Table(className="quality-table", children=[
                 html.Thead(html.Tr([html.Th(""), html.Th("Що сталося і що зробити"), html.Th("Деталі")])),
@@ -87,7 +87,7 @@ def _quality_window(data: Dataset) -> html.Div | None:
 
 
 def _theme_switch() -> dbc.RadioItems:
-    """Editorial or clean look; remembered in the browser between visits."""
+    """Warm, light or dark look; remembered in the browser between visits."""
     switch = _segmented("f-theme", [{"label": v, "value": k} for k, v in THEME_LABELS.items()],
                         DEFAULT_THEME, "seg-theme")
     switch.persistence = True

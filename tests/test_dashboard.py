@@ -50,9 +50,10 @@ def test_every_page_follows_the_contract():
 
 def test_plural_forms():
     from findash.dashboard.app import _plural
-    forms = ("зауваження", "зауваження", "зауважень")
-    assert [_plural(n, *forms) for n in (1, 3, 5, 11, 12, 21, 22, 25)] == [
-        "зауваження", "зауваження", "зауважень", "зауважень", "зауважень", "зауваження", "зауваження", "зауважень"]
+    forms = ("неточність", "неточності", "неточностей")
+    assert [_plural(n, *forms) for n in (1, 3, 5, 11, 12, 21, 22, 25, 104, 111)] == [
+        "неточність", "неточності", "неточностей", "неточностей", "неточностей", "неточність", "неточності",
+        "неточностей", "неточності", "неточностей"]
 
 
 def _find(component, id_):
@@ -70,7 +71,7 @@ def test_quality_issues_open_in_a_window(tmp_path, basic_rates):
             "2024-03-11T12:00:00+00:00,Card,Expense,Food,-5.0,UAH,,,A\n")
     app = create_app(build(make_settings(tmp_path, {"card": body}, basic_rates)))
     badge = _find(app.layout, "quality-open")
-    assert badge is not None and "до даних" in badge.children[1].children
+    assert badge is not None and "неточностей у\u00a0даних" in badge.children[1].children
     window = _find(app.layout, "quality-window")
     assert "d-none" in window.className
     assert _find(window, "quality-close") is not None

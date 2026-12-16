@@ -158,7 +158,7 @@ DUSK = Theme(
 )
 
 THEMES = {"editorial": EDITORIAL, "clean": CLEAN, "dusk": DUSK}
-THEME_LABELS = {"editorial": "Редакційний", "clean": "Clean", "dusk": "Сутінки"}
+THEME_LABELS = {"editorial": "Теплий", "clean": "Світлий", "dusk": "Темний"}
 DEFAULT_THEME = "editorial"
 
 _active: contextvars.ContextVar[Theme] = contextvars.ContextVar("findash_theme", default=EDITORIAL)
