@@ -18,6 +18,7 @@ from plotly.subplots import make_subplots
 from dash import Input, Output, State, ctx, dcc, html, no_update
 
 from ...metrics import by_category, category_change, category_month, totals
+from ...metrics import full_months as _full_months
 from ..components import GAP, GRAPH_CONFIG, bar_label_font, card, empty_figure, kpi_tile, layout_base
 from ..filters import Filters, _segmented, period_months
 from ..fmt import money, month_label, percent
@@ -100,13 +101,7 @@ def change_bars(change: pd.DataFrame, currency: str, top: int = TOP_CHANGES) -> 
 
 def full_months(f: Filters, last_date: pd.Timestamp | None) -> list[pd.Timestamp]:
     """Months wholly inside the period and the data (no cut first month, no unfinished last one)."""
-    start = f.data_start()
-    end = min(f.end, last_date) if last_date is not None else f.end
-    out = []
-    for m in pd.date_range(start.replace(day=1), end, freq="MS"):
-        if m >= start and m + pd.offsets.MonthEnd(0) <= end:
-            out.append(m)
-    return out
+    return _full_months(f.start, f.end, f.first_date, last_date)
 
 
 def category_average(matrix: pd.DataFrame, months: list[pd.Timestamp]) -> pd.Series:
@@ -287,10 +282,15 @@ def kpi_tiles(rows: pd.DataFrame, prev: pd.DataFrame | None, f: Filters,
                          f"({money(before, cur)})"])
     else:
         cmp = "За попередній період даних немає"
-    n_months = months_in_period(f, last_date)
-    avg = now / n_months if n_months else None
-    partial = last_date is not None and f.end > last_date and f.start <= last_date
-    avg_sub = f"за {n_months} міс." + (f", останній неповний (дані до {last_date:%d.%m.%Y})" if partial else "")
+    months = full_months(f, last_date)
+    if months:
+        in_full = rows[(rows["kind"] == "expense") & rows["month"].isin(months)]
+        avg = totals(in_full, cur).expense / len(months)
+        avg_sub = f"за {len(months)} повн. міс."
+        if len(months) < len(period_months(f, last_date)):
+            avg_sub += " (неповні місяці не враховано)"
+    else:
+        avg, avg_sub = None, "немає повних місяців"
     cats = by_category(rows, cur)
     if cats.empty:
         top_value, top_sub = "-", "Немає витрат"

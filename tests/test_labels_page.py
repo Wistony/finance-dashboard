@@ -58,7 +58,7 @@ def test_coverage_tile_tells_share(tmp_path):
     cov = coverage(rows, d.labels, "uah")
     assert (cov.expenses, cov.labeled) == (6, 5)
     tiles = _text(page.kpi_tiles(cov, groups(rows, d.labels, d.label_dictionary, "uah", "trip"),
-                               subscription_matrix(rows, d.labels, d.label_dictionary, "uah"), "uah", 3))
+                               subscription_matrix(rows, d.labels, d.label_dictionary, "uah"), "uah", f.full_months()))
     assert "90%" in tiles        # 560 of 620 UAH
     assert "400" in tiles        # the trip
 

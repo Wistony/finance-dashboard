@@ -62,8 +62,16 @@ def test_kpis_use_selected_currency(tmp_path):
     f = _filters("usd")
     tiles = str(expenses.kpi_tiles(f.rows(tx), f.previous_rows(tx), f, pd.Timestamp("2024-03-15")))
     assert "$3" in tiles                 # 120 UAH / 40 = $3
-    assert "останній неповний" in tiles  # data ends mid-month
+    assert "немає повних місяців" in tiles  # data ends mid-month, March is not whole
     assert "Food" in tiles
+
+
+def test_average_per_month_counts_whole_months_only(tmp_path):
+    tx = _data(tmp_path).transactions
+    f = Filters.from_store({"start": "2024-02-01", "end": "2024-03-31", "currency": "uah"})
+    tiles = str(expenses.kpi_tiles(f.rows(tx), None, f, pd.Timestamp("2024-03-15")))
+    assert "за 1 повн. міс. (неповні місяці не враховано)" in tiles
+    assert "'50" in tiles.replace("\u00a0", "")  # only February: 50 UAH, not (50 + 120) / 2
 
 
 def test_months_in_period_stops_at_last_date():

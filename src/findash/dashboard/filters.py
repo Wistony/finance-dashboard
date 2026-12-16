@@ -8,7 +8,7 @@ import dash_bootstrap_components as dbc
 import pandas as pd
 from dash import dcc, html
 
-from ..metrics import comparable_period, data_covers, filter_tx
+from ..metrics import comparable_period, data_covers, filter_tx, full_months
 
 PRESETS = {
     "month": "Місяць",
@@ -52,6 +52,10 @@ class Filters:
     def shown_end(self) -> pd.Timestamp:
         """The end of the period, or the last date in the data if the period is not over yet."""
         return min(self.end, self.last_date) if self.last_date is not None else self.end
+
+    def full_months(self) -> list[pd.Timestamp]:
+        """Months wholly inside the period and the data - the only ones an average per month counts."""
+        return full_months(self.start, self.end, self.first_date, self.last_date)
 
     def partial_month(self) -> pd.Timestamp | None:
         """The first day of the last month when the data ends before the period does, else None."""

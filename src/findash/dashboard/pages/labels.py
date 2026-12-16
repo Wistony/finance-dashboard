@@ -228,7 +228,9 @@ def yearly_table(by_year: pd.DataFrame, currency: str) -> html.Div:
 
 # ---------- KPI tiles ----------
 
-def kpi_tiles(cov, trips: pd.DataFrame, subs: pd.DataFrame, currency: str, n_months: int) -> dbc.Row:
+def kpi_tiles(cov, trips: pd.DataFrame, subs: pd.DataFrame, currency: str,
+              full_months: list[pd.Timestamp]) -> dbc.Row:
+    """``full_months`` - months wholly inside the period and the data: the average per month counts only them."""
     if cov.expenses:
         cov_value = percent(cov.amount_share)
         cov_sub = (f"суми витрат має хоч одну мітку ({cov.labeled} з {cov.expenses} операцій, "
@@ -238,8 +240,14 @@ def kpi_tiles(cov, trips: pd.DataFrame, subs: pd.DataFrame, currency: str, n_mon
     trips_total = float(trips["amount"].sum()) if not trips.empty else 0.0
     trips_sub = f"{len(trips)} поїздок з міткою" if len(trips) else "Немає поїздок з міткою"
     subs_total = float(subs.values.sum()) if not subs.empty else 0.0
-    subs_sub = (f"{len(subs)} сервісів, в середньому {money(subs_total / n_months, currency)} на місяць"
-                if len(subs) and n_months else "Немає підписок з міткою")
+    if not len(subs):
+        subs_sub = "Немає підписок з міткою"
+    elif full_months:
+        in_full = float(subs.reindex(columns=full_months, fill_value=0.0).values.sum())
+        subs_sub = (f"{len(subs)} сервісів, в середньому {money(in_full / len(full_months), currency)} на місяць "
+                    f"(за {len(full_months)} повн. міс.)")
+    else:
+        subs_sub = f"{len(subs)} сервісів, середнє на місяць - лише за повні місяці"
     return dbc.Row(className="g-3 mb-3", children=[
         kpi_tile("Покриття мітками", cov_value, cov_sub, "labels-kpi-coverage"),
         kpi_tile("Поїздки", money(trips_total, currency), trips_sub, "labels-kpi-trips"),
@@ -310,7 +318,7 @@ def register(app, data):
         if partial is not None and partial in months:
             note = (note + " " if note else "") + f"* неповний місяць: дані до {last:%d.%m.%Y}."
         trips = groups(rows, labels, dictionary, cur, "trip")
-        return (kpi_tiles(coverage(rows, labels, cur), trips, matrix, cur, len(months)),
+        return (kpi_tiles(coverage(rows, labels, cur), trips, matrix, cur, f.full_months()),
                 coverage_months_figure(coverage_by(rows, labels, cur, "month"), cur),
                 coverage_categories_figure(coverage_by(rows, labels, cur, "category"), cur),
                 subscriptions_heatmap(matrix, gaps, cur, partial), note,
