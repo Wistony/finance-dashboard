@@ -17,8 +17,8 @@ import dash_bootstrap_components as dbc
 import pandas as pd
 from dash import Input, Output, html, no_update
 
-from ...metrics import filter_tx
-from ...savings import MIN_GROWTH, MIN_SHARE, Savings, savings
+from ...savings import MIN_GROWTH, MIN_SHARE, Savings
+from .. import cache
 from ..components import card, kpi_tile
 from ..filters import Filters
 from ..fmt import money, percent, signed_money
@@ -191,10 +191,7 @@ def layout():
 
 
 def compute(data, f: Filters, last_date: pd.Timestamp | None) -> Savings:
-    tx = data.transactions
-    rows = filter_tx(tx, None, None, f.categories, f.wallets, exclude_one_offs=True)
-    return savings(rows, data.labels, data.label_dictionary, f.currency, f.start, f.end,
-                   tx["date"].min(), last_date if last_date is not None else tx["date"].max())
+    return cache.savings(data, f.categories, f.wallets, f.currency, f.start, f.end, last_date)
 
 
 def register(app, data):
@@ -202,6 +199,7 @@ def register(app, data):
                   Output("savings-kpis", "children"), Output("savings-recs", "children"),
                   Output("savings-facts", "children"), Output("savings-method", "children"),
                   Input("filters", "data"))
+    @cache.memo
     def update_page(store):
         if not store:
             return (no_update,) * 6

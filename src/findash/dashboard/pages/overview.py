@@ -21,12 +21,11 @@ from ...metrics import (
     category_change,
     comparable_period,
     data_covers,
-    filter_tx,
     monthly,
     totals,
 )
-from ...savings import Savings, is_year_earlier, savings
-from .. import fmt
+from ...savings import Savings, is_year_earlier
+from .. import cache, fmt
 from ..components import delta, framed, graph
 from ..fmt import month_label, month_ticks
 from ..filters import Filters
@@ -71,7 +70,7 @@ def compare(f: Filters, tx: pd.DataFrame, last_date: pd.Timestamp) -> Comparison
     partial_to = last_date if last_date < f.end else None
     if not data_covers(prev_start, tx["date"].min()):
         return Comparison(current, None, prev_start, prev_end, partial_to)
-    prev_rows = filter_tx(tx, prev_start, prev_end, f.categories, f.wallets, f.exclude_one_offs)
+    prev_rows = cache.rows(tx, prev_start, prev_end, f.categories, f.wallets, f.exclude_one_offs)
     return Comparison(current, totals(prev_rows, f.currency), prev_start, prev_end, partial_to, prev_rows)
 
 
@@ -90,7 +89,7 @@ def expense_only(f: Filters, tx: pd.DataFrame) -> bool:
     """
     if not f.categories:
         return False
-    picked = filter_tx(tx, categories=f.categories)
+    picked = cache.rows(tx, categories=f.categories)
     return not (picked["kind"] == "income").any()
 
 
@@ -111,8 +110,8 @@ class Shares:
 
 
 def shares(f: Filters, tx: pd.DataFrame, start, end) -> Shares:
-    picked = totals(filter_tx(tx, start, end, f.categories, f.wallets, f.exclude_one_offs), f.currency)
-    everything = totals(filter_tx(tx, start, end, None, f.wallets, f.exclude_one_offs), f.currency)
+    picked = totals(cache.rows(tx, start, end, f.categories, f.wallets, f.exclude_one_offs), f.currency)
+    everything = totals(cache.rows(tx, start, end, None, f.wallets, f.exclude_one_offs), f.currency)
     return Shares(picked.expense, everything.expense, everything.income)
 
 
@@ -544,7 +543,7 @@ def render(store: dict | None, tx: pd.DataFrame):
         caption += " · вибрано лише категорії витрат, тому доходи, нетто і норма заощаджень не показуються"
         now = shares(f, tx, f.start, f.end)
         before = shares(f, tx, c.prev_start, c.prev_end) if c.previous is not None else None
-        table = share_table(table, filter_tx(tx, f.start, f.end, None, f.wallets, f.exclude_one_offs), f.currency)
+        table = share_table(table, cache.rows(tx, f.start, f.end, None, f.wallets, f.exclude_one_offs), f.currency)
         full = table if partial_month is None else table[table["month"] != partial_month]
         avg = float(full["expense"].mean()) if len(full) else None
         return (caption, expense_kpi_cards(c, now, before, f.currency, avg, len(full)),
@@ -622,14 +621,13 @@ def register(app, data):
     tx = data.transactions
 
     @app.callback(Output("overview-economy", "children"), Input("filters", "data"))
+    @cache.memo
     def update_economy(store):
         if not store:
             raise PreventUpdate
         f = Filters.from_store(store)
         last = pd.Timestamp(store["last_date"]) if store.get("last_date") else tx["date"].max()
-        rows = filter_tx(tx, None, None, f.categories, f.wallets, exclude_one_offs=True)
-        res = savings(rows, data.labels, data.label_dictionary, f.currency, f.start, f.end,
-                      tx["date"].min(), last)
+        res = cache.savings(data, f.categories, f.wallets, f.currency, f.start, f.end, last)
         return economy_card(res, f.currency)
 
     @app.callback(Output("overview-period", "children"), Output("overview-kpis", "children"),
@@ -639,6 +637,7 @@ def register(app, data):
                   Output("overview-top-title", "children"), Output("overview-top", "children"),
                   Output("overview-savings-note", "children"),
                   Input("filters", "data"))
+    @cache.memo
     @themed
     def update(store):
         return render(store, tx)

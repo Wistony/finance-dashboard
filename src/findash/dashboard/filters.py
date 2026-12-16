@@ -8,7 +8,8 @@ import dash_bootstrap_components as dbc
 import pandas as pd
 from dash import dcc, html
 
-from ..metrics import comparable_period, data_covers, filter_tx, full_months
+from . import cache
+from ..metrics import comparable_period, data_covers, full_months
 
 PRESETS = {
     "month": "Місяць",
@@ -43,7 +44,7 @@ class Filters:
 
     def rows(self, tx: pd.DataFrame) -> pd.DataFrame:
         """Income and expense rows for the selected period, categories, wallets and one-off switch."""
-        return filter_tx(tx, self.start, self.end, self.categories, self.wallets, self.exclude_one_offs)
+        return cache.rows(tx, self.start, self.end, self.categories, self.wallets, self.exclude_one_offs)
 
     def data_start(self) -> pd.Timestamp:
         """The start of the period, or the first date in the data if the period starts earlier."""
@@ -73,7 +74,7 @@ class Filters:
         start, end = self.previous_period()
         if not data_covers(start, tx["date"].min()):
             return None
-        return filter_tx(tx, start, end, self.categories, self.wallets, self.exclude_one_offs)
+        return cache.rows(tx, start, end, self.categories, self.wallets, self.exclude_one_offs)
 
 
 def period_months(f: Filters, last_date: pd.Timestamp | None) -> list[pd.Timestamp]:

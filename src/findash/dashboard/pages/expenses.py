@@ -19,6 +19,7 @@ from dash import Input, Output, State, ctx, dcc, html, no_update
 
 from ...metrics import by_category, category_change, category_month, totals
 from ...metrics import full_months as _full_months
+from .. import cache
 from ..components import GAP, bar_label_font, card, empty_figure, graph, kpi_tile, layout_base
 from ..filters import Filters, _segmented, period_months
 from ..fmt import money, month_label, percent
@@ -355,6 +356,7 @@ def register(app, data):
                   Output("expenses-heatmap", "figure"), Output("expenses-heatmap-note", "children"),
                   Output("expenses-drill-category", "options"),
                   Input("filters", "data"), Input("expenses-drill-category", "value"))
+    @cache.memo
     @themed
     def update_overview(store, selected):
         if not store:
@@ -387,6 +389,7 @@ def register(app, data):
 
     @app.callback(Output("expenses-top", "figure"), Output("expenses-top-caption", "children"),
                   Input("filters", "data"), Input("expenses-drill-category", "value"))
+    @cache.memo
     @themed
     def update_top(store, category):
         if not store:
@@ -430,6 +433,7 @@ def register(app, data):
                   Output("expenses-drill-month-label", "children"), Output("expenses-drill-reset", "className"),
                   Input("filters", "data"), Input("expenses-drill-category", "value"),
                   Input("expenses-drill-month", "data"), Input("expenses-sort", "value"))
+    @cache.memo
     @themed
     def update_drill(store, category, month, sort):
         hidden = "drill-reset d-none"
