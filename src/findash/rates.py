@@ -40,12 +40,12 @@ def read_rates(path: Path, report: QualityReport) -> pd.DataFrame:
     bad = rates[rates[["date", "rate"]].isna().any(axis=1)]
     if len(bad):
         report.add(ERROR, "bad_rate_row", f"У файлі курсів НБУ не вдалося прочитати {len(bad)} рядків",
-                   hint="Ці рядки пропущено. Перевір формат: дата ДД.ММ.РРРР, курс з крапкою.")
+                   hint="Ці рядки пропущено. Напиши Claude, щоб він перевірив файл курсів НБУ.")
         rates = rates.drop(bad.index)
     dups = rates[rates.duplicated(["date", "currency"], keep=False)]
     if len(dups):
         report.add(WARNING, "duplicate_rate", f"У файлі курсів НБУ кілька курсів на одну дату: {len(dups)} рядків",
-                   hint="Взято перший курс. Видали зайві рядки з файлу.", details=
+                   hint="Взято перший курс. Напиши Claude, щоб він прибрав дублі в курсах.", details=
                    sorted({f"{d:%d.%m.%Y} {c}" for d, c in zip(dups["date"], dups["currency"])}))
         rates = rates.drop_duplicates(["date", "currency"], keep="first")
     for cur, grp in rates.groupby("currency"):
@@ -93,14 +93,14 @@ def convert(df: pd.DataFrame, rates: pd.DataFrame, report: QualityReport) -> pd.
     known = set(rates["currency"])
     if "USD" not in known:
         report.add(ERROR, "no_usd_rates", "У файлі курсів НБУ немає долара (USD)",
-                   hint="Суми в доларах не пораховано. Завантаж файл курсів НБУ з USD.")
+                   hint="Суми в доларах не пораховано. Напиши Claude, щоб він оновив курси НБУ з USD.")
     for cur in sorted(set(out["currency"]) - {"UAH"}):
         mask = out["currency"] == cur
         if cur not in known:
             rows = out[mask]
             report.add(ERROR, "unknown_currency",
                        f"Валюти {cur} немає у файлі курсів НБУ: {mask.sum()} транзакцій не перераховано",
-                       hint=f"Додай курси {cur} у файл курсів НБУ.", details=
+                       hint=f"Напиши Claude, щоб він додав курси {cur} до курсів НБУ.", details=
                        [f"{r.date:%d.%m.%Y} {r.wallet} {r.amount} {cur}" for r in rows.itertuples()])
             continue
         own = lookup_rates(out.loc[mask, "date"], cur, rates)
@@ -117,7 +117,7 @@ def convert(df: pd.DataFrame, rates: pd.DataFrame, report: QualityReport) -> pd.
         days = sorted(set(fallback["date"]))
         report.add(WARNING, "rate_fallback",
                    f"У файлі курсів НБУ бракує {len(days)} дат(и)",
-                   hint=f"Для {len(fallback)} транзакцій взято курс найближчого дня. Онови файл курсів НБУ.",
+                   hint=f"Для {len(fallback)} транзакцій взято курс найближчого дня. Напиши Claude, щоб він оновив курси НБУ.",
                    details=
                    [f"{d:%d.%m.%Y}" for d in days])
     report.stats["Транзакцій із курсом не на свою дату"] = int(out["rate_fallback"].sum())

@@ -43,7 +43,7 @@ def read_csv_optional(path: Path, columns: list[str], report: QualityReport) -> 
     missing = [c for c in columns if c not in table.columns]
     if missing:
         report.add(ERROR, "bad_reference_columns", f"У довіднику {Path(path).name} бракує колонок: {', '.join(missing)}",
-                   hint="Файл не використано. Порівняй його з прикладом у config/examples.")
+                   hint="Файл не використано. Напиши Claude, щоб він перевірив довідник міток.")
         return pd.DataFrame(columns=columns)
     return table[columns].apply(lambda s: s.str.strip())
 
@@ -59,7 +59,7 @@ def apply_overrides(tx: pd.DataFrame, labels: pd.DataFrame, overrides: pd.DataFr
     bad = overrides[when.isna() | amount.isna() | (overrides["label"] == "")]
     if len(bad):
         report.add(ERROR, "bad_override", f"У погоджених мітках не вдалося прочитати {len(bad)} рядків",
-                   hint="Ці рядки пропущено. Перевір дату й суму в label_overrides.csv.", details=
+                   hint="Ці рядки пропущено. Напиши Claude, щоб він перевірив ці мітки.", details=
                    [f"{r.date_utc} {r.wallet} {r.amount} {r.label}" for r in bad.itertuples()])
     ov = overrides.assign(when=when, amt=amount).drop(bad.index)
     keys = tx[["id", "timestamp_utc", "wallet", "amount"]].rename(columns={"amount": "tx_amount"})
@@ -69,7 +69,7 @@ def apply_overrides(tx: pd.DataFrame, labels: pd.DataFrame, overrides: pd.DataFr
     if len(lost):
         report.add(WARNING, "override_no_match", f"Погоджені мітки, для яких не знайшлося транзакції: {len(lost)}",
                    hint="Мабуть, транзакцію змінили чи видалили в Spendee, тож мітку не додано. "
-                        "Перевір ці рядки в label_overrides.csv.", details=
+                        "Напиши Claude, щоб він оновив ці мітки.", details=
                    [f"{r.date_utc} {r.wallet} {r.amount} {r.label}" for r in lost.itertuples()])
     many = hits["index"].value_counts()
     if (many > 1).any():
@@ -102,14 +102,14 @@ def apply_rules(tx: pd.DataFrame, labels: pd.DataFrame, rules: pd.DataFrame,
     for n, rule in enumerate(rules.itertuples(), start=2):
         if not rule.label or not (rule.merchant or rule.note_contains):
             report.add(ERROR, "bad_label_rule", f"Правило міток у рядку {n} неповне",
-                       hint="У label_rules.csv потрібні мітка і продавець або нотатка.")
+                       hint="Напиши Claude, щоб він виправив правила міток.")
             continue
         low, high = (pd.to_numeric(v.replace(",", "."), errors="coerce") if v else None
                      for v in (rule.min_amount, rule.max_amount))
         if (rule.min_amount and pd.isna(low)) or (rule.max_amount and pd.isna(high)):
             report.add(ERROR, "bad_label_rule",
                        f"Правило міток у рядку {n}: сума не число ({rule.min_amount!r}, {rule.max_amount!r})",
-                       hint="Виправ min_amount / max_amount у label_rules.csv.")
+                       hint="Напиши Claude, щоб він виправив суми в правилах міток.")
             continue
         mask = ~taken
         if rule.merchant:
