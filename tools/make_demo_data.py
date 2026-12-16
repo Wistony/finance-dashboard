@@ -29,6 +29,8 @@ from zoneinfo import ZoneInfo
 
 KYIV = ZoneInfo("Europe/Kyiv")
 REPO_ROOT = Path(__file__).resolve().parents[1]
+# Marks the settings file as invented data; the hosted demo (findash.hosting) refuses any other.
+DEMO_MARKER = "demo: true"
 AUTHOR = "Demo User"
 
 CARD, CASH, SAVINGS, FX, LOANS = "Mono", "Cash", "Savings", "Mono - FX", "Loans"
@@ -533,6 +535,7 @@ class Generator:
         base = base.as_posix()
         (out / "config.yaml").write_text(
             "# Демо-дані: усе вигадане, згенеровано tools/make_demo_data.py\n"
+            f"{DEMO_MARKER}\n"
             f"spendee_dir: {base}/spendee\n"
             f"rates_file: {base}/nbu_rates_usd_eur.csv\n"
             f"reference_dir: {base}/reference\n"
