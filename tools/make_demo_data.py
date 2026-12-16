@@ -7,6 +7,7 @@ seasonality and sudden jumps, so nothing follows the owner's real data.
 
     python tools/make_demo_data.py                # new random set in demo/
     python tools/make_demo_data.py --seed 7       # the same set again
+    python tools/make_demo_data.py --issues       # plus typical data problems the dashboard warns about
     $env:FINDASH_CONFIG = "demo/config.yaml"; $env:FINDASH_PORT = "8051"
     python -m findash.dashboard
 
@@ -108,6 +109,7 @@ class Generator:
         self.one_offs: list[dict] = []
         self.make_rates()
         self.fx_currency = self.r.choice(["USD", "EUR"])
+        self.missing_rate_days: set[date] = set()
 
     # ---------- random helpers ----------
     def t(self, day: date) -> float:
@@ -342,6 +344,32 @@ class Generator:
             if back <= self.end:
                 self.transfer(self.moment(back), LOANS, amt, "UAH", CARD, amt, "UAH", "повернення боргу")
 
+    def inject_issues(self) -> None:
+        """Typical problems of real exports, so the dashboard shows its data warnings in a demo."""
+        r = self.r
+        expenses = [t for t in self.tx if t.type == "Expense" and t.wallet == CARD]
+        # Days without an exchange rate: the nearest day's rate is used and the dates are listed.
+        self.missing_rate_days = {t.when.date() for t in r.sample(expenses, 3)}
+        # A label that is not in the dictionary.
+        for t in r.sample(expenses, 4):
+            t.labels = t.labels + ["Unsorted"]
+        # Spaces around commas between labels and after a category name (trimmed automatically).
+        for t in r.sample([t for t in expenses if t.labels], 3):
+            t.labels = [t.labels[0] + " ", " Weekend"] if len(t.labels) == 1 else t.labels
+        for t in r.sample(expenses, 2):
+            t.category += " "
+        # Expenses without a category: counted as "Без категорії".
+        for t in r.sample([t for t in self.tx if t.type == "Expense" and t.wallet == CASH], 2):
+            t.category = ""
+        # A transfer whose other half was never recorded.
+        d = self.start + timedelta(days=r.randrange(30, self.days - 1))
+        self.tx.append(Tx(self.moment(d), CARD, "Outgoing Transfer", "", -round(r.uniform(500, 3000), -2), "UAH",
+                          "переказ на інший рахунок"))
+        # A one-off rule that no transaction matches.
+        self.one_offs.append(dict(name="Відпустка (дату введено з помилкою)", date=self.end.replace(day=1).isoformat(),
+                                  wallet=CARD, category="Travel", amount=-99999))
+        self.tx.sort(key=lambda t: t.when)
+
     def add(self, tx: Tx) -> None:
         if self.start <= tx.when.date() <= self.end:
             self.tx.append(tx)
@@ -384,6 +412,8 @@ class Generator:
             w.writerow(["Дата", "Час", "Код цифровий", "Код літерний", "Кількість одиниць", "Назва валюти",
                         "Офіційний курс гривні, грн", "Примітка"])
             for day, rates in sorted(self.rates.items()):
+                if day in self.missing_rate_days:
+                    continue
                 w.writerow([f"{day:%d.%m.%Y}", "00.00", 840, "USD", 1, "Долар США", rates["USD"], ""])
                 w.writerow([f"{day:%d.%m.%Y}", "00.00", 978, "EUR", 1, "Євро", rates["EUR"], ""])
 
@@ -474,6 +504,8 @@ def main() -> None:
     parser.add_argument("--out", default=str(REPO_ROOT / "demo"), help="куди записати (за замовчуванням demo/)")
     parser.add_argument("--seed", type=int, default=None, help="число для повторення того самого набору")
     parser.add_argument("--years", type=float, default=None, help="скільки років даних (за замовчуванням 3-5)")
+    parser.add_argument("--issues", action="store_true",
+                        help="додати типові проблеми в даних, щоб дашборд показав зауваження")
     parser.add_argument("--end", default=None, help="остання дата, РРРР-ММ-ДД (за замовчуванням сьогодні)")
     args = parser.parse_args()
 
@@ -483,6 +515,8 @@ def main() -> None:
     start = end - timedelta(days=int(years * 365.25))
     gen = Generator(seed, start, end)
     gen.build()
+    if args.issues:
+        gen.inject_issues()
     gen.write(Path(args.out))
     print(f"Готово: {len(gen.tx)} транзакцій, {start:%d.%m.%Y} - {end:%d.%m.%Y}, seed {seed}. Папка: {args.out}")
 
