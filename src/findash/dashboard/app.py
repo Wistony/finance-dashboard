@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import dash_bootstrap_components as dbc
 import pandas as pd
-from dash import Dash, Input, Output, dcc, html, no_update
+from dash import Dash, Input, Output, ctx, dcc, html, no_update
 
 from ..pipeline import Dataset
 from .filters import _segmented, filter_bar, resolve_period, select_state, selection
@@ -12,15 +12,74 @@ from .pages import PAGES
 from .theme import DEFAULT_THEME, THEME_LABELS, get_theme
 
 
-def _quality_badge(data: Dataset) -> html.Div:
+_SEVERITY_LABELS = {"error": "Помилка", "warning": "Попередження"}
+MAX_DETAILS = 5
+
+
+def _plural(n: int, one: str, few: str, many: str) -> str:
+    """Ukrainian noun form for a count: 1 зауваження, 3 зауваження, 5 зауважень."""
+    if n % 10 == 1 and n % 100 != 11:
+        return one
+    if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+        return few
+    return many
+
+
+def _quality_issues(data: Dataset) -> list:
     errors = [i for i in data.report.issues if i.severity == "error"]
     warnings = [i for i in data.report.issues if i.severity == "warning"]
-    if not errors and not warnings:
+    return errors + warnings
+
+
+def _quality_badge(data: Dataset) -> html.Div | html.Button:
+    """One line in the sidebar; the full list opens in a window, so the sidebar stays short."""
+    issues = _quality_issues(data)
+    if not issues:
         return html.Div([html.Span(className="dot-ok"), "Дані без зауважень"], className="sidebar-status")
-    color = "danger" if errors else "warning"
-    return dbc.Alert(className="small mt-4 p-2", color=color, children=[
-        html.Div(f"Помилок: {len(errors)}, попереджень: {len(warnings)}"),
-        html.Ul([html.Li(i.message) for i in errors + warnings], className="mb-0 ps-3"),
+    level = "error" if any(i.severity == "error" for i in issues) else "warning"
+    n = len(issues)
+    return html.Button(id="quality-open", type="button", className=f"quality-badge quality-{level}",
+                       title="Показати зауваження до даних", children=[
+                           html.Span(className="quality-dot"),
+                           html.Span(f"{n} {_plural(n, 'зауваження', 'зауваження', 'зауважень')} до даних"),
+                           html.Span("→", className="quality-arrow"),
+                       ])
+
+
+def _detail_list(details: list[str]):
+    if not details:
+        return "-"
+    shown = [html.Li(d) for d in details[:MAX_DETAILS]]
+    if len(details) > MAX_DETAILS:
+        shown.append(html.Li(f"і ще {len(details) - MAX_DETAILS}", className="quality-more"))
+    return html.Ul(shown, className="quality-details")
+
+
+def _quality_window(data: Dataset) -> html.Div | None:
+    """The window with every error and warning as a table; hidden until the badge is clicked."""
+    issues = _quality_issues(data)
+    if not issues:
+        return None
+    errors = sum(i.severity == "error" for i in issues)
+    summary = (f"Помилок: {errors}, попереджень: {len(issues) - errors}. "
+               + ("Поки помилки не виправлено, частина цифр може бути неправильною."
+                  if errors else "Цифри пораховано, але з цими припущеннями."))
+    rows = [html.Tr([
+        html.Td(html.Span(_SEVERITY_LABELS[i.severity], className=f"quality-tag quality-tag-{i.severity}")),
+        html.Td(i.message, className="quality-message"),
+        html.Td(_detail_list(i.details)),
+    ]) for i in issues]
+    return html.Div(id="quality-window", className="quality-window d-none", children=[
+        html.Div(id="quality-backdrop", className="quality-backdrop"),
+        html.Div(className="quality-dialog", role="dialog", **{"aria-labelledby": "quality-title"}, children=[
+            html.Button("×", id="quality-close", type="button", className="quality-close", title="Закрити"),
+            html.H3("Зауваження до даних", id="quality-title", className="quality-title"),
+            html.Div(summary, className="quality-summary"),
+            html.Div(className="quality-scroll", children=html.Table(className="quality-table", children=[
+                html.Thead(html.Tr([html.Th(""), html.Th("Що не так"), html.Th("Деталі")])),
+                html.Tbody(rows),
+            ])),
+        ]),
     ])
 
 
@@ -56,6 +115,7 @@ def create_app(data: Dataset) -> Dash:
     app.layout = html.Div(id="app-root", className=f"app theme-{default.name}", style=default.css_vars(), children=[
         dcc.Location(id="url"),
         sidebar,
+        _quality_window(data),
         html.Main(className="content", children=[filter_bar(tx, one_off_names),
                                                  html.Div(id="page", className="page")]),
     ])
@@ -112,6 +172,14 @@ def create_app(data: Dataset) -> Dash:
     def route(path):
         page = PAGES.get(path or "/", PAGES["/"])
         return page.layout()
+
+    if _quality_issues(data):
+        @app.callback(Output("quality-window", "className"),
+                      Input("quality-open", "n_clicks"), Input("quality-close", "n_clicks"),
+                      Input("quality-backdrop", "n_clicks"), prevent_initial_call=True)
+        def toggle_quality(*_):
+            hidden = "" if ctx.triggered_id == "quality-open" else " d-none"
+            return "quality-window" + hidden
 
     for page in PAGES.values():
         page.register(app, data)
