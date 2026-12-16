@@ -40,3 +40,10 @@ def test_issues_option_gives_data_warnings(tmp_path):
     assert {"rate_fallback", "unknown_label", "no_category", "unpaired_transfer", "one_off_no_match",
             "trimmed_spaces", "label_spaces"} <= codes
     assert not [i for i in data.report.issues if i.severity == "error"]
+
+
+def test_demo_income_mostly_covers_spending(tmp_path):
+    tx = build(load_settings(_generate(tmp_path, 177876) / "config.yaml")).transactions
+    tx = tx[tx["kind"] != "transfer"].assign(a=lambda d: d["amount_uah"].abs())
+    months = tx.groupby(["month", "kind"])["a"].sum().unstack().iloc[1:-1]
+    assert (months["income"] > months["expense"]).mean() >= 0.6
