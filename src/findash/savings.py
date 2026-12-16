@@ -7,9 +7,8 @@ from ``Dataset``. Amounts are positive, ``currency`` is "uah" or "usd".
 Rules (kept simple and honest):
 
 - One-off expenses never count, whatever the one-off switch says: there's nothing to cut there.
-- Categories in ``NEVER_CUT`` (family, gifts, charity) are never suggested.
-- Categories in ``FIXED`` (rent and utilities) are only shown as context: a move or a new lease
-  is a decision, not a habit.
+- Every category follows the same rules (family, gifts, charity, rent and utilities included):
+  a recommendation is a hint to look at, not a verdict, so nothing is hidden up front.
 - The baseline is the same span a year earlier for periods up to 12 months (so seasons do not
   distort it: summer is compared with last summer), otherwise the period of the same length right
   before. Both periods are compared per month over whole calendar months only (as every average per
@@ -33,8 +32,6 @@ from .label_metrics import labeled_expenses
 from .metrics import full_months, previous_period
 
 DAYS_PER_MONTH = 365.25 / 12
-NEVER_CUT = {"Family", "Gifts", "Charity"}
-FIXED = {"Utilities & Rent"}
 MIN_GROWTH = 0.15          # +15% per month or more
 MIN_SHARE = 0.01           # and at least 1% of the average monthly expenses
 MIN_PREVIOUS_COVERAGE = 0.5  # the previous period must be covered by data at least by half
@@ -61,7 +58,7 @@ class Level:
 
 @dataclass
 class Recommendation:
-    kind: str                       # "growth", "overlap", "new", "context"
+    kind: str                       # "growth", "overlap", "new"
     item: str                       # category or label name
     level: str                      # "category", "label", "subscription"
     category: str | None
@@ -89,7 +86,7 @@ class Recommendation:
 @dataclass
 class Savings:
     recommendations: list[Recommendation]   # with a saving estimate, largest first
-    notes: list[Recommendation]             # new spending, context: facts without an estimate
+    notes: list[Recommendation]             # new spending: facts without an estimate
     total: float                            # sum of the estimates, per month
     months_now: int                         # whole months compared now
     months_before: int                      # whole months of the baseline that the data covers
@@ -291,14 +288,8 @@ def savings(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
         lab_before = _subcategory_labels(before, labels, dictionary)
         flagged = set()
         for cat, grp in now.groupby("category"):
-            if cat in NEVER_CUT:
-                continue
             a = _level(grp, currency, m_now)
             b = _level(before[before["category"] == cat], currency, m_before)
-            if cat in FIXED:
-                if a.amount - b.amount >= threshold:
-                    notes.append(Recommendation("context", str(cat), "category", str(cat), a, b))
-                continue
             if _active_share(before[before["category"] == cat], months_before[0],
                              months_before[-1] + pd.offsets.MonthEnd(0)) < MIN_BASELINE_MONTHS:
                 if a.amount >= threshold:
@@ -313,7 +304,7 @@ def savings(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
         # subcategory labels (e.g. coffee) inside categories that did not grow as a whole
         for name, grp in lab_now.groupby("name"):
             cat = grp["category"].mode().iloc[0]
-            if cat in flagged or cat in NEVER_CUT or cat in FIXED:
+            if cat in flagged:
                 continue
             a = _level(grp, currency, m_now)
             b_rows = lab_before[lab_before["name"] == name]
@@ -326,7 +317,7 @@ def savings(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
                 ce, ke = _split(a, b)
                 recs.append(Recommendation("growth", str(name), "label", str(cat), a, b,
                                            a.amount - b.amount, ce, ke))
-        # a label inside a category that is already new or context says nothing more
+        # a label inside a category that is already new says nothing more
         covered = {n.category for n in notes if n.level == "category"}
         notes = [n for n in notes if n.level == "category" or n.category not in covered]
         notes += new_subscriptions(now, before, labels, dictionary, currency, m_now)

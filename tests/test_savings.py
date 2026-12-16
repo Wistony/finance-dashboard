@@ -55,12 +55,21 @@ def test_growth_saving_is_return_to_previous_level_and_splits_exactly():
     assert res.total == pytest.approx(rec.saving)
 
 
-def test_small_growth_and_never_cut_categories_are_skipped():
-    rows = (_monthly(2023, "Food", 1000) + _monthly(2024, "Food", 1050)          # +5%: noise
-            + _monthly(2023, "Family", 100) + _monthly(2024, "Family", 900))     # never suggested
+def test_small_growth_is_skipped():
+    rows = _monthly(2023, "Food", 1000) + _monthly(2024, "Food", 1050)          # +5%: noise
     res = _run(rows)
     assert res.recommendations == []
-    assert all(n.item != "Family" for n in res.notes)
+    assert res.notes == []
+
+
+@pytest.mark.parametrize("category", ["Family", "Gifts", "Charity", "Utilities & Rent"])
+def test_every_category_follows_the_same_rules(category):
+    rows = _monthly(2023, category, 100) + _monthly(2024, category, 900)
+    res = _run(rows)
+    [rec] = res.recommendations
+    assert (rec.kind, rec.item, rec.level) == ("growth", category, "category")
+    assert rec.saving == pytest.approx(800, rel=0.01)
+    assert res.notes == []
 
 
 def test_one_offs_never_count():
@@ -72,13 +81,11 @@ def test_one_offs_never_count():
     assert res.recommendations == []
 
 
-def test_fixed_category_is_context_and_late_start_is_new():
-    rows = (_monthly(2023, "Utilities & Rent", 500) + _monthly(2024, "Utilities & Rent", 2000)
-            + _monthly(2023, "Car", 100, start_month=12) + _monthly(2024, "Car", 3000))
+def test_late_start_is_new():
+    rows = _monthly(2023, "Car", 100, start_month=12) + _monthly(2024, "Car", 3000)
     res = _run(rows)
     assert res.recommendations == []
-    kinds = {n.item: n.kind for n in res.notes}
-    assert kinds == {"Utilities & Rent": "context", "Car": "new"}
+    assert {n.item: n.kind for n in res.notes} == {"Car": "new"}
 
 
 def test_label_growth_inside_a_stable_category():
