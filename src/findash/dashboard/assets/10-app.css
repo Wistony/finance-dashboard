@@ -48,7 +48,7 @@ body { margin: 0; }
 .quality-window { position: fixed; inset: 0; z-index: 100; display: flex; align-items: flex-start; justify-content: center;
                   padding: 4rem 1rem 1rem; }
 .quality-backdrop { position: absolute; inset: 0; background: rgba(20, 20, 20, .35); }
-.quality-dialog { position: relative; width: min(52rem, 100%); max-height: calc(100vh - 5rem); display: flex;
+.quality-dialog { position: relative; width: min(72rem, 100%); max-height: calc(100vh - 5rem); display: flex;
                   flex-direction: column; padding: 1.25rem 1.5rem 1rem; background: var(--surface); color: var(--text);
                   box-shadow: 0 12px 40px rgba(0, 0, 0, .2); }
 .quality-close { position: absolute; top: .75rem; right: 1rem; border: 0; background: none; font-size: 1.5rem;
@@ -62,7 +62,7 @@ body { margin: 0; }
                     padding: .4rem .6rem .4rem 0; border-bottom: 1px solid var(--border); }
 .quality-table td { padding: .6rem .6rem .6rem 0; border-bottom: 1px solid var(--border); vertical-align: top; }
 .quality-table tr:last-child td { border-bottom: 0; }
-.quality-message { width: 55%; }
+.quality-message { width: 50%; }
 .quality-what { font-weight: 600; }
 .quality-hint { margin-top: .2rem; color: var(--text-2); }
 .quality-tag { display: inline-block; font-size: .7rem; font-weight: 600; padding: .1rem .4rem; white-space: nowrap;
