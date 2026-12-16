@@ -18,7 +18,7 @@ import pandas as pd
 from dash import Input, Output, dcc, html, no_update
 
 from ...metrics import filter_tx
-from ...savings import FIXED, MIN_GROWTH, MIN_SHARE, NEVER_CUT, Savings, savings
+from ...savings import MIN_GROWTH, MIN_SHARE, Savings, savings
 from ..components import card, kpi_tile
 from ..filters import Filters
 from ..fmt import money, percent, signed_money
@@ -138,11 +138,6 @@ def _fact_row(rec, currency: str) -> html.Tr:
         what = f"Нова підписка, перший платіж {d['first']:%d.%m.%Y}"
         value = f"остання оплата {money(d['last_price'], currency)}"
         note = "Раніше за період порівняння платежів не було."
-    elif rec.kind == "context":
-        what = f"{LEVEL_WORDS['category']}: {_per_month(rec.before.amount, currency)} → " \
-               f"{_per_month(rec.now.amount, currency)}"
-        value = signed_money(rec.now.amount - rec.before.amount, currency) + "/міс"
-        note = "Житло й комуналка - рішення, а не звичка, тож без поради."
     else:
         what = f"{LEVEL_WORDS.get(rec.level, '')}: нова стаття" + (f" (у {rec.category})" if rec.level == "label" else "")
         value = _per_month(rec.now.amount, currency)
@@ -162,14 +157,12 @@ def facts(res: Savings, currency: str) -> html.Div:
 
 def method_note(res: Savings) -> str:
     base = _period(*res.baseline)
-    never = ", ".join(sorted(NEVER_CUT))
-    fixed = ", ".join(sorted(FIXED))
     return (f"Порівняння: вибраний період проти {base} (для періодів до року - той самий відрізок рік тому, щоб "
             f"не плутати сезони). Суми - на місяць, лише за повні місяці: неповний перший і незавершений останній не враховано. "
             f"Рекомендація з'являється, коли стаття виросла щонайменше на {percent(MIN_GROWTH)} і на "
             f"{percent(MIN_SHARE)} середніх витрат на місяць. Економія - це скільки на місяць дасть повернення до "
-            f"рівня порівняння, нічого понад це не припускається. Разові витрати не враховуються ніколи; "
-            f"{never} не пропонуються; {fixed} - лише як факт. Дублі підписок - з колонки includes у labels.csv.")
+            f"рівня порівняння, нічого понад це не припускається. Усі категорії - на однакових правилах "
+            f"(це підказка, де варто придивитися, а не вимога). Разові витрати не враховуються ніколи. Дублі підписок - з колонки includes у labels.csv.")
 
 
 def not_comparable(res: Savings) -> html.Div:
