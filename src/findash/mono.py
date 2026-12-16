@@ -42,7 +42,8 @@ def read_mono_statements(folder: Path, timezone: str, report: QualityReport) -> 
         frame = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
         missing = [c for c in COLUMNS if c not in frame.columns]
         if missing:
-            report.add(ERROR, "mono_columns", f"У виписці {path.name} немає колонок: {', '.join(missing)}")
+            report.add(ERROR, "mono_columns", f"У виписці Mono {path.name} бракує колонок: {', '.join(missing)}",
+                       hint="Файл пропущено. Завантаж виписку з Mono ще раз у форматі CSV.")
             continue
         cashback = frame[CASHBACK_COLUMN] if CASHBACK_COLUMN in frame.columns else ""
         frames.append(frame[list(COLUMNS)].rename(columns=COLUMNS).assign(cashback=cashback, file=path.name))
@@ -61,7 +62,8 @@ def read_mono_statements(folder: Path, timezone: str, report: QualityReport) -> 
     st["cashback"] = pd.to_numeric(st["cashback"], errors="coerce")  # "—" (none) -> NaN
     bad = st["bank_time"].isna() | st["bank_amount"].isna()
     if bad.any():
-        report.add(WARNING, "mono_bad_rows", f"У виписках Mono не прочитано {int(bad.sum())} рядків")
+        report.add(WARNING, "mono_bad_rows", f"У виписках Mono не вдалося прочитати {int(bad.sum())} рядків",
+                   hint="Ці рядки пропущено. Перевір, чи файли виписок не пошкоджені.")
     st = st[~bad].reset_index(drop=True)
     report.stats["Рядків у виписках Mono"] = len(st)
     return st

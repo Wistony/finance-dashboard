@@ -74,6 +74,7 @@ def test_quality_issues_open_in_a_window(tmp_path, basic_rates):
     window = _find(app.layout, "quality-window")
     assert "d-none" in window.className
     assert _find(window, "quality-close") is not None
+    assert "Признач категорію в Spendee" in str(window)  # every issue says what to do
 
 
 def test_no_quality_window_without_issues(tmp_path, basic_rates):

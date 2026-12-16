@@ -26,7 +26,8 @@ def read_spendee(spendee_dir: Path, report: QualityReport) -> pd.DataFrame:
         frame = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
         missing = [c for c in SPENDEE_COLUMNS if c not in frame.columns]
         if missing:
-            report.add(ERROR, "missing_columns", f"У файлі {path.name} немає колонок: {', '.join(missing)}")
+            report.add(ERROR, "missing_columns", f"У файлі Spendee {path.name} бракує колонок: {', '.join(missing)}",
+                       hint="Файл пропущено. Зроби експорт зі Spendee ще раз.")
             continue
         frames.append(frame[SPENDEE_COLUMNS].assign(source_file=path.name))
     raw = pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=SPENDEE_COLUMNS + ["source_file"])
@@ -63,7 +64,8 @@ def clean_transactions(raw: pd.DataFrame, timezone: str, report: QualityReport) 
     bad = df.loc[ts.isna(), "Date"]
     if len(bad):
         # A row without a date fits no period and no exchange rate: report it and leave it out.
-        report.add(ERROR, "bad_date", f"Не вдалося прочитати дату в {len(bad)} рядках, їх пропущено",
+        report.add(ERROR, "bad_date", f"У {len(bad)} рядках Spendee не вдалося прочитати дату",
+                   hint="Ці рядки пропущено. Перевір їх у Spendee і зроби експорт ще раз.", details=
                    sorted(set(bad))[:50])
         keep = ts.notna()
         df, raw, ts = df[keep], raw[keep], ts[keep]
@@ -77,16 +79,19 @@ def clean_transactions(raw: pd.DataFrame, timezone: str, report: QualityReport) 
     df["amount"] = pd.to_numeric(df["Amount"], errors="coerce")
     bad = df.loc[df["amount"].isna(), "Amount"]
     if len(bad):
-        report.add(ERROR, "bad_amount", f"Не вдалося прочитати суму в {len(bad)} рядках", sorted(set(bad))[:50])
+        report.add(ERROR, "bad_amount", f"У {len(bad)} рядках Spendee не вдалося прочитати суму", sorted(set(bad))[:50],
+                   hint="Перевір суми цих транзакцій у Spendee.")
 
     # 4. Types and signs.
     unknown = sorted(set(df["Type"]) - KNOWN_TYPES)
     if unknown:
-        report.add(ERROR, "unknown_type", "Невідомі типи транзакцій", unknown)
+        report.add(ERROR, "unknown_type", "У Spendee є невідомий тип транзакції", unknown,
+                   hint="Очікуються лише Income, Expense, Incoming Transfer і Outgoing Transfer.")
     expected_sign = df["Type"].map({"Income": 1, "Incoming Transfer": 1, "Expense": -1, "Outgoing Transfer": -1})
     wrong_sign = df[(expected_sign * df["amount"]) < 0]
     if len(wrong_sign):
-        report.add(WARNING, "unexpected_sign", f"Знак суми не відповідає типу в {len(wrong_sign)} рядках",
+        report.add(WARNING, "unexpected_sign", f"Сума з неправильним знаком: {len(wrong_sign)} транзакцій",
+                   hint="Витрата має бути з мінусом, дохід - з плюсом. Перевір ці транзакції в Spendee.", details=
                    [f"{r.Date} {r.Wallet} {r.Type} {r.Amount}" for r in wrong_sign.itertuples()])
 
     # 5. Tidy columns.
@@ -97,8 +102,8 @@ def clean_transactions(raw: pd.DataFrame, timezone: str, report: QualityReport) 
     # name in every breakdown by category (transfers keep no category).
     no_cat = df["category"].isna() & df["type"].isin(["Income", "Expense"])
     if no_cat.any():
-        report.add(WARNING, "no_category", f"Без категорії: {int(no_cat.sum())} доходів чи витрат, "
-                   f"показані як \"{NO_CATEGORY}\"",
+        report.add(WARNING, "no_category", f"Доходи чи витрати без категорії: {int(no_cat.sum())}",
+                   hint=f"На дашборді вони в категорії \"{NO_CATEGORY}\". Признач категорію в Spendee.", details=
                    [f"{r.Date} {r.wallet} {r.type} {r.Amount}" for r in df[no_cat].itertuples()])
         df.loc[no_cat, "category"] = NO_CATEGORY
     df["note"] = df["note"].replace("", pd.NA)
@@ -107,7 +112,9 @@ def clean_transactions(raw: pd.DataFrame, timezone: str, report: QualityReport) 
 
     dup = df[df["id"].duplicated(keep=False)]
     if len(dup):
-        report.add(WARNING, "duplicates", f"Однакові транзакції: {len(dup)} рядків",
+        report.add(WARNING, "duplicates", f"Повністю однакові транзакції: {len(dup)}",
+                   hint="Якщо це випадковий дубль - видали зайву в Spendee. Якщо це справді дві однакові покупки - "
+                        "нічого робити не треба.", details=
                    [f"{r.Date} {r.wallet} {r.type} {r.Amount}" for r in dup.itertuples()])
         df["id"] = df["id"] + "-" + df.groupby("id").cumcount().astype(str)
 
