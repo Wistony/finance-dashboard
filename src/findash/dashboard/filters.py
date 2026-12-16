@@ -143,7 +143,7 @@ def filter_bar(tx: pd.DataFrame, one_off_names: list[str]) -> html.Div:
     categories = sorted(rows["category"].dropna().unique())
     wallets = sorted(tx["wallet"].unique())
     one_off_text = (", ".join(one_off_names) if one_off_names
-                    else "список порожній, додай пункти в one_offs.yaml")
+                    else "список порожній, напиши Claude, щоб він додав пункти")
     return html.Div(className="filter-bar", children=[
         html.Div(className="filter-row", children=[
             _segmented("f-preset", [{"label": v, "value": k} for k, v in PRESETS.items()], "12m",
