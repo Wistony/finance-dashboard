@@ -22,3 +22,14 @@
   .theme-editorial .overview-kpi + .overview-kpi,
   .theme-editorial .dynamics-kpi + .dynamics-kpi { border-top: 1px solid var(--border); }
 }
+
+/* ---------- filter bar ---------- */
+/* Narrower window: dropdowns give up width instead of pushing the one-off switch to a new row. */
+@media (max-width: 1200px) {
+  .filter-select { width: auto; flex: 1 1 11rem; max-width: 14rem; min-width: 9rem; }
+  .filter-oneoff { margin-left: 0; }
+}
+/* On a short or narrow screen the wrapped bar would cover a third of the page: let it scroll away. */
+@media (max-height: 760px), (max-width: 1200px) {
+  .filter-bar { position: static; backdrop-filter: none; background: var(--bg); }
+}
