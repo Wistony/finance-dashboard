@@ -163,7 +163,8 @@ class Generator:
     # ---------- money in ----------
     def income(self) -> None:
         r = self.r
-        salary = r.uniform(45_000, 110_000)  # UAH equivalent at the start
+        # UAH equivalent at the start: a modest or a large income, never the owner's range.
+        salary = r.uniform(18_000, 45_000) if r.random() < 0.5 else r.uniform(180_000, 450_000)
         self.monthly_income = salary
         raises = sorted(r.sample(range(3, 60), k=r.randint(1, 4)))
         drop = r.randrange(12, 50) if r.random() < 0.35 else None
@@ -209,8 +210,12 @@ class Generator:
     def expenses(self) -> None:
         r = self.r
         budget = self.monthly_income * r.uniform(0.7, 1.05)
+        core = {"Food & Drink", "Restaurant", "Transport", "Utilities & Rent", "Shopping"}
         for cat, (share, per_month, cash_share, subs, shops) in CATEGORIES.items():
-            level = budget * share * r.uniform(0.5, 1.6)
+            if cat not in core and r.random() < 0.35:
+                continue  # this person simply does not spend on it
+            level = budget * share * r.lognormvariate(0, 0.6)  # own proportions of categories
+            per_month = max(1, round(per_month * r.uniform(0.5, 1.8)))
             freq, check = self.trend(), self.trend()  # how often and how much per payment, separately
             persistent = cat in ("Utilities & Rent",)
             for month in self.months():
@@ -286,7 +291,7 @@ class Generator:
             year = begin.year
             label = f"{name} {year}".replace(" ", "")
             title = f"{name}, {begin:%m.%Y}"
-            budget = r.uniform(8_000, 60_000)
+            budget = self.monthly_income * r.uniform(0.15, 0.8)
             pre = begin - timedelta(days=r.randint(20, 60))
             if pre < self.start:
                 pre = begin
@@ -308,7 +313,8 @@ class Generator:
             label = name.replace(" ", "") + str(d.year)
             for _ in range(r.randint(2, 5)):
                 self.add(Tx(self.moment(d), CARD, "Expense", r.choice(["Entertainment & Chill", "Gifts", "Restaurant"]),
-                            -round(r.uniform(300, 4000)), "UAH", labels=[label], shop="Квиткова каса"))
+                            -round(self.monthly_income * r.uniform(0.005, 0.05)), "UAH", labels=[label],
+                            shop="Квиткова каса"))
             self.label_rows.append(dict(label=label, type="event", name=f"{name}, {d:%m.%Y}",
                                         start_date=d.isoformat(), end_date=d.isoformat(), days=1))
 
@@ -329,7 +335,7 @@ class Generator:
             for _ in range(r.randint(1, 3)):  # cash from ATM
                 d = self.day_in(month)
                 if d:
-                    amt = round(r.uniform(1000, 5000), -2)
+                    amt = max(100, round(self.monthly_income * r.uniform(0.02, 0.06), -2))
                     self.transfer(self.moment(d), CARD, amt, "UAH", CASH, amt, "UAH", "банкомат")
             if r.random() < 0.6:  # buy dollars for savings
                 d = self.day_in(month, 8, 15)
