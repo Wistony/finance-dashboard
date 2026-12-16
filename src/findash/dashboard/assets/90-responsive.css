@@ -2,6 +2,16 @@
    narrower and shorter in CSS pixels: 1920x1080 at 150% is about 1280x650, at 200% about 960x480.
    Loaded last, so these rules win over the page files. */
 
+/* ---------- KPI numbers: four cards share a narrow row between 993 and 1300 px ---------- */
+@media (min-width: 993px) and (max-width: 1300px) {
+  .app .overview-kpi-value, .app .kpi-value, .app .dynamics-kpi .kpi-value { font-size: clamp(1.35rem, 2vw, 1.85rem); }
+}
+
+/* ---------- one-column page rows: never wider than the page (a wide chart must not push it out) ---------- */
+@media (max-width: 992px) {
+  .overview-row, .dynamics-row, .habits-row { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ---------- KPI rows that wrap: no stray left rule at the start of a row ---------- */
 @media (max-width: 992px) {
   .theme-editorial .overview-kpi:nth-child(odd),
@@ -27,9 +37,37 @@
 /* Narrower window: dropdowns give up width instead of pushing the one-off switch to a new row. */
 @media (max-width: 1200px) {
   .filter-select { width: auto; flex: 1 1 11rem; max-width: 14rem; min-width: 9rem; }
-  .filter-oneoff { margin-left: 0; }
+  .filter-oneoff { margin-left: 0; flex-wrap: wrap; }
+  .filter-oneoff-list { flex: 1 1 12rem; min-width: 0; }
 }
 /* On a short or narrow screen the wrapped bar would cover a third of the page: let it scroll away. */
 @media (max-height: 760px), (max-width: 1200px) {
   .filter-bar { position: static; backdrop-filter: none; background: var(--bg); }
+}
+
+/* ---------- sidebar ---------- */
+/* Short screen: tighter spacing so the style switch and data dates at the bottom stay visible. */
+@media (max-height: 640px) and (min-width: 901px) {
+  .sidebar { gap: 1rem; padding: 1.1rem 1.25rem; }
+  .brand-sub { display: none; }
+  .theme-editorial .side-nav .nav-link, .theme-clean .side-nav .nav-link { padding-top: .3rem; padding-bottom: .3rem; }
+}
+/* Narrow screen: the sidebar becomes a top bar, so the content gets the full width. */
+@media (max-width: 900px) {
+  .app { background: var(--bg); }
+  .sidebar { position: static; width: auto; overflow: visible; flex-direction: row; flex-wrap: wrap;
+             align-items: center; gap: .5rem 1.5rem; padding: .75rem 1.25rem;
+             border-right: 0; border-bottom: 1px solid var(--border); }
+  .brand { font-size: 1.25rem; padding-bottom: 0; }
+  .theme-editorial .brand { border-bottom: 0; }
+  .brand-sub { display: none; }
+  .side-nav { flex-direction: row !important; flex-wrap: wrap; gap: .25rem 1rem; }
+  .theme-editorial .side-nav .nav-link { padding: .25rem 0; border-bottom: 0; }
+  .theme-clean .side-nav .nav-link { padding: .3rem .6rem; margin-bottom: 0; }
+  .theme-clean .side-nav .nav-link.active { box-shadow: inset 0 -2px 0 var(--expense); }
+  .sidebar-foot { margin: 0 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: .25rem 1rem; }
+  .sidebar-foot .sidebar-label { display: none; }
+  .sidebar-foot .mt-3 { margin-top: 0 !important; }
+  .content { margin-left: 0; padding: 0 1.25rem 2rem; }
+  .filter-bar { margin: 0 -1.25rem; padding: .75rem 1.25rem; }
 }
