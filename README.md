@@ -85,6 +85,23 @@ python -m findash.dashboard
 Відкрий http://127.0.0.1:8051. Щоб повернутися до своїх даних у тому ж вікні PowerShell:
 `Remove-Item Env:FINDASH_CONFIG, Env:FINDASH_PORT`.
 
+### Демо в інтернеті (Render, безкоштовний план)
+
+`render.yaml` описує сервіс: Render сам розгортає демо після пушу в `main`,
+коли пройшли перевірки GitHub. Під час збірки демо-дані генеруються з нуля
+(`make_demo_data.py`), запуск - `gunicorn findash.dashboard.wsgi:server`.
+
+Запобіжники від реальних даних:
+
+- `findash.hosting` не запускає застосунок, якщо налаштування не позначені `demo: true`,
+  якщо шляхи до даних ведуть поза `demo/` або поруч із кодом є `data/` чи `config.yaml`;
+- `tools/check_repo_clean.py` у CI падає, якщо git відстежує файли даних
+  (CSV, PDF, Excel тощо поза `config/examples`, папки `data/`, `demo/`, `config.yaml`).
+
+Демо питає логін і пароль із змінних `FINDASH_AUTH_USER` / `FINDASH_AUTH_PASSWORD`
+(задаються в Render, не в git); без них застосунок не стартує. На безкоштовному
+плані сервіс засинає після 15 хв без відвідувачів, перше відкриття потім триває близько хвилини.
+
 ## Тести
 
 ```powershell
