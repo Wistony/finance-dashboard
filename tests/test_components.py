@@ -5,7 +5,7 @@ from findash.dashboard.theme import CLEAN, use_theme
 def test_layout_base_uses_active_theme_and_accepts_overrides():
     with use_theme("clean"):
         base = layout_base(height=300, showlegend=True)
-    assert base["paper_bgcolor"] == CLEAN.surface
+    assert base["font"]["color"] == CLEAN.text and base["hoverlabel"]["bgcolor"] == CLEAN.surface
     assert base["height"] == 300 and base["showlegend"] is True
 
 

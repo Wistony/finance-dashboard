@@ -25,7 +25,7 @@ from plotly.subplots import make_subplots
 
 from ... import habits as h
 from ...metrics import filter_tx
-from ..components import GAP, GRAPH_CONFIG, bar_label_font, card, empty_figure, kpi_card, layout_base
+from ..components import GAP, bar_label_font, card, empty_figure, graph, kpi_card, layout_base
 from ..filters import Filters
 from ..fmt import money, percent, signed_money
 from ..theme import T, money_axis, themed
@@ -322,31 +322,31 @@ def layout():
         html.Div(id="habits-kpis", className="mb-3"),
         html.Div(className="habits-row", children=[
             card("habits", "Середній чек за категоріями", "клік по категорії - аналіз нижче",
-                 dcc.Graph(id="habits-check-by-category", config=GRAPH_CONFIG)),
+                 graph("habits-check-by-category", 410)),
             card("habits", "Кількість × чек", "", html.Div([
                 html.Div(id="habits-count-check-caption", className="small text-muted mb-1"),
-                dcc.Graph(id="habits-count-check", config=GRAPH_CONFIG)])),
+                graph("habits-count-check", 380)])),
         ]),
         html.Div(className="habits-row", children=[
             card("habits", "Подорожчання: гривня проти долара", "", html.Div([
                 html.Div(id="habits-prices-caption", className="small text-muted mb-1"),
-                dcc.Graph(id="habits-prices", config=GRAPH_CONFIG)])),
+                graph("habits-prices", 300)])),
             card("habits", "Дні тижня", "", html.Div([
                 html.Div(id="habits-weekdays-caption", className="small text-muted mb-1"),
-                dcc.Graph(id="habits-weekdays", config=GRAPH_CONFIG)])),
+                graph("habits-weekdays", 300)])),
         ]),
         html.Div(className="habits-row", children=[
             card("habits", "Топ продавців", "", html.Div([
                 html.Div(id="habits-merchants-caption", className="small text-muted mb-1"),
                 html.Div(id="habits-merchants")])),
             card("habits", "Кешбек Mono", "", html.Div([
-                dcc.Graph(id="habits-cashback", config=GRAPH_CONFIG),
+                graph("habits-cashback", 240),
                 html.Div(id="habits-cashback-caption", className="small habits-notes")])),
         ]),
         html.Div(className="habits-row", children=[
             card("habits", "Благодійність", "", html.Div([
                 html.Div(id="habits-charity-caption", className="small text-muted mb-1"),
-                dcc.Graph(id="habits-charity", config=GRAPH_CONFIG)])),
+                graph("habits-charity", 240)])),
         ]),
     ])
 

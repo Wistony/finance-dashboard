@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import dash_bootstrap_components as dbc
 import pandas as pd
-from dash import Input, Output, dcc, html, no_update
+from dash import Input, Output, html, no_update
 
 from ...metrics import filter_tx
 from ...savings import MIN_GROWTH, MIN_SHARE, Savings, savings
@@ -181,7 +181,7 @@ def layout():
         html.H1(TITLE, className="page-title mb-1"),
         html.Div(id="savings-subtitle", className="text-muted mb-3"),
         html.Div(id="savings-warning"),
-        dcc.Loading(html.Div(id="savings-kpis"), type="dot"),
+        html.Div(id="savings-kpis"),
         html.Div(className="mb-3", children=card(
             "savings", "Рекомендації", "найбільша економія зверху", html.Div(id="savings-recs"))),
         html.Div(className="mb-3", children=card(

@@ -24,7 +24,7 @@ from dash import Input, Output, dcc, html
 from dash.exceptions import PreventUpdate
 
 from .. import fmt
-from ..components import GRAPH_CONFIG, delta, framed, kpi_card
+from ..components import delta, framed, graph, kpi_card
 from ..fmt import MONTHS, month_label
 from ..filters import Filters
 from ..theme import T, _mix, money_axis, style_figure, themed
@@ -512,8 +512,8 @@ def _panel(title_id: str, body, caption_id: str | None = None, extra=None) -> ht
     return html.Div(className="dynamics-panel", children=children)
 
 
-def _graph(id_: str) -> dcc.Loading:
-    return dcc.Loading(dcc.Graph(id=id_, config=GRAPH_CONFIG), type="dot")
+def _graph(id_: str, height: int = 300) -> dcc.Graph:
+    return graph(id_, height)
 
 
 def layout():
@@ -521,7 +521,7 @@ def layout():
         html.H1("Динаміка", className="page-title"),
         html.Div(id="dynamics-period", className="dynamics-caption mb-3"),
         html.Div(id="dynamics-kpis", className="dynamics-kpis mb-4"),
-        _panel("dynamics-cum-title", _graph("dynamics-cum"),
+        _panel("dynamics-cum-title", _graph("dynamics-cum", 340),
                extra="Сума (доходи - витрати) наростаючим підсумком з початку періоду. Це не баланс рахунків: "
                      "початкових залишків у даних немає. Стовпчики - нетто кожного місяця."),
         html.Div(className="dynamics-row", children=[
@@ -536,7 +536,7 @@ def layout():
             _panel("dynamics-yoy-title", html.Div(id="dynamics-yoy")),
         ]),
         _panel("dynamics-season-title", _graph("dynamics-season"), caption_id="dynamics-season-note"),
-        _panel("dynamics-changes-title", _graph("dynamics-changes"), caption_id="dynamics-changes-note"),
+        _panel("dynamics-changes-title", _graph("dynamics-changes", 360), caption_id="dynamics-changes-note"),
     ])
 
 

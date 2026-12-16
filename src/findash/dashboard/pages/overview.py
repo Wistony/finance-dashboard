@@ -27,7 +27,7 @@ from ...metrics import (
 )
 from ...savings import Savings, is_year_earlier, savings
 from .. import fmt
-from ..components import GRAPH_CONFIG, delta, framed
+from ..components import delta, framed, graph
 from ..fmt import month_label, month_ticks
 from ..filters import Filters
 from ..theme import T, money_axis, soft_bar, themed
@@ -596,7 +596,7 @@ def layout():
         html.Div(id="overview-economy"),
         html.Div(className="overview-panel", children=[
             html.H6(id="overview-monthly-title", className="overview-chart-title"),
-            dcc.Loading(dcc.Graph(id="overview-monthly", config=GRAPH_CONFIG), type="dot"),
+            graph("overview-monthly", 440),
             html.Details(className="overview-details", children=[
                 html.Summary("Показати таблицю"),
                 html.Div(id="overview-monthly-table"),
@@ -605,7 +605,7 @@ def layout():
         html.Div(className="overview-row", children=[
             html.Div(className="overview-panel", children=[
                 html.H6(id="overview-savings-title", className="overview-chart-title"),
-                dcc.Loading(dcc.Graph(id="overview-savings", config=GRAPH_CONFIG), type="dot"),
+                graph("overview-savings", 300),
                 html.Div(id="overview-savings-note", className="overview-caption"),
             ]),
             html.Div(className="overview-panel", children=[
