@@ -98,6 +98,7 @@ class Tx:
     labels: list[str] = field(default_factory=list)
     shop: str | None = None  # merchant for the Mono statement
     everyday: bool = False   # ordinary spending that balance() may scale
+    raw_date: str | None = None  # broken date text written instead of ``when`` (demo of a data error)
 
 
 class Generator:
@@ -372,6 +373,13 @@ class Generator:
         d = self.start + timedelta(days=r.randrange(30, self.days - 1))
         self.tx.append(Tx(self.moment(d), CARD, "Outgoing Transfer", "", -round(r.uniform(500, 3000), -2), "UAH",
                           "переказ на інший рахунок"))
+        # Errors (not just warnings): a currency missing from the rates file, so the amount
+        # cannot be converted, and a row whose date cannot be read, so it is left out.
+        d = self.start + timedelta(days=r.randrange(30, self.days - 1))
+        self.tx.append(Tx(self.moment(d), CASH, "Expense", "Travel", -round(r.uniform(50, 400)), "PLN",
+                          "обмінник у поїздці"))
+        broken = r.choice([t for t in self.tx if t.type == "Expense" and t.wallet == CASH])
+        broken.raw_date = broken.when.strftime("%d/%m/%Y %H:%M")
         # A one-off rule that no transaction matches.
         self.one_offs.append(dict(name="Відпустка (дату введено з помилкою)", date=self.end.replace(day=1).isoformat(),
                                   wallet=CARD, category="Travel", amount=-99999))
@@ -433,7 +441,7 @@ class Generator:
                 w.writerow(["Date", "Wallet", "Type", "Category name", "Amount", "Currency", "Note", "Labels",
                             "Author"])
                 for t in rows:
-                    utc = t.when.astimezone(ZoneInfo("UTC")).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+                    utc = t.raw_date or t.when.astimezone(ZoneInfo("UTC")).strftime("%Y-%m-%dT%H:%M:%S+00:00")
                     w.writerow([utc, t.wallet, t.type, t.category, f"{t.amount:.2f}".rstrip("0").rstrip("."),
                                 t.currency, t.note, ",".join(t.labels), AUTHOR])
         self.write_rates(out / "nbu_rates_usd_eur.csv")
