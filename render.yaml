@@ -1,0 +1,28 @@
+# Render Blueprint: the public demo with invented data only.
+# Personal data never gets here: demo/ is generated during the build,
+# and findash.hosting refuses to start on anything else.
+services:
+  - type: web
+    name: findash-demo
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: main
+    # Deploy only after the GitHub checks (tests + repo check) pass.
+    autoDeployTrigger: checksPass
+    buildCommand: >-
+      pip install -r requirements.txt "gunicorn>=23" &&
+      python tools/make_demo_data.py --seed 177876 --issues
+    startCommand: >-
+      gunicorn findash.dashboard.wsgi:server
+      --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT
+    envVars:
+      - key: PYTHONPATH
+        value: src
+      - key: FINDASH_CONFIG
+        value: demo/config.yaml
+      # Login and password for visitors: set in the Render dashboard, not in git.
+      - key: FINDASH_AUTH_USER
+        sync: false
+      - key: FINDASH_AUTH_PASSWORD
+        sync: false
