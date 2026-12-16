@@ -112,7 +112,7 @@ def create_app(data: Dataset) -> Dash:
         ]),
     ])
     default = get_theme(DEFAULT_THEME)
-    app.layout = html.Div(id="app-root", className=f"app theme-{default.name}", style=default.css_vars(), children=[
+    app.layout = html.Div(id="app-root", className=default.css_class, style=default.css_vars(), children=[
         dcc.Location(id="url"),
         sidebar,
         _quality_window(data),
@@ -136,7 +136,7 @@ def create_app(data: Dataset) -> Dash:
     @app.callback(Output("app-root", "className"), Output("app-root", "style"), Input("f-theme", "value"))
     def apply_theme(name):
         theme = get_theme(name)
-        return f"app theme-{theme.name}", theme.css_vars()
+        return theme.css_class, theme.css_vars()
 
     @app.callback(Output("f-period-text", "children"), Output("f-dates-wrap", "className"),
                   Output("f-period-text", "className"), Input("filters", "data"), Input("f-preset", "value"))

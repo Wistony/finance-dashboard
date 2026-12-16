@@ -1,6 +1,6 @@
 """Design tokens: one place for colours, fonts and chart styling.
 
-Two themes, switchable at runtime: "editorial" (default) and "clean". The CSS
+Three themes, switchable at runtime: "editorial" (default), "clean" and the dark "dusk". The CSS
 reads the same tokens as CSS variables (set on the app's root element), so a
 chart and the card around it never disagree.
 
@@ -67,14 +67,23 @@ class Theme:
     card_border: bool
     card_shadow: str
     extra_css: dict = field(default_factory=dict)
+    look: str = ""          # CSS layout family (editorial / clean); defaults to the name
+
+    @property
+    def css_class(self) -> str:
+        base = self.look or self.name
+        return f"app theme-{base}" + (f" theme-{self.name}" if base != self.name else "") + (" theme-dark" if self.dark else "")
 
     @property
     def one_off(self) -> str:
-        return _mix(self.expense, self.surface, 0.55)
+        return _mix(self.expense, self.surface, 0.4 if self.dark else 0.55)
 
     @property
     def muted(self) -> str:
-        """An unselected bar: the series hue pushed towards the surface."""
+        """An unselected bar: the series hue pushed towards the surface. On a dark surface that
+        mix turns muddy brown, so a dark theme uses a quiet grey instead."""
+        if self.dark:
+            return _mix(self.text_2, self.surface, 0.5)
         return _mix(self.expense, self.surface, 0.68)
 
     @property
@@ -135,8 +144,21 @@ CLEAN = Theme(
     card_shadow="0 1px 2px rgba(16,24,40,.05), 0 4px 16px rgba(16,24,40,.04)",
 )
 
-THEMES = {"editorial": EDITORIAL, "clean": CLEAN}
-THEME_LABELS = {"editorial": "Редакційний", "clean": "Clean"}
+# Dusk: a dark theme that isn't black - deep navy surfaces, the clean layout (cards), blue income /
+# amber expenses (a colour-blind safe pair). Contrast on the card surface: text 11.9:1, secondary
+# text 5.8:1, income 5.7:1, expense 6.7:1.
+DUSK = Theme(
+    name="dusk", dark=True, look="clean",
+    bg="#1a2033", surface="#222a40", surface_2="#2b3550", border="#36405c",
+    text="#e6eaf5", text_2="#9aa5c0", grid="#2c3550", axis="#48537a",
+    income="#5aa9f5", expense="#f0a04b", accent="#e6eaf5", accent_text="#1a2033",
+    good="#5cc98a", bad="#f27b6b", less="#5aa9f5", more="#f0a04b",
+    font="'Inter', system-ui, 'Segoe UI', sans-serif", heading_font="'Inter', system-ui, sans-serif",
+    radius=14, card_border=True, card_shadow="0 2px 10px rgba(0,0,0,.25)",
+)
+
+THEMES = {"editorial": EDITORIAL, "clean": CLEAN, "dusk": DUSK}
+THEME_LABELS = {"editorial": "Редакційний", "clean": "Clean", "dusk": "Сутінки"}
 DEFAULT_THEME = "editorial"
 
 _active: contextvars.ContextVar[Theme] = contextvars.ContextVar("findash_theme", default=EDITORIAL)
