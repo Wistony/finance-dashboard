@@ -226,3 +226,6 @@ __marimo__/
 data/
 cache/
 config.yaml
+
+# demo data from tools/make_demo_data.py
+demo/
