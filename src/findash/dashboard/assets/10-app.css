@@ -42,7 +42,7 @@ body { margin: 0; }
                  border: 1px solid color-mix(in srgb, var(--warn) 45%, var(--surface)); }
 .quality-badge:hover { background: color-mix(in srgb, var(--warn) 18%, var(--surface)); }
 .quality-badge:focus-visible { outline: 2px solid var(--warn); outline-offset: 1px; }
-.quality-dot { width: .5rem; height: .5rem; border-radius: 50%; background: var(--warn); flex: none; }
+.quality-icon { color: var(--warn); flex: none; line-height: 1; }
 .quality-arrow { margin-left: auto; font-weight: 400; color: var(--text-2); }
 .quality-badge.quality-error { --warn: var(--bad); }
 .quality-window { position: fixed; inset: 0; z-index: 100; display: flex; align-items: flex-start; justify-content: center;
