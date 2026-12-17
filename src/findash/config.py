@@ -63,7 +63,7 @@ class Settings:
     silpo_dir: Path | None = (
         None  # Silpo receipts (receipts.csv, items.csv); None or missing = skip
     )
-    silpo_merchant: str = "сільпо|silpo"  # Mono statement merchant of the chain (regex, any case)
+    silpo_merchant: str = "сільпо|silpo"  # whole Mono merchant name of the chain (regex, any case)
 
 
 def _resolve(value: str) -> Path:
