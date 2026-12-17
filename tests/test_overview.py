@@ -140,6 +140,15 @@ def test_savings_axis_shows_extreme_months_in_full():
     assert not fig.layout.annotations
 
 
+def test_savings_chart_fills_width_for_short_period():
+    table = pd.DataFrame({"month": pd.date_range("2024-01-01", periods=3, freq="MS"),
+                          "income": [1000.0] * 3, "net": [100.0, 200.0, 300.0]})
+    table["savings_rate"] = table["net"] / table["income"]
+    fig = ov.savings_figure(ov.savings_table(table), None)
+    assert tuple(fig.layout.xaxis.range) == (-0.5, 2.5)  # no empty margins at the sides
+    assert fig.layout.height is None  # the height follows the card
+
+
 def _low_income_table():
     # January: the salary came in February, so January income is 5% of the median month
     table = pd.DataFrame({"month": pd.date_range("2024-01-01", periods=4, freq="MS"),

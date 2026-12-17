@@ -107,6 +107,13 @@ body { margin: 0; }
 .app .dash-dropdown { background: var(--surface); color: var(--text); border-color: var(--border);
                       border-radius: calc(var(--radius) * .7); }
 .app .dash-dropdown-placeholder { color: var(--text-2); }
+/* open list: the search box stays fixed on top and only the options scroll under it
+   (by default the whole popup scrolls and options show through the gap above the sticky search) */
+.dash-dropdown-content:not(:has(.dash-options-list-virtualized)) { display: flex; flex-direction: column;
+                                                                   overflow-y: hidden; }
+.dash-dropdown-content > * { flex: none; }
+.dash-dropdown-content > .dash-dropdown-search-container { position: static; }
+.dash-dropdown-content > .dash-dropdown-options { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 /* every box ticked = no filter: say "Усі ..." plainly instead of listing all names */
 .app .dash-dropdown.select-all .dash-dropdown-value,
 .app .dash-dropdown.select-all .dash-dropdown-clear { display: none; }
