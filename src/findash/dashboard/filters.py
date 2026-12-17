@@ -175,6 +175,9 @@ def filter_bar(tx: pd.DataFrame, one_off_names: list[str]) -> html.Div:
             html.Div(className="filter-spacer"),
             _segmented("f-currency", [{"label": "UAH", "value": "uah"}, {"label": "USD", "value": "usd"}],
                        "uah", "seg-currency"),
+            # The whole dataset at a glance (wallets, dates, Mono statements); the window lives in app.py.
+            html.Button("Про дані", id="data-open", type="button", className="data-open",
+                        title="Скільки записів, з якої дати, які гаманці й теги"),
         ]),
         html.Div(className="filter-row", children=[
             html.Div(className="filter-select", children=dcc.Dropdown(
