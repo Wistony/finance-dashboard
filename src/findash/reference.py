@@ -9,7 +9,8 @@ import yaml
 
 from .quality import ERROR, WARNING, QualityReport
 
-LABEL_TYPES = {"subcategory", "subscription", "person", "merchant", "trip", "event", "income_source", "cashback"}
+LABEL_TYPES = {"subcategory", "subscription", "person", "merchant", "trip", "event", "income_source", "cashback",
+               "hidden"}
 WALLET_ROLES = {"card", "cash", "savings", "business", "loan"}
 _ONE_OFF_KEYS = "date, category, wallet, amount, note"
 

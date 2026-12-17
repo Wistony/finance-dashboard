@@ -10,6 +10,8 @@ from dataclasses import dataclass
 
 import pandas as pd
 
+from .label_layer import matches
+
 
 def income_expense(tx: pd.DataFrame, exclude_one_offs: bool = False) -> pd.DataFrame:
     """Rows that count as income or expenses: transfers are never included."""
@@ -20,8 +22,11 @@ def income_expense(tx: pd.DataFrame, exclude_one_offs: bool = False) -> pd.DataF
 
 
 def filter_tx(tx: pd.DataFrame, start=None, end=None, categories=None, wallets=None,
-              exclude_one_offs: bool = False) -> pd.DataFrame:
-    """Income and expense rows within [start, end] (Kyiv dates), optional category / wallet lists."""
+              exclude_one_offs: bool = False, labels=None) -> pd.DataFrame:
+    """Income and expense rows within [start, end] (Kyiv dates), optional category / wallet / label lists.
+
+    ``labels`` are label names (``label_names``): a row stays when it has at least one of them.
+    """
     out = income_expense(tx, exclude_one_offs)
     if start is not None:
         out = out[out["date"] >= pd.Timestamp(start)]
@@ -31,6 +36,8 @@ def filter_tx(tx: pd.DataFrame, start=None, end=None, categories=None, wallets=N
         out = out[out["category"].isin(categories)]
     if wallets:
         out = out[out["wallet"].isin(wallets)]
+    if labels:
+        out = out[matches(out["label_names"], labels)] if "label_names" in out else out.iloc[0:0]
     return out
 
 
