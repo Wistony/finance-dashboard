@@ -404,6 +404,8 @@ def register(app, data):
             scope = ["У категоріях, вибраних у фільтрі."]
         else:
             scope = ["Усі категорії."]
+        if f.labels:
+            scope.append(" Лише транзакції з тегами, вибраними у фільтрі.")
         if not f.exclude_one_offs:
             scope.append(" Разові витрати світліші.")
         return top_expenses_bars(top_expenses(rows, f.currency), f.currency), scope

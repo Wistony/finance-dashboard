@@ -296,7 +296,7 @@ def register(app, data):
     tx, labels, dictionary = data.transactions, data.labels, data.label_dictionary
 
     def _all_time(f: Filters) -> pd.DataFrame:
-        return cache.rows(tx, None, None, f.categories, f.wallets, f.exclude_one_offs)
+        return cache.rows(tx, None, None, f.categories, f.wallets, f.exclude_one_offs, f.labels)
 
     @app.callback(Output("labels-kpis", "children"), Output("labels-coverage-months", "figure"),
                   Output("labels-coverage-categories", "figure"), Output("labels-subs-matrix", "figure"),

@@ -70,7 +70,7 @@ def compare(f: Filters, tx: pd.DataFrame, last_date: pd.Timestamp) -> Comparison
     partial_to = last_date if last_date < f.end else None
     if not data_covers(prev_start, tx["date"].min()):
         return Comparison(current, None, prev_start, prev_end, partial_to)
-    prev_rows = cache.rows(tx, prev_start, prev_end, f.categories, f.wallets, f.exclude_one_offs)
+    prev_rows = cache.rows(tx, prev_start, prev_end, f.categories, f.wallets, f.exclude_one_offs, f.labels)
     return Comparison(current, totals(prev_rows, f.currency), prev_start, prev_end, partial_to, prev_rows)
 
 
@@ -82,14 +82,14 @@ def change(now: float | None, before: float | None) -> float | None:
 
 
 def expense_only(f: Filters, tx: pd.DataFrame) -> bool:
-    """True when the category filter leaves no income at all (e.g. only "Transport").
+    """True when the category or label filter leaves no income at all (e.g. only "Transport").
 
     Then income, net and savings rate of the selection mean nothing (net is just
     minus the expenses), so the page switches to an expense view.
     """
-    if not f.categories:
+    if not f.categories and not f.labels:
         return False
-    picked = cache.rows(tx, categories=f.categories)
+    picked = cache.rows(tx, categories=f.categories, labels=f.labels)
     return not (picked["kind"] == "income").any()
 
 
@@ -110,7 +110,7 @@ class Shares:
 
 
 def shares(f: Filters, tx: pd.DataFrame, start, end) -> Shares:
-    picked = totals(cache.rows(tx, start, end, f.categories, f.wallets, f.exclude_one_offs), f.currency)
+    picked = totals(cache.rows(tx, start, end, f.categories, f.wallets, f.exclude_one_offs, f.labels), f.currency)
     everything = totals(cache.rows(tx, start, end, None, f.wallets, f.exclude_one_offs), f.currency)
     return Shares(picked.expense, everything.expense, everything.income)
 
@@ -628,7 +628,7 @@ def register(app, data):
             raise PreventUpdate
         f = Filters.from_store(store)
         last = pd.Timestamp(store["last_date"]) if store.get("last_date") else tx["date"].max()
-        res = cache.savings(data, f.categories, f.wallets, f.currency, f.start, f.end, last)
+        res = cache.savings(data, f.categories, f.wallets, f.currency, f.start, f.end, last, f.labels)
         return economy_card(res, f.currency)
 
     @app.callback(Output("overview-period", "children"), Output("overview-kpis", "children"),

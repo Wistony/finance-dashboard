@@ -191,7 +191,7 @@ def layout():
 
 
 def compute(data, f: Filters, last_date: pd.Timestamp | None) -> Savings:
-    return cache.savings(data, f.categories, f.wallets, f.currency, f.start, f.end, last_date)
+    return cache.savings(data, f.categories, f.wallets, f.currency, f.start, f.end, last_date, f.labels)
 
 
 def register(app, data):

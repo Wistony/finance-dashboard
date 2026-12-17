@@ -441,7 +441,7 @@ def render(store: dict | None, tx: pd.DataFrame):
     first_date = pd.Timestamp(tx["date"].min()).normalize()
     end = min(f.end, last_date)
     # the whole history with the same categories, wallets and one-off switch
-    history = cache.rows(tx, None, None, f.categories, f.wallets, f.exclude_one_offs)
+    history = cache.rows(tx, None, None, f.categories, f.wallets, f.exclude_one_offs, f.labels)
     expense_only = not (history["kind"] == "income").any() and not history.empty
     rows = f.rows(tx)
 

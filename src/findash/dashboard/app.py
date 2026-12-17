@@ -7,7 +7,7 @@ import pandas as pd
 from dash import Dash, Input, Output, ctx, dcc, html, no_update
 
 from ..pipeline import Dataset
-from .filters import _segmented, filter_bar, resolve_period, select_state, selection
+from .filters import _segmented, filter_bar, resolve_period, select_state, selection, tags_state
 from .pages import PAGES
 from .theme import DEFAULT_THEME, THEME_LABELS, get_theme
 
@@ -136,6 +136,10 @@ def create_app(data: Dataset) -> Dash:
     def wallets_state(value):
         return select_state(value, all_wallets, "Усі гаманці", "Гаманці")
 
+    @app.callback(Output("f-labels", "labels"), Output("f-labels", "className"), Input("f-labels", "value"))
+    def tags_filter_state(value):
+        return tags_state(value)
+
     @app.callback(Output("app-root", "className"), Output("app-root", "style"), Input("f-theme", "value"))
     def apply_theme(name):
         theme = get_theme(name)
@@ -162,12 +166,13 @@ def create_app(data: Dataset) -> Dash:
 
     @app.callback(Output("filters", "data"),
                   Input("f-preset", "value"), Input("f-dates", "start_date"), Input("f-dates", "end_date"),
-                  Input("f-categories", "value"), Input("f-wallets", "value"),
+                  Input("f-categories", "value"), Input("f-wallets", "value"), Input("f-labels", "value"),
                   Input("f-currency", "value"), Input("f-one-offs", "value"), Input("f-theme", "value"))
-    def collect_filters(preset, d_start, d_end, categories, wallets, currency, one_offs, theme):
+    def collect_filters(preset, d_start, d_end, categories, wallets, labels, currency, one_offs, theme):
         start, end = resolve_period("custom" if d_start and d_end else preset, last, first, d_start, d_end)
         return {"start": start.isoformat(), "end": end.isoformat(), "categories": selection(categories, all_categories),
-                "wallets": selection(wallets, all_wallets), "currency": currency, "exclude_one_offs": one_offs == "exclude",
+                "wallets": selection(wallets, all_wallets), "labels": list(labels or []),
+                "currency": currency, "exclude_one_offs": one_offs == "exclude",
                 "first_date": pd.Timestamp(first).isoformat(), "last_date": pd.Timestamp(last).isoformat(),
                 "theme": theme or DEFAULT_THEME}
 

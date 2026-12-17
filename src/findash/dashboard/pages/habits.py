@@ -442,7 +442,7 @@ def register(app, data):
             cb_caption = cashback_caption(cb, cur)
         all_cats = cache.rows(tx, f.start, f.end, None, f.wallets, f.exclude_one_offs)
         charity = h.charity_by_period(all_cats, cur, freq)
-        if f.categories and h.CHARITY not in f.categories:
+        if (f.categories and h.CHARITY not in f.categories) or f.labels:
             charity = charity.iloc[0:0]
         charity_caption = (f"Категорія {h.CHARITY}, {FREQ_TEXT[freq]}. Частка - від усіх доходів того ж періоду "
                            "(фільтр категорій на доходи тут не діє).")
