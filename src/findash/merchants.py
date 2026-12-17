@@ -33,15 +33,61 @@ PEOPLE_KEY = "people"
 ALIAS_COLUMNS = ["merchant", "same_as", "comment"]
 
 # "Name S." or "Anna-Maria S." as the bank shows a person
-_PERSON = re.compile(r"[A-ZА-ЯІЇЄҐ][a-zа-яіїєґ'’]+(?:-[A-ZА-ЯІЇЄҐ]?[a-zа-яіїєґ'’]+)* [A-ZА-ЯІЇЄҐ]\.")
-_PREFIX = re.compile(r"^(?:щомісячний\s+платіж|платіж|списання|регулярне(?=\s+поповнення))\s+", re.IGNORECASE)
+_PERSON = re.compile(
+    r"[A-ZА-ЯІЇЄҐ][a-zа-яіїєґ'’]+(?:-[A-ZА-ЯІЇЄҐ]?[a-zа-яіїєґ'’]+)* [A-ZА-ЯІЇЄҐ]\."
+)
+_PREFIX = re.compile(
+    r"^(?:щомісячний\s+платіж|платіж|списання|регулярне(?=\s+поповнення))\s+", re.IGNORECASE
+)
 _BRANCH = re.compile(r"\s+\|\s+.*$")
-_CYRILLIC = dict(zip(
-    "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя",
-    ["a", "b", "v", "h", "g", "d", "e", "ie", "zh", "z", "y", "i", "i", "i", "k", "l", "m", "n", "o",
-     "p", "r", "s", "t", "u", "f", "kh", "ts", "ch", "sh", "shch", "", "iu", "ia"],
-))
-_LATIN = [(re.compile(r"c(?!h)"), "ts"), ("kh", "h"), ("x", "ks"), ("w", "v"), ("y", "i"), ("j", "i")]
+_CYRILLIC = dict(
+    zip(
+        "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя",
+        [
+            "a",
+            "b",
+            "v",
+            "h",
+            "g",
+            "d",
+            "e",
+            "ie",
+            "zh",
+            "z",
+            "y",
+            "i",
+            "i",
+            "i",
+            "k",
+            "l",
+            "m",
+            "n",
+            "o",
+            "p",
+            "r",
+            "s",
+            "t",
+            "u",
+            "f",
+            "kh",
+            "ts",
+            "ch",
+            "sh",
+            "shch",
+            "",
+            "iu",
+            "ia",
+        ],
+    )
+)
+_LATIN = [
+    (re.compile(r"c(?!h)"), "ts"),
+    ("kh", "h"),
+    ("x", "ks"),
+    ("w", "v"),
+    ("y", "i"),
+    ("j", "i"),
+]
 
 
 def strip_service_words(name: str) -> str:
@@ -53,12 +99,20 @@ def strip_service_words(name: str) -> str:
 def merchant_key(name: str) -> str:
     """Spelling-insensitive key: "Equador Coffee", "equadorcoffee" and "EQUADOR-COFFEE 2" are one shop."""
     text = str(name).strip()
-    if re.search(r"\d{4}\*+\d{4}", text) or re.fullmatch(r"[\d*\s]+", text) or _PERSON.fullmatch(text):
+    if (
+        re.search(r"\d{4}\*+\d{4}", text)
+        or re.fullmatch(r"[\d*\s]+", text)
+        or _PERSON.fullmatch(text)
+    ):
         return PEOPLE_KEY
     lower = strip_service_words(text).lower()
     latin = "".join(_CYRILLIC.get(ch, ch) for ch in lower)
     for pattern, repl in _LATIN:
-        latin = pattern.sub(repl, latin) if isinstance(pattern, re.Pattern) else latin.replace(pattern, repl)
+        latin = (
+            pattern.sub(repl, latin)
+            if isinstance(pattern, re.Pattern)
+            else latin.replace(pattern, repl)
+        )
     key = re.sub(r"(.)\1+", r"\1", re.sub(r"[^a-z]", "", latin))
     return key or text
 
@@ -67,8 +121,8 @@ def display_name(variants: pd.Series) -> str:
     """The most common spelling, without service prefix, branch, phone or shop numbers."""
     names = variants.map(strip_service_words)
     name = names.value_counts().index[0]
-    clean = re.sub(r"\s*\+?\d[\d\s-]{2,}\d", "", name)          # phone numbers
-    clean = re.sub(r"[\s_#№-]+\d+$", "", clean).strip(" -_,")       # shop number at the end
+    clean = re.sub(r"\s*\+?\d[\d\s-]{2,}\d", "", name)  # phone numbers
+    clean = re.sub(r"[\s_#№-]+\d+$", "", clean).strip(" -_,")  # shop number at the end
     return clean or name
 
 
@@ -78,7 +132,9 @@ def apply_aliases(tx: pd.DataFrame, aliases: pd.DataFrame, report: QualityReport
     Rows match by ``merchant_key``, so one line covers every spelling of a name.
     """
     out = tx.copy()
-    merchant = out["merchant"] if "merchant" in out else pd.Series(pd.NA, index=out.index, dtype="object")
+    merchant = (
+        out["merchant"] if "merchant" in out else pd.Series(pd.NA, index=out.index, dtype="object")
+    )
     out["merchant_name"] = merchant
     aliases = aliases[(aliases["merchant"] != "") & (aliases["same_as"] != "")]
     if aliases.empty or merchant.isna().all():
@@ -89,6 +145,11 @@ def apply_aliases(tx: pd.DataFrame, aliases: pd.DataFrame, report: QualityReport
     out.loc[hit.index, "merchant_name"] = hit.map(target)
     unused = sorted(a for a in aliases["merchant"] if merchant_key(a) not in set(keys))
     if unused:
-        report.add(WARNING, "unused_merchant_alias", "У довіднику продавців є назви, яких немає у виписках Mono", unused,
-                   hint="На цифри не впливає. Якщо продавця більше немає, напиши Claude - він оновить довідник продавців.")
+        report.add(
+            WARNING,
+            "unused_merchant_alias",
+            "У довіднику продавців є назви, яких немає у виписках Mono",
+            unused,
+            hint="На цифри не впливає. Якщо продавця більше немає, напиши Claude - він оновить довідник продавців.",
+        )
     return out

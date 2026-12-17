@@ -5,9 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 # Severity levels, from the most to the least serious.
-ERROR = "error"      # numbers are wrong or missing until fixed
+ERROR = "error"  # numbers are wrong or missing until fixed
 WARNING = "warning"  # numbers are computed, but with an assumption Max must know about
-INFO = "info"        # cleaned automatically, listed for transparency
+INFO = "info"  # cleaned automatically, listed for transparency
 
 _ORDER = {ERROR: 0, WARNING: 1, INFO: 2}
 _TITLES = {ERROR: "Помилки", WARNING: "Попередження", INFO: "Автоматично виправлено"}
@@ -27,7 +27,14 @@ class QualityReport:
     issues: list[Issue] = field(default_factory=list)
     stats: dict[str, object] = field(default_factory=dict)
 
-    def add(self, severity: str, code: str, message: str, details: list[str] | None = None, hint: str = "") -> None:
+    def add(
+        self,
+        severity: str,
+        code: str,
+        message: str,
+        details: list[str] | None = None,
+        hint: str = "",
+    ) -> None:
         self.issues.append(Issue(severity, code, message, list(details or []), hint))
 
     def by_code(self, code: str) -> list[Issue]:

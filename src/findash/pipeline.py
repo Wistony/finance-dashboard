@@ -1,9 +1,9 @@
 """Builds the clean tables the dashboard reads.
 
-    from findash.pipeline import build
-    data = build()
-    data.transactions   # one row per transaction, with amount_uah / amount_usd
-    data.report.to_text()
+from findash.pipeline import build
+data = build()
+data.transactions   # one row per transaction, with amount_uah / amount_usd
+data.report.to_text()
 """
 
 from __future__ import annotations
@@ -12,10 +12,16 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from .autolabel import OVERRIDE_COLUMNS, RULE_COLUMNS, apply_overrides, apply_rules, read_csv_optional
+from .autolabel import (
+    OVERRIDE_COLUMNS,
+    RULE_COLUMNS,
+    apply_overrides,
+    apply_rules,
+    read_csv_optional,
+)
 from .config import Settings, load_settings
-from .loading import clean_transactions, explode_labels, read_spendee
 from .label_layer import apply_merchant_labels, attach_label_names, drop_hidden
+from .loading import clean_transactions, explode_labels, read_spendee
 from .merchants import ALIAS_COLUMNS, apply_aliases
 from .mono import attach_merchants, read_mono_statements
 from .quality import QualityReport
@@ -26,8 +32,8 @@ from .transfers import pair_transfers
 
 @dataclass
 class Dataset:
-    transactions: pd.DataFrame   # all rows, transfers included (filter with is_transfer)
-    labels: pd.DataFrame         # id, label, source (spendee / override / rule) - one row per label
+    transactions: pd.DataFrame  # all rows, transfers included (filter with is_transfer)
+    labels: pd.DataFrame  # id, label, source (spendee / override / rule) - one row per label
     label_dictionary: pd.DataFrame
     wallets: pd.DataFrame
     one_off_rules: list[dict]
@@ -54,7 +60,9 @@ def build(settings: Settings | None = None) -> Dataset:
     tx = convert(tx, rates, report)
     if not statements.empty:
         # Cashback is accrued in UAH; for the USD view use the NBU rate of the bank date.
-        statements = statements.assign(date=statements["bank_time"].dt.tz_localize(None).dt.normalize())
+        statements = statements.assign(
+            date=statements["bank_time"].dt.tz_localize(None).dt.normalize()
+        )
         statements["usd_rate"] = lookup_rates(statements["date"], "USD", rates)["rate"]
         statements["cashback_usd"] = statements["cashback"] / statements["usd_rate"]
     tx = pair_transfers(tx, report)
@@ -63,11 +71,14 @@ def build(settings: Settings | None = None) -> Dataset:
     for name in ("wallets.csv", "labels.csv", "one_offs.yaml"):
         if not (ref / name).exists():
             raise FileNotFoundError(
-                f"Немає довідника {ref / name}. Скопіюй шаблон з config/examples і заповни його.")
+                f"Немає довідника {ref / name}. Скопіюй шаблон з config/examples і заповни його."
+            )
     wallets = read_wallets(ref / "wallets.csv", tx, report)
     aliases = read_csv_optional(ref / "merchant_aliases.csv", ALIAS_COLUMNS, report)
     tx = apply_aliases(tx, aliases, report)
-    tx = tx.merge(wallets[["wallet", "role"]].rename(columns={"role": "wallet_role"}), on="wallet", how="left")
+    tx = tx.merge(
+        wallets[["wallet", "role"]].rename(columns={"role": "wallet_role"}), on="wallet", how="left"
+    )
     roles = dict(zip(wallets["wallet"], wallets["role"]))
     tx["is_loan"] = tx["is_transfer"] & (
         (tx["wallet_role"] == "loan") | tx["transfer_counterparty"].map(roles).eq("loan")
@@ -101,4 +112,6 @@ def save_cache(data: Dataset, settings: Settings | None = None) -> None:
     settings.cache_dir.mkdir(parents=True, exist_ok=True)
     data.transactions.to_parquet(settings.cache_dir / "transactions.parquet", index=False)
     data.labels.to_parquet(settings.cache_dir / "transaction_labels.parquet", index=False)
-    (settings.cache_dir / "quality_report.txt").write_text(data.report.to_text(max_details=1000), encoding="utf-8")
+    (settings.cache_dir / "quality_report.txt").write_text(
+        data.report.to_text(max_details=1000), encoding="utf-8"
+    )

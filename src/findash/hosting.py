@@ -39,13 +39,16 @@ def _inside(path: Path, folder: Path) -> bool:
         return False
 
 
-def check_demo_only(settings: Settings, config_file: Path | None = None,
-                    repo_root: Path = REPO_ROOT) -> None:
+def check_demo_only(
+    settings: Settings, config_file: Path | None = None, repo_root: Path = REPO_ROOT
+) -> None:
     """Raise NotDemoDataError unless the settings describe demo data only."""
     demo_dir = repo_root / "demo"
     if config_file is None:
         if not os.environ.get("FINDASH_CONFIG"):
-            raise NotDemoDataError("FINDASH_CONFIG не задано: демо запускається лише з demo/config.yaml")
+            raise NotDemoDataError(
+                "FINDASH_CONFIG не задано: демо запускається лише з demo/config.yaml"
+            )
         config_file = _resolve(os.environ["FINDASH_CONFIG"])
     if not config_file.exists():
         raise NotDemoDataError(f"Немає файла налаштувань {config_file}")
@@ -88,6 +91,9 @@ def add_basic_auth(server: Flask, user: str | None = None, password: str | None 
         ok_user = hmac.compare_digest(given_user, expected_user)
         ok_password = hmac.compare_digest(given_password, expected_password)
         if not (ok_user and ok_password):
-            return Response("Потрібен пароль", 401,
-                            {"WWW-Authenticate": 'Basic realm="Finance demo", charset="UTF-8"'})
+            return Response(
+                "Потрібен пароль",
+                401,
+                {"WWW-Authenticate": 'Basic realm="Finance demo", charset="UTF-8"'},
+            )
         return None

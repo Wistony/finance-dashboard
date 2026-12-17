@@ -21,8 +21,15 @@ def income_expense(tx: pd.DataFrame, exclude_one_offs: bool = False) -> pd.DataF
     return out
 
 
-def filter_tx(tx: pd.DataFrame, start=None, end=None, categories=None, wallets=None,
-              exclude_one_offs: bool = False, labels=None) -> pd.DataFrame:
+def filter_tx(
+    tx: pd.DataFrame,
+    start=None,
+    end=None,
+    categories=None,
+    wallets=None,
+    exclude_one_offs: bool = False,
+    labels=None,
+) -> pd.DataFrame:
     """Income and expense rows within [start, end] (Kyiv dates), optional category / wallet / label lists.
 
     ``labels`` are label names (``label_names``): a row stays when it has at least one of them.
@@ -96,7 +103,9 @@ def comparable_period(start, end, last_date=None) -> tuple[pd.Timestamp, pd.Time
 
 def data_covers(start, first_date) -> bool:
     """True when the data reaches back to the month of ``start`` (so a comparison is honest)."""
-    return not pd.isna(first_date) and pd.Timestamp(start) >= pd.Timestamp(first_date).normalize().replace(day=1)
+    return not pd.isna(first_date) and pd.Timestamp(start) >= pd.Timestamp(
+        first_date
+    ).normalize().replace(day=1)
 
 
 def full_months(start, end, first_date=None, last_date=None) -> list[pd.Timestamp]:
@@ -109,8 +118,11 @@ def full_months(start, end, first_date=None, last_date=None) -> list[pd.Timestam
         start = max(start, pd.Timestamp(first_date).normalize())
     if last_date is not None and not pd.isna(last_date):
         end = min(end, pd.Timestamp(last_date).normalize())
-    return [m for m in pd.date_range(start.replace(day=1), end, freq="MS")
-            if m >= start and m + pd.offsets.MonthEnd(0) <= end]
+    return [
+        m
+        for m in pd.date_range(start.replace(day=1), end, freq="MS")
+        if m >= start and m + pd.offsets.MonthEnd(0) <= end
+    ]
 
 
 def monthly(rows: pd.DataFrame, currency: str) -> pd.DataFrame:
@@ -121,11 +133,13 @@ def monthly(rows: pd.DataFrame, currency: str) -> pd.DataFrame:
     piv = rows.pivot_table(index="month", columns="kind", values=col, aggfunc="sum").abs()
     months = pd.date_range(rows["month"].min(), rows["month"].max(), freq="MS")
     piv = piv.reindex(months).fillna(0.0)
-    out = pd.DataFrame({
-        "month": months,
-        "income": piv.get("income", pd.Series(0.0, index=months)).values,
-        "expense": piv.get("expense", pd.Series(0.0, index=months)).values,
-    })
+    out = pd.DataFrame(
+        {
+            "month": months,
+            "income": piv.get("income", pd.Series(0.0, index=months)).values,
+            "expense": piv.get("expense", pd.Series(0.0, index=months)).values,
+        }
+    )
     out["net"] = out["income"] - out["expense"]
     out["savings_rate"] = out["net"] / out["income"].where(out["income"] > 0)
     return out
@@ -134,9 +148,14 @@ def monthly(rows: pd.DataFrame, currency: str) -> pd.DataFrame:
 def by_category(rows: pd.DataFrame, currency: str, kind: str = "expense") -> pd.DataFrame:
     """Total and share per category, largest first."""
     sel = rows[rows["kind"] == kind]
-    out = (sel.groupby("category")[f"amount_{currency}"].agg(["sum", "count"]).abs()
-           .rename(columns={"sum": "amount", "count": "transactions"})
-           .sort_values("amount", ascending=False).reset_index())
+    out = (
+        sel.groupby("category")[f"amount_{currency}"]
+        .agg(["sum", "count"])
+        .abs()
+        .rename(columns={"sum": "amount", "count": "transactions"})
+        .sort_values("amount", ascending=False)
+        .reset_index()
+    )
     total = out["amount"].sum()
     out["share"] = out["amount"] / total if total else 0.0
     return out
@@ -148,7 +167,9 @@ def category_change(current: pd.DataFrame, previous: pd.DataFrame, currency: str
     b = by_category(previous, currency).set_index("category")["amount"]
     out = pd.DataFrame({"current": a, "previous": b}).fillna(0.0)
     out["change"] = out["current"] - out["previous"]
-    return out.reindex(out["change"].abs().sort_values(ascending=False).index).reset_index(names="category")
+    return out.reindex(out["change"].abs().sort_values(ascending=False).index).reset_index(
+        names="category"
+    )
 
 
 def category_month(rows: pd.DataFrame, currency: str) -> pd.DataFrame:
@@ -156,7 +177,9 @@ def category_month(rows: pd.DataFrame, currency: str) -> pd.DataFrame:
     sel = rows[rows["kind"] == "expense"]
     if sel.empty:
         return pd.DataFrame()
-    piv = sel.pivot_table(index="category", columns="month", values=f"amount_{currency}", aggfunc="sum").abs()
+    piv = sel.pivot_table(
+        index="category", columns="month", values=f"amount_{currency}", aggfunc="sum"
+    ).abs()
     months = pd.date_range(sel["month"].min(), sel["month"].max(), freq="MS")
     piv = piv.reindex(columns=months).fillna(0.0)
     return piv.loc[piv.sum(axis=1).sort_values(ascending=False).index]

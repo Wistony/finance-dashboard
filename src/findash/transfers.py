@@ -11,7 +11,7 @@ import pandas as pd
 
 from .quality import WARNING, QualityReport
 
-MAX_GAP_HOURS = 72          # twin must be recorded within this time
+MAX_GAP_HOURS = 72  # twin must be recorded within this time
 CROSS_CURRENCY_TOLERANCE = 0.05  # 5 % difference in UAH value allowed for exchanges
 
 
@@ -41,7 +41,8 @@ def pair_transfers(df: pd.DataFrame, report: QualityReport) -> pd.DataFrame:
         gap = np.abs(in_time - row.timestamp_utc.as_unit("ns").value) / 1e9 / 3600
         same = (in_currency == row.currency) & (np.abs(in_amount + row.amount) < 0.005)
         cross = (in_currency != row.currency) & (
-            np.abs(in_uah + row.amount_uah) <= CROSS_CURRENCY_TOLERANCE * abs(row.amount_uah))
+            np.abs(in_uah + row.amount_uah) <= CROSS_CURRENCY_TOLERANCE * abs(row.amount_uah)
+        )
         ok = free & (in_wallet != row.wallet) & (same | cross) & (gap <= MAX_GAP_HOURS)
         if not ok.any():
             continue
@@ -56,10 +57,16 @@ def pair_transfers(df: pd.DataFrame, report: QualityReport) -> pd.DataFrame:
 
     unpaired = out[out["is_transfer"] & out["transfer_pair"].isna()]
     if len(unpaired):
-        report.add(WARNING, "unpaired_transfer",
-                   f"Перекази без зустрічного переказу в іншому гаманці: {len(unpaired)}",
-                   hint="Перекази не рахуються ні доходом, ні витратою. Якщо це насправді оплата чи надходження - "
-                        "зміни тип транзакції в Spendee.", details=
-                   [f"{r.date:%d.%m.%Y} {r.wallet} {r.type} {r.amount:g} {r.currency}" for r in unpaired.itertuples()])
+        report.add(
+            WARNING,
+            "unpaired_transfer",
+            f"Перекази без зустрічного переказу в іншому гаманці: {len(unpaired)}",
+            hint="Перекази не рахуються ні доходом, ні витратою. Якщо це насправді оплата чи надходження - "
+            "зміни тип транзакції в Spendee.",
+            details=[
+                f"{r.date:%d.%m.%Y} {r.wallet} {r.type} {r.amount:g} {r.currency}"
+                for r in unpaired.itertuples()
+            ],
+        )
     report.stats["Пар переказів"] = int(out["transfer_pair"].notna().sum() // 2)
     return out

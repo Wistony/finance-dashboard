@@ -4,3 +4,4 @@ PyYAML>=6
 dash>=2.17
 dash-bootstrap-components>=1.6
 pytest>=8
+ruff==0.16.9

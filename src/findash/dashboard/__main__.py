@@ -23,7 +23,9 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8")
     data = build()
     print(data.report.to_text())
-    create_app(data).run(debug=debug_mode(), host="127.0.0.1", port=int(os.environ.get("FINDASH_PORT", "8050")))
+    create_app(data).run(
+        debug=debug_mode(), host="127.0.0.1", port=int(os.environ.get("FINDASH_PORT", "8050"))
+    )
 
 
 if __name__ == "__main__":

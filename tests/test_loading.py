@@ -1,12 +1,12 @@
 import pandas as pd
+from conftest import HEADER
 
 from findash.loading import clean_transactions, explode_labels, read_spendee
 from findash.quality import QualityReport
-from conftest import HEADER
 
 ROWS = (
-    "2024-03-10T12:00:00+00:00,\"Card \",Income,\"Salary \",1000.0,UAH,,,A\n"
-    "2024-03-10T22:30:00+00:00,Card,Expense,Restaurant,-50.0,UAH,,\"Coffee ,Taxi\",A\n"
+    '2024-03-10T12:00:00+00:00,"Card ",Income,"Salary ",1000.0,UAH,,,A\n'
+    '2024-03-10T22:30:00+00:00,Card,Expense,Restaurant,-50.0,UAH,,"Coffee ,Taxi",A\n'
     "2024-03-11T09:00:00+00:00,Card,Expense,Other,5.0,UAH,,,A\n"
 )
 
@@ -46,7 +46,9 @@ def test_labels_split(tmp_path):
 def test_missing_column_is_an_error(tmp_path):
     folder = tmp_path / "spendee"
     folder.mkdir()
-    (folder / "bad.csv").write_text("Date,Wallet\n2024-01-01T00:00:00+00:00,Card\n", encoding="utf-8")
+    (folder / "bad.csv").write_text(
+        "Date,Wallet\n2024-01-01T00:00:00+00:00,Card\n", encoding="utf-8"
+    )
     report = QualityReport()
     read_spendee(folder, report)
     assert report.has_errors

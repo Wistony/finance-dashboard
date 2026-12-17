@@ -17,8 +17,22 @@ SCRIPT = REPO_ROOT / "tools" / "make_demo_data.py"
 def _demo(repo):
     """Generate demo data into <repo>/demo, as the build on the host does."""
     out = repo / "demo"
-    subprocess.run([sys.executable, str(SCRIPT), "--out", str(out), "--seed", "5", "--years", "1",
-                    "--end", "2026-06-30"], check=True, capture_output=True)
+    subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT),
+            "--out",
+            str(out),
+            "--seed",
+            "5",
+            "--years",
+            "1",
+            "--end",
+            "2026-06-30",
+        ],
+        check=True,
+        capture_output=True,
+    )
     return out / "config.yaml"
 
 
@@ -29,7 +43,9 @@ def test_demo_settings_pass(tmp_path):
 
 def test_settings_without_demo_mark_are_refused(tmp_path):
     config = _demo(tmp_path)
-    config.write_text(config.read_text(encoding="utf-8").replace("demo: true", ""), encoding="utf-8")
+    config.write_text(
+        config.read_text(encoding="utf-8").replace("demo: true", ""), encoding="utf-8"
+    )
     with pytest.raises(NotDemoDataError, match="demo: true"):
         check_demo_only(load_settings(config), config, repo_root=tmp_path)
 
@@ -83,7 +99,9 @@ def test_no_start_without_password(user, password):
 
 
 def _check_script():
-    spec = importlib.util.spec_from_file_location("check_repo_clean", REPO_ROOT / "tools" / "check_repo_clean.py")
+    spec = importlib.util.spec_from_file_location(
+        "check_repo_clean", REPO_ROOT / "tools" / "check_repo_clean.py"
+    )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -92,6 +110,14 @@ def _check_script():
 def test_repo_check_flags_data_files():
     check = _check_script()
     assert check.problems(["src/findash/app.py", "config/examples/labels.csv", "README.md"]) == []
-    flagged = check.problems(["data/spendee/mono.csv", "demo/config.yaml", "config.yaml",
-                              "notes/export.csv", "wedding.pdf", "src/x/.env"])
+    flagged = check.problems(
+        [
+            "data/spendee/mono.csv",
+            "demo/config.yaml",
+            "config.yaml",
+            "notes/export.csv",
+            "wedding.pdf",
+            "src/x/.env",
+        ]
+    )
     assert len(flagged) == 6

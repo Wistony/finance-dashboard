@@ -21,8 +21,15 @@ def _monthly(year, category, amount, count=1, start_month=1, prefix=None):
     out = []
     for m in range(start_month, 13):
         for i in range(count):
-            out.append((f"{prefix or category}-{year}-{m}-{i}", f"{year}-{m:02d}-{10 + i:02d}", "expense",
-                        category, -amount))
+            out.append(
+                (
+                    f"{prefix or category}-{year}-{m}-{i}",
+                    f"{year}-{m:02d}-{10 + i:02d}",
+                    "expense",
+                    category,
+                    -amount,
+                )
+            )
     return out
 
 
@@ -30,19 +37,31 @@ EMPTY_LABELS = pd.DataFrame(columns=["id", "label"])
 EMPTY_DICT = pd.DataFrame(columns=["label", "type", "name", "start_date", "end_date"])
 
 
-def _run(rows, labels=EMPTY_LABELS, dictionary=EMPTY_DICT, start="2024-01-01", end="2024-12-31", **kw):
+def _run(
+    rows, labels=EMPTY_LABELS, dictionary=EMPTY_DICT, start="2024-01-01", end="2024-12-31", **kw
+):
     return savings(_tx(rows), labels, dictionary, "uah", start, end, FIRST, LAST, **kw)
 
 
 def test_baseline_is_same_span_a_year_earlier_for_short_periods():
-    assert baseline_period("2024-07-01", "2024-12-31") == (pd.Timestamp("2023-07-01"), pd.Timestamp("2023-12-31"))
+    assert baseline_period("2024-07-01", "2024-12-31") == (
+        pd.Timestamp("2023-07-01"),
+        pd.Timestamp("2023-12-31"),
+    )
     # longer than a year: the period of the same length right before
-    assert baseline_period("2023-01-01", "2024-12-31") == (pd.Timestamp("2021-01-01"), pd.Timestamp("2022-12-31"))
+    assert baseline_period("2023-01-01", "2024-12-31") == (
+        pd.Timestamp("2021-01-01"),
+        pd.Timestamp("2022-12-31"),
+    )
 
 
 def test_growth_saving_is_return_to_previous_level_and_splits_exactly():
-    rows = (_monthly(2023, "Food", 1000) + _monthly(2024, "Food", 1000)
-            + _monthly(2023, "Fun", 100, count=2) + _monthly(2024, "Fun", 150, count=3))
+    rows = (
+        _monthly(2023, "Food", 1000)
+        + _monthly(2024, "Food", 1000)
+        + _monthly(2023, "Fun", 100, count=2)
+        + _monthly(2024, "Fun", 150, count=3)
+    )
     res = _run(rows)
     assert res.comparable
     [rec] = res.recommendations
@@ -56,7 +75,7 @@ def test_growth_saving_is_return_to_previous_level_and_splits_exactly():
 
 
 def test_small_growth_is_skipped():
-    rows = _monthly(2023, "Food", 1000) + _monthly(2024, "Food", 1050)          # +5%: noise
+    rows = _monthly(2023, "Food", 1000) + _monthly(2024, "Food", 1050)  # +5%: noise
     res = _run(rows)
     assert res.recommendations == []
     assert res.notes == []
@@ -89,11 +108,22 @@ def test_late_start_is_new():
 
 
 def test_label_growth_inside_a_stable_category():
-    rows = (_monthly(2023, "Cafe", 1000, prefix="meal") + _monthly(2024, "Cafe", 800, prefix="meal")
-            + _monthly(2023, "Cafe", 100, prefix="coffee") + _monthly(2024, "Cafe", 300, prefix="coffee"))
+    rows = (
+        _monthly(2023, "Cafe", 1000, prefix="meal")
+        + _monthly(2024, "Cafe", 800, prefix="meal")
+        + _monthly(2023, "Cafe", 100, prefix="coffee")
+        + _monthly(2024, "Cafe", 300, prefix="coffee")
+    )
     labels = pd.DataFrame({"id": [r[0] for r in rows if r[0].startswith("coffee")], "label": "Cof"})
-    dic = pd.DataFrame({"label": ["Cof"], "type": ["subcategory"], "name": ["Coffee"],
-                        "start_date": [pd.NaT], "end_date": [pd.NaT]})
+    dic = pd.DataFrame(
+        {
+            "label": ["Cof"],
+            "type": ["subcategory"],
+            "name": ["Coffee"],
+            "start_date": [pd.NaT],
+            "end_date": [pd.NaT],
+        }
+    )
     res = _run(rows, labels, dic)
     [rec] = res.recommendations
     assert (rec.item, rec.level, rec.category) == ("Coffee", "label", "Cafe")
@@ -101,12 +131,22 @@ def test_label_growth_inside_a_stable_category():
 
 
 def test_bundle_and_included_service_paid_lately_is_an_overlap():
-    rows = [("b1", "2024-11-08", "expense", "Services", -700.0),
-            ("n1", "2024-12-09", "expense", "Services", -370.0),
-            ("old", "2023-03-01", "expense", "Services", -300.0)]
+    rows = [
+        ("b1", "2024-11-08", "expense", "Services", -700.0),
+        ("n1", "2024-12-09", "expense", "Services", -370.0),
+        ("old", "2023-03-01", "expense", "Services", -300.0),
+    ]
     labels = pd.DataFrame({"id": ["b1", "n1", "old"], "label": ["pack", "Stream", "Stream"]})
-    dic = pd.DataFrame({"label": ["pack", "Stream"], "type": ["subscription"] * 2, "name": ["Pack", "Stream"],
-                        "start_date": [pd.NaT] * 2, "end_date": [pd.NaT] * 2, "includes": ["Stream", ""]})
+    dic = pd.DataFrame(
+        {
+            "label": ["pack", "Stream"],
+            "type": ["subscription"] * 2,
+            "name": ["Pack", "Stream"],
+            "start_date": [pd.NaT] * 2,
+            "end_date": [pd.NaT] * 2,
+            "includes": ["Stream", ""],
+        }
+    )
     res = _run(rows, labels, dic)
     [rec] = res.recommendations
     assert rec.kind == "overlap" and rec.item == "Stream" and rec.saving == 370.0
@@ -118,34 +158,66 @@ def test_bundle_and_included_service_paid_lately_is_an_overlap():
 def test_no_overlap_without_includes_column():
     rows = [("b1", "2024-11-08", "expense", "Services", -700.0)]
     labels = pd.DataFrame({"id": ["b1"], "label": ["pack"]})
-    dic = pd.DataFrame({"label": ["pack"], "type": ["subscription"], "name": ["Pack"],
-                        "start_date": [pd.NaT], "end_date": [pd.NaT]})
+    dic = pd.DataFrame(
+        {
+            "label": ["pack"],
+            "type": ["subscription"],
+            "name": ["Pack"],
+            "start_date": [pd.NaT],
+            "end_date": [pd.NaT],
+        }
+    )
     assert _run(rows, labels, dic).recommendations == []
 
 
 def test_short_period_and_missing_baseline_are_not_compared():
     rows = _monthly(2023, "Fun", 100) + _monthly(2024, "Fun", 900)
     assert _run(rows, start="2024-12-01", end="2024-12-31").reason == "short"
-    late = savings(_tx(rows), EMPTY_LABELS, EMPTY_DICT, "uah", "2024-01-01", "2024-12-31",
-                   pd.Timestamp("2023-11-01"), LAST)
+    late = savings(
+        _tx(rows),
+        EMPTY_LABELS,
+        EMPTY_DICT,
+        "uah",
+        "2024-01-01",
+        "2024-12-31",
+        pd.Timestamp("2023-11-01"),
+        LAST,
+    )
     assert late.reason == "no_baseline" and late.recommendations == []
 
 
 def test_payment_months_from_gaps_between_payments():
     from findash.savings import payment_months
+
     monthly = pd.to_datetime(["2024-01-11", "2024-02-11", "2024-03-12"])
     assert payment_months(pd.Series(monthly)) == 1
     assert payment_months(pd.Series(pd.to_datetime(["2023-05-01", "2024-05-02"]))) == 12
-    assert payment_months(pd.Series(pd.to_datetime(["2022-01-01", "2024-01-01"]))) == 1  # a break, not a plan
+    assert (
+        payment_months(pd.Series(pd.to_datetime(["2022-01-01", "2024-01-01"]))) == 1
+    )  # a break, not a plan
     assert payment_months(pd.Series(pd.to_datetime(["2024-05-01"]))) == 1
 
 
 def test_yearly_service_in_a_bundle_saves_a_twelfth_per_month():
-    rows = [("b1", "2024-11-08", "expense", "Services", -700.0),
-            ("n0", "2023-12-01", "expense", "Services", -1200.0),
-            ("n1", "2024-11-30", "expense", "Services", -1200.0)]
+    rows = [
+        ("b1", "2024-11-08", "expense", "Services", -700.0),
+        ("n0", "2023-12-01", "expense", "Services", -1200.0),
+        ("n1", "2024-11-30", "expense", "Services", -1200.0),
+    ]
     labels = pd.DataFrame({"id": ["b1", "n0", "n1"], "label": ["pack", "Stream", "Stream"]})
-    dic = pd.DataFrame({"label": ["pack", "Stream"], "type": ["subscription"] * 2, "name": ["Pack", "Stream"],
-                        "start_date": [pd.NaT] * 2, "end_date": [pd.NaT] * 2, "includes": ["Stream", ""]})
+    dic = pd.DataFrame(
+        {
+            "label": ["pack", "Stream"],
+            "type": ["subscription"] * 2,
+            "name": ["Pack", "Stream"],
+            "start_date": [pd.NaT] * 2,
+            "end_date": [pd.NaT] * 2,
+            "includes": ["Stream", ""],
+        }
+    )
     [rec] = _run(rows, labels, dic).recommendations
-    assert rec.saving == 100.0 and rec.details["months"] == 12 and rec.details["service_price"] == 1200.0
+    assert (
+        rec.saving == 100.0
+        and rec.details["months"] == 12
+        and rec.details["service_price"] == 1200.0
+    )

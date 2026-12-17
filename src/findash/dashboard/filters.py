@@ -8,8 +8,8 @@ import dash_bootstrap_components as dbc
 import pandas as pd
 from dash import dcc, html
 
-from . import cache
 from ..metrics import comparable_period, data_covers, full_months
+from . import cache
 
 PRESETS = {
     "month": "Місяць",
@@ -32,22 +32,36 @@ class Filters:
     currency: str
     exclude_one_offs: bool
     last_date: pd.Timestamp | None = None  # the last date in the data (marks an unfinished period)
-    first_date: pd.Timestamp | None = None  # the first date in the data (no averages over empty months)
+    first_date: pd.Timestamp | None = (
+        None  # the first date in the data (no averages over empty months)
+    )
     labels: tuple[str, ...] = ()  # label names; empty = no label filter (unlabeled rows count too)
 
     @classmethod
     def from_store(cls, store: dict) -> Filters:
-        return cls(pd.Timestamp(store["start"]), pd.Timestamp(store["end"]),
-                   tuple(store.get("categories") or ()), tuple(store.get("wallets") or ()),
-                   store.get("currency", "uah"), bool(store.get("exclude_one_offs")),
-                   pd.Timestamp(store["last_date"]) if store.get("last_date") else None,
-                   pd.Timestamp(store["first_date"]) if store.get("first_date") else None,
-                   tuple(store.get("labels") or ()))
+        return cls(
+            pd.Timestamp(store["start"]),
+            pd.Timestamp(store["end"]),
+            tuple(store.get("categories") or ()),
+            tuple(store.get("wallets") or ()),
+            store.get("currency", "uah"),
+            bool(store.get("exclude_one_offs")),
+            pd.Timestamp(store["last_date"]) if store.get("last_date") else None,
+            pd.Timestamp(store["first_date"]) if store.get("first_date") else None,
+            tuple(store.get("labels") or ()),
+        )
 
     def rows(self, tx: pd.DataFrame) -> pd.DataFrame:
         """Income and expense rows for the selected period, categories, wallets and one-off switch."""
-        return cache.rows(tx, self.start, self.end, self.categories, self.wallets, self.exclude_one_offs,
-                          self.labels)
+        return cache.rows(
+            tx,
+            self.start,
+            self.end,
+            self.categories,
+            self.wallets,
+            self.exclude_one_offs,
+            self.labels,
+        )
 
     def data_start(self) -> pd.Timestamp:
         """The start of the period, or the first date in the data if the period starts earlier."""
@@ -77,7 +91,9 @@ class Filters:
         start, end = self.previous_period()
         if not data_covers(start, tx["date"].min()):
             return None
-        return cache.rows(tx, start, end, self.categories, self.wallets, self.exclude_one_offs, self.labels)
+        return cache.rows(
+            tx, start, end, self.categories, self.wallets, self.exclude_one_offs, self.labels
+        )
 
 
 def period_months(f: Filters, last_date: pd.Timestamp | None) -> list[pd.Timestamp]:
@@ -87,8 +103,13 @@ def period_months(f: Filters, last_date: pd.Timestamp | None) -> list[pd.Timesta
     return list(pd.date_range(start.replace(day=1), end, freq="MS")) if end >= start else []
 
 
-def resolve_period(preset: str, last_date: pd.Timestamp, first_date: pd.Timestamp,
-                   custom_start=None, custom_end=None) -> tuple[pd.Timestamp, pd.Timestamp]:
+def resolve_period(
+    preset: str,
+    last_date: pd.Timestamp,
+    first_date: pd.Timestamp,
+    custom_start=None,
+    custom_end=None,
+) -> tuple[pd.Timestamp, pd.Timestamp]:
     """Turn a preset into [start, end]. "Last N months" are whole calendar months up to the data's last month."""
     last_date = pd.Timestamp(last_date).normalize()
     month_start = last_date.replace(day=1)
@@ -108,8 +129,12 @@ def resolve_period(preset: str, last_date: pd.Timestamp, first_date: pd.Timestam
     return pd.Timestamp(first_date).replace(day=1), month_end
 
 
-DROPDOWN_LABELS = {"select_all": "Вибрати всі", "deselect_all": "Зняти всі", "search": "Пошук",
-                   "selected_count": "вибрано: {num_selected}"}
+DROPDOWN_LABELS = {
+    "select_all": "Вибрати всі",
+    "deselect_all": "Зняти всі",
+    "search": "Пошук",
+    "selected_count": "вибрано: {num_selected}",
+}
 
 
 def selection(value, everything) -> list:
@@ -123,7 +148,10 @@ def selection(value, everything) -> list:
 def select_labels(value, everything, all_text: str, some_text: str) -> dict:
     """Dropdown labels: "Усі категорії" when every box is ticked, otherwise "Категорії: 3"."""
     all_ticked = not selection(value, everything)
-    return {**DROPDOWN_LABELS, "selected_count": all_text if all_ticked else f"{some_text}: {{num_selected}}"}
+    return {
+        **DROPDOWN_LABELS,
+        "selected_count": all_text if all_ticked else f"{some_text}: {{num_selected}}",
+    }
 
 
 def select_state(value, everything, all_text: str, some_text: str) -> tuple[dict, str]:
@@ -137,9 +165,16 @@ def select_state(value, everything, all_text: str, some_text: str) -> tuple[dict
 
 def _segmented(id_: str, options: list[dict], value: str, class_name: str = "") -> dbc.RadioItems:
     """Radio buttons drawn as one segmented control (keyboard and screen readers still see radios)."""
-    return dbc.RadioItems(id=id_, options=options, value=value, inline=True,
-                          className=f"seg {class_name}".strip(), inputClassName="btn-check",
-                          labelClassName="seg-btn", labelCheckedClassName="active")
+    return dbc.RadioItems(
+        id=id_,
+        options=options,
+        value=value,
+        inline=True,
+        className=f"seg {class_name}".strip(),
+        inputClassName="btn-check",
+        labelClassName="seg-btn",
+        labelCheckedClassName="active",
+    )
 
 
 def label_options(tx: pd.DataFrame) -> list[str]:
@@ -162,43 +197,120 @@ def filter_bar(tx: pd.DataFrame, one_off_names: list[str]) -> html.Div:
     categories = sorted(rows["category"].dropna().unique())
     tags = label_options(tx)
     wallets = sorted(tx["wallet"].unique())
-    one_off_text = (", ".join(one_off_names) if one_off_names
-                    else "список порожній, напиши Claude, щоб він додав пункти")
-    return html.Div(className="filter-bar", children=[
-        html.Div(className="filter-row", children=[
-            _segmented("f-preset", [{"label": v, "value": k} for k, v in PRESETS.items()], "12m",
-                       "seg-period"),
-            html.Div(id="f-period-text", className="filter-period-text"),
-            html.Div(id="f-dates-wrap", className="filter-dates", children=dcc.DatePickerRange(
-                id="f-dates", display_format="DD.MM.YYYY", first_day_of_week=1,
-                min_date_allowed=tx["date"].min(), max_date_allowed=tx["date"].max())),
-            html.Div(className="filter-spacer"),
-            _segmented("f-currency", [{"label": "UAH", "value": "uah"}, {"label": "USD", "value": "usd"}],
-                       "uah", "seg-currency"),
-            # The whole dataset at a glance (wallets, dates, Mono statements); the window lives in app.py.
-            html.Button("Про дані", id="data-open", type="button", className="data-open",
-                        title="Скільки записів, з якої дати, які гаманці й теги"),
-        ]),
-        html.Div(className="filter-row", children=[
-            html.Div(className="filter-select", children=dcc.Dropdown(
-                id="f-categories", options=categories, value=categories, multi=True, className="select-all",
-                placeholder="Усі категорії", maxHeight=360,
-                labels=select_labels(categories, categories, "Усі категорії", "Категорії"))),
-            html.Div(className="filter-select", children=dcc.Dropdown(
-                id="f-wallets", options=wallets, value=wallets, multi=True, className="select-all",
-                placeholder="Усі гаманці", maxHeight=360,
-                labels=select_labels(wallets, wallets, "Усі гаманці", "Гаманці"))),
-            # Tags are a layer of their own, next to categories: empty = every transaction, tagged or not.
-            html.Div(className="filter-select", children=dcc.Dropdown(
-                id="f-labels", options=tags, value=[], multi=True, placeholder="Усі теги", maxHeight=360,
-                labels=tags_state([])[0])),
-            # The list of one-offs is shown right next to the toggle, never hidden.
-            html.Div(className="filter-oneoff", children=[
-                html.Span(f"Разові витрати ({len(one_off_names)})", className="filter-oneoff-title"),
-                _segmented("f-one-offs", [{"label": "Враховувати", "value": "include"},
-                                          {"label": "Без разових", "value": "exclude"}], "include", "seg-oneoff"),
-                html.Div(one_off_text, className="filter-oneoff-list", title=one_off_text),
-            ]),
-        ]),
-        dcc.Store(id="filters"),
-    ])
+    one_off_text = (
+        ", ".join(one_off_names)
+        if one_off_names
+        else "список порожній, напиши Claude, щоб він додав пункти"
+    )
+    return html.Div(
+        className="filter-bar",
+        children=[
+            html.Div(
+                className="filter-row",
+                children=[
+                    _segmented(
+                        "f-preset",
+                        [{"label": v, "value": k} for k, v in PRESETS.items()],
+                        "12m",
+                        "seg-period",
+                    ),
+                    html.Div(id="f-period-text", className="filter-period-text"),
+                    html.Div(
+                        id="f-dates-wrap",
+                        className="filter-dates",
+                        children=dcc.DatePickerRange(
+                            id="f-dates",
+                            display_format="DD.MM.YYYY",
+                            first_day_of_week=1,
+                            min_date_allowed=tx["date"].min(),
+                            max_date_allowed=tx["date"].max(),
+                        ),
+                    ),
+                    html.Div(className="filter-spacer"),
+                    _segmented(
+                        "f-currency",
+                        [{"label": "UAH", "value": "uah"}, {"label": "USD", "value": "usd"}],
+                        "uah",
+                        "seg-currency",
+                    ),
+                    # The whole dataset at a glance (wallets, dates, Mono statements); the window lives in app.py.
+                    html.Button(
+                        "Про дані",
+                        id="data-open",
+                        type="button",
+                        className="data-open",
+                        title="Скільки записів, з якої дати, які гаманці й теги",
+                    ),
+                ],
+            ),
+            html.Div(
+                className="filter-row",
+                children=[
+                    html.Div(
+                        className="filter-select",
+                        children=dcc.Dropdown(
+                            id="f-categories",
+                            options=categories,
+                            value=categories,
+                            multi=True,
+                            className="select-all",
+                            placeholder="Усі категорії",
+                            maxHeight=360,
+                            labels=select_labels(
+                                categories, categories, "Усі категорії", "Категорії"
+                            ),
+                        ),
+                    ),
+                    html.Div(
+                        className="filter-select",
+                        children=dcc.Dropdown(
+                            id="f-wallets",
+                            options=wallets,
+                            value=wallets,
+                            multi=True,
+                            className="select-all",
+                            placeholder="Усі гаманці",
+                            maxHeight=360,
+                            labels=select_labels(wallets, wallets, "Усі гаманці", "Гаманці"),
+                        ),
+                    ),
+                    # Tags are a layer of their own, next to categories: empty = every transaction, tagged or not.
+                    html.Div(
+                        className="filter-select",
+                        children=dcc.Dropdown(
+                            id="f-labels",
+                            options=tags,
+                            value=[],
+                            multi=True,
+                            placeholder="Усі теги",
+                            maxHeight=360,
+                            labels=tags_state([])[0],
+                        ),
+                    ),
+                    # The list of one-offs is shown right next to the toggle, never hidden.
+                    html.Div(
+                        className="filter-oneoff",
+                        children=[
+                            html.Span(
+                                f"Разові витрати ({len(one_off_names)})",
+                                className="filter-oneoff-title",
+                            ),
+                            _segmented(
+                                "f-one-offs",
+                                [
+                                    {"label": "Враховувати", "value": "include"},
+                                    {"label": "Без разових", "value": "exclude"},
+                                ],
+                                "include",
+                                "seg-oneoff",
+                            ),
+                            html.Div(
+                                one_off_text, className="filter-oneoff-list", title=one_off_text
+                            ),
+                        ],
+                    ),
+                ],
+            ),
+            dcc.Store(id="filters"),
+        ],
+    )

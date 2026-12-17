@@ -32,24 +32,25 @@ from .label_metrics import labeled_expenses
 from .metrics import full_months, previous_period
 
 DAYS_PER_MONTH = 365.25 / 12
-MIN_GROWTH = 0.15          # +15% per month or more
-MIN_SHARE = 0.01           # and at least 1% of the average monthly expenses
+MIN_GROWTH = 0.15  # +15% per month or more
+MIN_SHARE = 0.01  # and at least 1% of the average monthly expenses
 MIN_PREVIOUS_COVERAGE = 0.5  # the previous period must be covered by data at least by half
 MIN_BASELINE_MONTHS = 0.5  # share of baseline months with spending, else the item is "new"
-OVERLAP_DAYS = 62          # a bundle and a service it includes paid within this many days = both active
+OVERLAP_DAYS = 62  # a bundle and a service it includes paid within this many days = both active
 YEAR_DAYS = 366
 BILLING_MONTHS = (1, 3, 6, 12)  # billing periods a subscription can have
 MAX_PAYMENT_GAP_DAYS = 400  # a longer gap between payments is a break, not a yearly plan
-MIN_PERIOD_DAYS = 85       # about 3 months: one month alone is too noisy to compare
+MIN_PERIOD_DAYS = 85  # about 3 months: one month alone is too noisy to compare
 
 
 @dataclass(frozen=True)
 class Level:
     """Spending of one item over one period, per month."""
-    amount: float          # per month
-    count: float           # purchases per month
-    total: float           # whole period
-    purchases: int         # whole period
+
+    amount: float  # per month
+    count: float  # purchases per month
+    total: float  # whole period
+    purchases: int  # whole period
 
     @property
     def check(self) -> float | None:
@@ -58,13 +59,13 @@ class Level:
 
 @dataclass
 class Recommendation:
-    kind: str                       # "growth", "overlap", "new"
-    item: str                       # category or label name
-    level: str                      # "category", "label", "subscription"
+    kind: str  # "growth", "overlap", "new"
+    item: str  # category or label name
+    level: str  # "category", "label", "subscription"
     category: str | None
     now: Level | None = None
     before: Level | None = None
-    saving: float | None = None     # per month; None = no estimate
+    saving: float | None = None  # per month; None = no estimate
     count_effect: float | None = None
     check_effect: float | None = None
     drivers: list[tuple[str, float]] = field(default_factory=list)  # (name, change per month)
@@ -85,15 +86,15 @@ class Recommendation:
 
 @dataclass
 class Savings:
-    recommendations: list[Recommendation]   # with a saving estimate, largest first
-    notes: list[Recommendation]             # new spending: facts without an estimate
-    total: float                            # sum of the estimates, per month
-    months_now: int                         # whole months compared now
-    months_before: int                      # whole months of the baseline that the data covers
+    recommendations: list[Recommendation]  # with a saving estimate, largest first
+    notes: list[Recommendation]  # new spending: facts without an estimate
+    total: float  # sum of the estimates, per month
+    months_now: int  # whole months compared now
+    months_before: int  # whole months of the baseline that the data covers
     baseline: tuple[pd.Timestamp, pd.Timestamp]
-    comparable: bool                        # False: period too short or baseline has too little data
-    reason: str | None                      # "short" or "no_baseline" when not comparable
-    monthly_expense: float                  # average monthly expenses now (one-offs excluded)
+    comparable: bool  # False: period too short or baseline has too little data
+    reason: str | None  # "short" or "no_baseline" when not comparable
+    monthly_expense: float  # average monthly expenses now (one-offs excluded)
     period: tuple[pd.Timestamp, pd.Timestamp] | None = None  # the whole months compared now
 
 
@@ -148,8 +149,9 @@ def _is_growth(now: Level, before: Level, threshold: float) -> bool:
     return before.amount > 0 and change >= threshold and change >= MIN_GROWTH * before.amount
 
 
-def _changes(now: pd.DataFrame, before: pd.DataFrame, key: str, currency: str,
-             m_now: float, m_before: float) -> pd.Series:
+def _changes(
+    now: pd.DataFrame, before: pd.DataFrame, key: str, currency: str, m_now: float, m_before: float
+) -> pd.Series:
     """Change per month by ``key`` (e.g. label name or merchant), largest rise first."""
     col = f"amount_{currency}"
     a = now.groupby(key)[col].sum().abs() / m_now if m_now else pd.Series(dtype=float)
@@ -158,22 +160,43 @@ def _changes(now: pd.DataFrame, before: pd.DataFrame, key: str, currency: str,
     return out.sort_values(ascending=False)
 
 
-def _subcategory_labels(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame) -> pd.DataFrame:
+def _subcategory_labels(
+    rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame
+) -> pd.DataFrame:
     lab = labeled_expenses(rows, labels, dictionary)
     lab = lab[lab["label_type"] == "subcategory"]
     return lab.drop_duplicates(["id", "name"])
 
 
-def _category_drivers(cat: str, now: pd.DataFrame, before: pd.DataFrame, lab_now: pd.DataFrame,
-                      lab_before: pd.DataFrame, currency: str, m_now: float, m_before: float,
-                      n: int = 3) -> list[tuple[str, float]]:
+def _category_drivers(
+    cat: str,
+    now: pd.DataFrame,
+    before: pd.DataFrame,
+    lab_now: pd.DataFrame,
+    lab_before: pd.DataFrame,
+    currency: str,
+    m_now: float,
+    m_before: float,
+    n: int = 3,
+) -> list[tuple[str, float]]:
     """What grew most inside a category: its subcategory labels, otherwise its merchants."""
-    ch = _changes(lab_now[lab_now["category"] == cat], lab_before[lab_before["category"] == cat],
-                  "name", currency, m_now, m_before)
+    ch = _changes(
+        lab_now[lab_now["category"] == cat],
+        lab_before[lab_before["category"] == cat],
+        "name",
+        currency,
+        m_now,
+        m_before,
+    )
     if ch.empty and "merchant" in now:
-        ch = _changes(now[(now["category"] == cat) & now["merchant"].notna()],
-                      before[(before["category"] == cat) & before["merchant"].notna()],
-                      "merchant", currency, m_now, m_before)
+        ch = _changes(
+            now[(now["category"] == cat) & now["merchant"].notna()],
+            before[(before["category"] == cat) & before["merchant"].notna()],
+            "merchant",
+            currency,
+            m_now,
+            m_before,
+        )
     ch = ch[ch > 0].head(n)
     return [(str(k), float(v)) for k, v in ch.items()]
 
@@ -192,8 +215,14 @@ def payment_months(dates: pd.Series) -> int:
     return min(BILLING_MONTHS, key=lambda m: abs(m - months))
 
 
-def subscription_overlaps(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
-                          currency: str, until, history: pd.DataFrame | None = None) -> list[Recommendation]:
+def subscription_overlaps(
+    rows: pd.DataFrame,
+    labels: pd.DataFrame,
+    dictionary: pd.DataFrame,
+    currency: str,
+    until,
+    history: pd.DataFrame | None = None,
+) -> list[Recommendation]:
     """A bundle (``includes`` in labels.csv) and a service it already includes, both paid lately.
 
     "Lately" = within ``OVERLAP_DAYS`` before ``until``. The saving per month is the last price of
@@ -203,9 +232,11 @@ def subscription_overlaps(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: 
     """
     if "includes" not in dictionary:
         return []
+
     def subscriptions(frame):
         lab = labeled_expenses(frame, labels, dictionary)
         return lab[lab["label_type"] == "subscription"].drop_duplicates(["id", "name"])
+
     lab = subscriptions(rows)
     until = pd.Timestamp(until).normalize()
     all_paid = subscriptions(history[history["date"] <= until]) if history is not None else lab
@@ -224,38 +255,73 @@ def subscription_overlaps(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: 
             last = paid.sort_values("date").iloc[-1]
             last_bundle = bundle.sort_values("date").iloc[-1]
             months = payment_months(all_paid[all_paid["name"] == inc_name]["date"])
-            out.append(Recommendation(
-                kind="overlap", item=inc_name, level="subscription", category=last["category"],
-                saving=float(abs(last[f"amount_{currency}"])) / months,
-                details={"bundle": row.name, "bundle_date": last_bundle["date"],
-                         "bundle_price": float(abs(last_bundle[f"amount_{currency}"])),
-                         "service_date": last["date"], "service_price": float(abs(last[f"amount_{currency}"])),
-                         "months": months}))
+            out.append(
+                Recommendation(
+                    kind="overlap",
+                    item=inc_name,
+                    level="subscription",
+                    category=last["category"],
+                    saving=float(abs(last[f"amount_{currency}"])) / months,
+                    details={
+                        "bundle": row.name,
+                        "bundle_date": last_bundle["date"],
+                        "bundle_price": float(abs(last_bundle[f"amount_{currency}"])),
+                        "service_date": last["date"],
+                        "service_price": float(abs(last[f"amount_{currency}"])),
+                        "months": months,
+                    },
+                )
+            )
     return out
 
 
-def new_subscriptions(now: pd.DataFrame, before: pd.DataFrame, labels: pd.DataFrame,
-                      dictionary: pd.DataFrame, currency: str, m_now: float) -> list[Recommendation]:
+def new_subscriptions(
+    now: pd.DataFrame,
+    before: pd.DataFrame,
+    labels: pd.DataFrame,
+    dictionary: pd.DataFrame,
+    currency: str,
+    m_now: float,
+) -> list[Recommendation]:
     """Subscriptions paid in the period and never in the period before (facts, no estimate)."""
+
     def subs(rows):
         lab = labeled_expenses(rows, labels, dictionary)
         return lab[lab["label_type"] == "subscription"].drop_duplicates(["id", "name"])
+
     a, b = subs(now), subs(before)
     out = []
     for name, grp in a.groupby("name"):
         if name in set(b["name"]):
             continue
-        out.append(Recommendation(kind="new", item=str(name), level="subscription",
-                                  category=grp["category"].mode().iloc[0],
-                                  now=_level(grp, currency, m_now),
-                                  details={"first": grp["date"].min(),
-                                           "last_price": float(abs(grp.sort_values("date")
-                                                                   [f"amount_{currency}"].iloc[-1]))}))
+        out.append(
+            Recommendation(
+                kind="new",
+                item=str(name),
+                level="subscription",
+                category=grp["category"].mode().iloc[0],
+                now=_level(grp, currency, m_now),
+                details={
+                    "first": grp["date"].min(),
+                    "last_price": float(
+                        abs(grp.sort_values("date")[f"amount_{currency}"].iloc[-1])
+                    ),
+                },
+            )
+        )
     return out
 
 
-def savings(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
-            currency: str, start, end, first_date, last_date) -> Savings:
+def savings(
+    rows: pd.DataFrame,
+    labels: pd.DataFrame,
+    dictionary: pd.DataFrame,
+    currency: str,
+    start,
+    end,
+    first_date,
+    last_date,
+) -> Savings:
     """Everything the page shows. See the module docstring for the rules."""
     start, end = pd.Timestamp(start), pd.Timestamp(end)
     # only whole months count: a cut first month and the unfinished last one are left out
@@ -290,16 +356,35 @@ def savings(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
         for cat, grp in now.groupby("category"):
             a = _level(grp, currency, m_now)
             b = _level(before[before["category"] == cat], currency, m_before)
-            if _active_share(before[before["category"] == cat], months_before[0],
-                             months_before[-1] + pd.offsets.MonthEnd(0)) < MIN_BASELINE_MONTHS:
+            if (
+                _active_share(
+                    before[before["category"] == cat],
+                    months_before[0],
+                    months_before[-1] + pd.offsets.MonthEnd(0),
+                )
+                < MIN_BASELINE_MONTHS
+            ):
                 if a.amount >= threshold:
                     notes.append(Recommendation("new", str(cat), "category", str(cat), a, b))
                 continue
             if _is_growth(a, b, threshold):
                 ce, ke = _split(a, b)
-                recs.append(Recommendation(
-                    "growth", str(cat), "category", str(cat), a, b, a.amount - b.amount, ce, ke,
-                    _category_drivers(cat, now, before, lab_now, lab_before, currency, m_now, m_before)))
+                recs.append(
+                    Recommendation(
+                        "growth",
+                        str(cat),
+                        "category",
+                        str(cat),
+                        a,
+                        b,
+                        a.amount - b.amount,
+                        ce,
+                        ke,
+                        _category_drivers(
+                            cat, now, before, lab_now, lab_before, currency, m_now, m_before
+                        ),
+                    )
+                )
                 flagged.add(cat)
         # subcategory labels (e.g. coffee) inside categories that did not grow as a whole
         for name, grp in lab_now.groupby("name"):
@@ -309,14 +394,20 @@ def savings(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
             a = _level(grp, currency, m_now)
             b_rows = lab_before[lab_before["name"] == name]
             b = _level(b_rows, currency, m_before)
-            if _active_share(b_rows, months_before[0], months_before[-1] + pd.offsets.MonthEnd(0)) < MIN_BASELINE_MONTHS:
+            if (
+                _active_share(b_rows, months_before[0], months_before[-1] + pd.offsets.MonthEnd(0))
+                < MIN_BASELINE_MONTHS
+            ):
                 if a.amount >= threshold:
                     notes.append(Recommendation("new", str(name), "label", str(cat), a, b))
                 continue
             if _is_growth(a, b, threshold):
                 ce, ke = _split(a, b)
-                recs.append(Recommendation("growth", str(name), "label", str(cat), a, b,
-                                           a.amount - b.amount, ce, ke))
+                recs.append(
+                    Recommendation(
+                        "growth", str(name), "label", str(cat), a, b, a.amount - b.amount, ce, ke
+                    )
+                )
         # a label inside a category that is already new says nothing more
         covered = {n.category for n in notes if n.level == "category"}
         notes = [n for n in notes if n.level == "category" or n.category not in covered]
@@ -325,9 +416,21 @@ def savings(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame,
     until = min(pd.Timestamp(end), pd.Timestamp(last_date))
     overlaps = subscription_overlaps(now, labels, dictionary, currency, until, _expenses(rows))
     recs += overlaps
-    notes = [n for n in notes if not (n.level == "subscription" and n.item in {o.item for o in overlaps})]
+    notes = [
+        n for n in notes if not (n.level == "subscription" and n.item in {o.item for o in overlaps})
+    ]
 
     recs.sort(key=lambda r: r.saving or 0.0, reverse=True)
     total = float(sum(r.saving or 0.0 for r in recs))
-    return Savings(recs, notes, total, m_now, m_before, (p_start, p_end), comparable, reason,
-                   monthly_expense, (s_now, e_now) if months_now else None)
+    return Savings(
+        recs,
+        notes,
+        total,
+        m_now,
+        m_before,
+        (p_start, p_end),
+        comparable,
+        reason,
+        monthly_expense,
+        (s_now, e_now) if months_now else None,
+    )

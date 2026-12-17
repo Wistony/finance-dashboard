@@ -23,18 +23,28 @@ GAP = " "
 
 def layout_base(**kw) -> dict:
     """Plotly layout of the compact page charts: theme colours and fonts, no legend, no zoom."""
-    base = dict(margin=dict(l=8, r=8, t=8, b=8), paper_bgcolor=TRANSPARENT, plot_bgcolor=TRANSPARENT,
-                font=dict(family=T.font, size=12, color=T.text),
-                hoverlabel=dict(bgcolor=T.surface, bordercolor=T.border, font=dict(color=T.text, family=T.font)),
-                showlegend=False, dragmode=False, separators=", ",
-                template="plotly_dark" if T.dark else "plotly_white")
+    base = dict(
+        margin=dict(l=8, r=8, t=8, b=8),
+        paper_bgcolor=TRANSPARENT,
+        plot_bgcolor=TRANSPARENT,
+        font=dict(family=T.font, size=12, color=T.text),
+        hoverlabel=dict(
+            bgcolor=T.surface, bordercolor=T.border, font=dict(color=T.text, family=T.font)
+        ),
+        showlegend=False,
+        dragmode=False,
+        separators=", ",
+        template="plotly_dark" if T.dark else "plotly_white",
+    )
     base.update(kw)
     return base
 
 
 def empty_figure(message: str, height: int = 200) -> go.Figure:
     """A blank chart with a short message instead of data."""
-    fig = go.Figure(layout=layout_base(height=height, xaxis=dict(visible=False), yaxis=dict(visible=False)))
+    fig = go.Figure(
+        layout=layout_base(height=height, xaxis=dict(visible=False), yaxis=dict(visible=False))
+    )
     fig.add_annotation(text=message, showarrow=False, font=dict(color=T.text_2, size=13))
     return fig
 
@@ -46,9 +56,15 @@ def bar_label_font() -> dict:
 
 def kpi_card(title: str, value: str, sub, card_id: str, class_name: str = "kpi-card") -> html.Div:
     """A KPI: small title, big value, small explanation."""
-    return html.Div(className=class_name, id=card_id, children=[
-        html.Div(title, className="kpi-sub"), html.Div(value, className="kpi-value"),
-        html.Div(sub, className="kpi-sub")])
+    return html.Div(
+        className=class_name,
+        id=card_id,
+        children=[
+            html.Div(title, className="kpi-sub"),
+            html.Div(value, className="kpi-value"),
+            html.Div(sub, className="kpi-sub"),
+        ],
+    )
 
 
 def kpi_tile(title: str, value: str, sub, tile_id: str) -> dbc.Col:
@@ -56,7 +72,9 @@ def kpi_tile(title: str, value: str, sub, tile_id: str) -> dbc.Col:
     return dbc.Col(md=4, children=kpi_card(title, value, sub, tile_id))
 
 
-def delta(text: str, good: bool | None, up: bool | None, base_class: str, state_class: str) -> html.Span:
+def delta(
+    text: str, good: bool | None, up: bool | None, base_class: str, state_class: str
+) -> html.Span:
     """A change next to a KPI. Colour says better/worse, the arrow says the direction,
     so colour is never the only signal. Classes: ``{base_class} {state_class}-good|bad|neutral``."""
     state = {True: "good", False: "bad", None: "neutral"}[good]
@@ -71,20 +89,36 @@ def framed(fig: go.Figure, height: int | None) -> go.Figure:
 
 def card(page: str, title: str, hint, body) -> html.Div:
     """A titled block of a page; CSS classes start with the page name (``expenses-card``)."""
-    return html.Div(className=f"{page}-card", children=[
-        html.Div(className=f"{page}-card-head", children=[html.H6(title, className="mb-0"),
-                                                         html.Span(hint, className="small text-muted")]),
-        body,
-    ])
+    return html.Div(
+        className=f"{page}-card",
+        children=[
+            html.Div(
+                className=f"{page}-card-head",
+                children=[
+                    html.H6(title, className="mb-0"),
+                    html.Span(hint, className="small text-muted"),
+                ],
+            ),
+            body,
+        ],
+    )
 
 
 def placeholder_figure(height: int = 320) -> dict:
     """What a chart shows until its callback answers: nothing at all, at roughly its final height.
     Without it plotly draws a default white plot with axes from -1 to 6 for a moment."""
     hidden = {"visible": False}
-    return {"data": [], "layout": {"height": height, "paper_bgcolor": TRANSPARENT,
-                                   "plot_bgcolor": TRANSPARENT, "xaxis": hidden, "yaxis": hidden,
-                                   "margin": {"l": 0, "r": 0, "t": 0, "b": 0}}}
+    return {
+        "data": [],
+        "layout": {
+            "height": height,
+            "paper_bgcolor": TRANSPARENT,
+            "plot_bgcolor": TRANSPARENT,
+            "xaxis": hidden,
+            "yaxis": hidden,
+            "margin": {"l": 0, "r": 0, "t": 0, "b": 0},
+        },
+    }
 
 
 def graph(graph_id: str, height: int = 320) -> dcc.Graph:

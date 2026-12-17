@@ -35,18 +35,26 @@ def read_mono_statements(folder: Path, timezone: str, report: QualityReport) -> 
     empty = pd.DataFrame(columns=[*COLUMNS.values(), "cashback"])
     files = sorted(Path(folder).glob("*.csv")) if Path(folder).is_dir() else []
     if not files:
-        report.add(INFO, "no_mono_statements", f"Виписок Mono немає в {folder}: продавців не додано")
+        report.add(
+            INFO, "no_mono_statements", f"Виписок Mono немає в {folder}: продавців не додано"
+        )
         return empty
     frames = []
     for path in files:
         frame = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
         missing = [c for c in COLUMNS if c not in frame.columns]
         if missing:
-            report.add(ERROR, "mono_columns", f"У виписці Mono {path.name} бракує колонок: {', '.join(missing)}",
-                       hint="Файл пропущено. Завантаж виписку з Mono ще раз у форматі CSV.")
+            report.add(
+                ERROR,
+                "mono_columns",
+                f"У виписці Mono {path.name} бракує колонок: {', '.join(missing)}",
+                hint="Файл пропущено. Завантаж виписку з Mono ще раз у форматі CSV.",
+            )
             continue
         cashback = frame[CASHBACK_COLUMN] if CASHBACK_COLUMN in frame.columns else ""
-        frames.append(frame[list(COLUMNS)].rename(columns=COLUMNS).assign(cashback=cashback, file=path.name))
+        frames.append(
+            frame[list(COLUMNS)].rename(columns=COLUMNS).assign(cashback=cashback, file=path.name)
+        )
     if not frames:
         return empty
     st = pd.concat(frames, ignore_index=True)
@@ -62,15 +70,20 @@ def read_mono_statements(folder: Path, timezone: str, report: QualityReport) -> 
     st["cashback"] = pd.to_numeric(st["cashback"], errors="coerce")  # "—" (none) -> NaN
     bad = st["bank_time"].isna() | st["bank_amount"].isna()
     if bad.any():
-        report.add(WARNING, "mono_bad_rows", f"У виписках Mono не вдалося прочитати {int(bad.sum())} рядків",
-                   hint="Ці рядки пропущено. Перевір, чи файли виписок не пошкоджені.")
+        report.add(
+            WARNING,
+            "mono_bad_rows",
+            f"У виписках Mono не вдалося прочитати {int(bad.sum())} рядків",
+            hint="Ці рядки пропущено. Перевір, чи файли виписок не пошкоджені.",
+        )
     st = st[~bad].reset_index(drop=True)
     report.stats["Рядків у виписках Mono"] = len(st)
     return st
 
 
-def attach_merchants(tx: pd.DataFrame, statements: pd.DataFrame, wallet: str,
-                     report: QualityReport) -> pd.DataFrame:
+def attach_merchants(
+    tx: pd.DataFrame, statements: pd.DataFrame, wallet: str, report: QualityReport
+) -> pd.DataFrame:
     """Add merchant, mcc and bank_time to transactions of the given wallet."""
     out = tx.copy()
     out["merchant"] = pd.Series(pd.NA, index=out.index, dtype="object")
@@ -98,7 +111,9 @@ def attach_merchants(tx: pd.DataFrame, statements: pd.DataFrame, wallet: str,
         out.loc[idx, "merchant"] = [r.merchant for r in chosen]
         out.loc[idx, "mcc"] = pd.array([r.mcc for r in chosen], dtype="Int64")
         out.loc[idx, "bank_time"] = pd.to_datetime([r.bank_time for r in chosen], utc=True)
-    covered = ours[(ours["timestamp_utc"] >= statements["bank_time"].min() - WINDOW_AFTER)
-                   & (ours["timestamp_utc"] <= statements["bank_time"].max() + WINDOW_BEFORE)]
+    covered = ours[
+        (ours["timestamp_utc"] >= statements["bank_time"].min() - WINDOW_AFTER)
+        & (ours["timestamp_utc"] <= statements["bank_time"].max() + WINDOW_BEFORE)
+    ]
     report.stats[f"Транзакцій {wallet}, знайдених у виписці"] = f"{len(chosen)} з {len(covered)}"
     return out

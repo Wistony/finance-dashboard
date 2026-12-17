@@ -26,8 +26,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-PAGE_NAMES = {"/": "Огляд", "/expenses": "Витрати", "/dynamics": "Динаміка", "/habits": "Звички й ціни",
-              "/labels": "Мітки", "/savings": "Де зекономити"}
+PAGE_NAMES = {
+    "/": "Огляд",
+    "/expenses": "Витрати",
+    "/dynamics": "Динаміка",
+    "/habits": "Звички й ціни",
+    "/labels": "Мітки",
+    "/savings": "Де зекономити",
+}
 
 
 def _ids(component, found: dict) -> dict:
@@ -57,15 +63,23 @@ class Recorder:
             decorator = original(*args, **kwargs)
 
             def wrap(func):
-                self.callbacks.append({"func": func, "outputs": [d for d in deps if type(d).__name__ == "Output"],
-                                       "inputs": [d for d in deps if type(d).__name__ in ("Input", "State")]})
+                self.callbacks.append(
+                    {
+                        "func": func,
+                        "outputs": [d for d in deps if type(d).__name__ == "Output"],
+                        "inputs": [d for d in deps if type(d).__name__ in ("Input", "State")],
+                    }
+                )
                 return decorator(func)
+
             return wrap
+
         app.callback = callback
 
 
 def _serialize(value) -> str:
     from plotly.utils import PlotlyJSONEncoder
+
     return json.dumps(value, cls=PlotlyJSONEncoder, sort_keys=True, ensure_ascii=False)
 
 
@@ -85,23 +99,52 @@ def make_dashboard():
     def init(self, *a, **kw):
         original_init(self, *a, **kw)
         recorders.append(Recorder(self))
+
     Dash.__init__ = init
     try:
         from findash.dashboard.app import create_app
+
         app = create_app(data)
     finally:
         Dash.__init__ = original_init
     t2 = time.perf_counter()
-    return data, app, recorders[0], pages.PAGES, {"Завантаження даних": t1 - t0, "Створення застосунку": t2 - t1}
+    return (
+        data,
+        app,
+        recorders[0],
+        pages.PAGES,
+        {"Завантаження даних": t1 - t0, "Створення застосунку": t2 - t1},
+    )
 
 
 def store_for(data, recorder, **choice) -> dict:
     """The filters store as the filter bar fills it (``collect_filters``) for the given choice."""
-    collect = next(c for c in recorder.callbacks if c["outputs"][0].component_id == "filters")["func"]
-    values = {"preset": "12m", "d_start": None, "d_end": None, "categories": None, "wallets": None,
-              "labels": None, "currency": "uah", "one_offs": "include", "theme": None, **choice}
-    return collect(values["preset"], values["d_start"], values["d_end"], values["categories"], values["wallets"],
-                   values["labels"], values["currency"], values["one_offs"], values["theme"])
+    collect = next(c for c in recorder.callbacks if c["outputs"][0].component_id == "filters")[
+        "func"
+    ]
+    values = {
+        "preset": "12m",
+        "d_start": None,
+        "d_end": None,
+        "categories": None,
+        "wallets": None,
+        "labels": None,
+        "currency": "uah",
+        "one_offs": "include",
+        "theme": None,
+        **choice,
+    }
+    return collect(
+        values["preset"],
+        values["d_start"],
+        values["d_end"],
+        values["categories"],
+        values["wallets"],
+        values["labels"],
+        values["currency"],
+        values["one_offs"],
+        values["theme"],
+    )
 
 
 def run_page(recorder, path: str, page, store: dict, hashes: dict | None, step: str) -> float:
@@ -109,18 +152,24 @@ def run_page(recorder, path: str, page, store: dict, hashes: dict | None, step: 
     from dash.exceptions import PreventUpdate
 
     layout_ids = _ids(page.layout(), {})
-    state = {("filters", "data"): store}  # what a callback sets is what the next one reads (chained callbacks)
+    state = {
+        ("filters", "data"): store
+    }  # what a callback sets is what the next one reads (chained callbacks)
     total = 0.0
     for cb in recorder.callbacks:
         outs = [o.component_id for o in cb["outputs"]]
-        if not any(o in layout_ids for o in outs) or "filters" not in [i.component_id for i in cb["inputs"]]:
+        if not any(o in layout_ids for o in outs) or "filters" not in [
+            i.component_id for i in cb["inputs"]
+        ]:
             continue
         args = []
         for dep in cb["inputs"]:
             key = (dep.component_id, dep.component_property)
             if key not in state:
                 comp = layout_ids.get(dep.component_id)
-                state[key] = getattr(comp, dep.component_property, None) if comp is not None else None
+                state[key] = (
+                    getattr(comp, dep.component_property, None) if comp is not None else None
+                )
             args.append(state[key])
         t = time.perf_counter()
         try:
@@ -145,17 +194,23 @@ def scenario(data, recorder, pages_map) -> list[tuple[str, dict, list[str]]]:
     steps = [(f"Відкрити «{PAGE_NAMES.get(p, p)}»", base, [p]) for p in every]
     steps += [(f"Ще раз «{PAGE_NAMES.get(p, p)}» (ті самі фільтри)", base, [p]) for p in every]
     usd = store_for(data, recorder, currency="usd")
-    steps += [("Фільтр: валюта USD на «Огляді»", usd, ["/"]),
-              ("Перейти на «Де зекономити» (USD)", usd, ["/savings"])]
+    steps += [
+        ("Фільтр: валюта USD на «Огляді»", usd, ["/"]),
+        ("Перейти на «Де зекономити» (USD)", usd, ["/savings"]),
+    ]
     theme = store_for(data, recorder, currency="usd", theme="dark")
     steps += [("Стиль: темний на «Огляді»", theme, ["/"])]
     for preset in ("3m", "all"):
         s = store_for(data, recorder, preset=preset)
-        steps += [(f"Період «{preset}» на «Витратах»", s, ["/expenses"]),
-                  (f"Період «{preset}» на «Динаміці»", s, ["/dynamics"])]
+        steps += [
+            (f"Період «{preset}» на «Витратах»", s, ["/expenses"]),
+            (f"Період «{preset}» на «Динаміці»", s, ["/dynamics"]),
+        ]
     s = store_for(data, recorder, one_offs="exclude")
-    steps += [("Без разових на «Мітках»", s, ["/labels"]),
-              ("Без разових на «Звичках»", s, ["/habits"])]
+    steps += [
+        ("Без разових на «Мітках»", s, ["/labels"]),
+        ("Без разових на «Звичках»", s, ["/habits"]),
+    ]
     return steps
 
 
@@ -173,7 +228,9 @@ def measure(repeats: int, hashes_out: str | None) -> dict:
             sec = sum(run_page(recorder, p, pages_map[p], store, hashes, name) for p in paths)
             results.setdefault(name, []).append(sec)
         if hashes is not None:
-            Path(hashes_out).write_text(json.dumps(hashes, indent=1, ensure_ascii=False), encoding="utf-8")
+            Path(hashes_out).write_text(
+                json.dumps(hashes, indent=1, ensure_ascii=False), encoding="utf-8"
+            )
     return {name: statistics.median(v) for name, v in results.items()}
 
 
@@ -194,12 +251,18 @@ def compare(before_file: str, after_file: str) -> None:
 def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--config", help="config.yaml (by default FINDASH_CONFIG or config.yaml)")
-    parser.add_argument("--repeats", type=int, default=5, help="how many times to run; the median is shown")
+    parser.add_argument(
+        "--repeats", type=int, default=5, help="how many times to run; the median is shown"
+    )
     parser.add_argument("--out", help="save the times (seconds) to this JSON file")
     parser.add_argument("--hashes", help="save a hash of every callback output to this JSON file")
-    parser.add_argument("--compare", nargs=2, metavar=("BEFORE", "AFTER"), help="print a table from two --out files")
+    parser.add_argument(
+        "--compare", nargs=2, metavar=("BEFORE", "AFTER"), help="print a table from two --out files"
+    )
     args = parser.parse_args()
     if args.compare:
         compare(*args.compare)

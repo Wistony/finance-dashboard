@@ -35,8 +35,12 @@ def check_by_category(rows: pd.DataFrame, currency: str) -> pd.DataFrame:
     sel = expenses(rows)
     if sel.empty:
         return pd.DataFrame(columns=["category", "count", "amount", "mean", "median"])
-    out = (sel.assign(_a=_amounts(sel, currency)).groupby("category")["_a"]
-           .agg(count="count", amount="sum", mean="mean", median="median").reset_index())
+    out = (
+        sel.assign(_a=_amounts(sel, currency))
+        .groupby("category")["_a"]
+        .agg(count="count", amount="sum", mean="mean", median="median")
+        .reset_index()
+    )
     return out.sort_values(["mean", "category"], ascending=[False, True]).reset_index(drop=True)
 
 
@@ -90,8 +94,9 @@ def partial_buckets(periods, start, end) -> list[bool]:
     return [c < 1 for c in coverage(periods, start, end)]
 
 
-def count_x_check(rows: pd.DataFrame, currency: str, freq: str, category: str | None = None,
-                  start=None, end=None) -> pd.DataFrame:
+def count_x_check(
+    rows: pd.DataFrame, currency: str, freq: str, category: str | None = None, start=None, end=None
+) -> pd.DataFrame:
     """Per period: purchases, total and average check (total = count x average).
 
     With ``start``/``end`` (the dates the data really covers) buckets cut by them get ``partial``.
@@ -99,15 +104,21 @@ def count_x_check(rows: pd.DataFrame, currency: str, freq: str, category: str | 
     sel = expenses(rows, category)
     if sel.empty:
         return pd.DataFrame(columns=["period", "count", "amount", "mean", "partial"])
-    out = (sel.assign(_a=_amounts(sel, currency), period=sel["date"].dt.to_period(freq))
-           .groupby("period")["_a"].agg(count="count", amount="sum", mean="mean"))
+    out = (
+        sel.assign(_a=_amounts(sel, currency), period=sel["date"].dt.to_period(freq))
+        .groupby("period")["_a"]
+        .agg(count="count", amount="sum", mean="mean")
+    )
     full = pd.period_range(out.index.min(), out.index.max(), freq=freq)
     out = out.reindex(full)
     out["count"] = out["count"].fillna(0).astype(int)
     out["amount"] = out["amount"].fillna(0.0)
     out = out.rename_axis("period").reset_index()
-    out["partial"] = (partial_buckets(out["period"], start, end) if start is not None and end is not None
-                      else False)
+    out["partial"] = (
+        partial_buckets(out["period"], start, end)
+        if start is not None and end is not None
+        else False
+    )
     return out
 
 
@@ -118,6 +129,7 @@ class Decomposition:
     total change = count_effect + check_effect (exactly), using the average of
     both periods as the weight (symmetric, so the order does not matter).
     """
+
     before: CheckStats
     now: CheckStats
 
@@ -138,12 +150,17 @@ class Decomposition:
         return (self.now.mean - self.before.mean) * (self.now.count + self.before.count) / 2
 
 
-def decompose(current: pd.DataFrame, previous: pd.DataFrame, currency: str,
-              category: str | None = None) -> Decomposition:
-    return Decomposition(check_stats(previous, currency, category), check_stats(current, currency, category))
+def decompose(
+    current: pd.DataFrame, previous: pd.DataFrame, currency: str, category: str | None = None
+) -> Decomposition:
+    return Decomposition(
+        check_stats(previous, currency, category), check_stats(current, currency, category)
+    )
 
 
-def price_index(rows: pd.DataFrame, freq: str, category: str | None = None, start=None, end=None) -> pd.DataFrame:
+def price_index(
+    rows: pd.DataFrame, freq: str, category: str | None = None, start=None, end=None
+) -> pd.DataFrame:
     """Median check per period in UAH and USD, and as an index (base period = 100).
 
     Shows how much of the price growth in hryvnias is left when counted in dollars.
@@ -154,12 +171,28 @@ def price_index(rows: pd.DataFrame, freq: str, category: str | None = None, star
     """
     sel = expenses(rows, category)
     if sel.empty:
-        return pd.DataFrame(columns=["period", "count", "median_uah", "median_usd", "index_uah", "index_usd",
-                                     "partial", "is_base"])
-    out = (sel.assign(_u=sel["amount_uah"].abs(), _d=sel["amount_usd"].abs(),
-                      period=sel["date"].dt.to_period(freq))
-           .groupby("period").agg(count=("_u", "count"), median_uah=("_u", "median"), median_usd=("_d", "median"))
-           .reset_index())
+        return pd.DataFrame(
+            columns=[
+                "period",
+                "count",
+                "median_uah",
+                "median_usd",
+                "index_uah",
+                "index_usd",
+                "partial",
+                "is_base",
+            ]
+        )
+    out = (
+        sel.assign(
+            _u=sel["amount_uah"].abs(),
+            _d=sel["amount_usd"].abs(),
+            period=sel["date"].dt.to_period(freq),
+        )
+        .groupby("period")
+        .agg(count=("_u", "count"), median_uah=("_u", "median"), median_usd=("_d", "median"))
+        .reset_index()
+    )
     if start is not None and end is not None:
         cov = pd.Series(coverage(out["period"], start, end), index=out.index)
         out = out[cov >= 0.5].reset_index(drop=True)
@@ -167,8 +200,11 @@ def price_index(rows: pd.DataFrame, freq: str, category: str | None = None, star
     else:
         out["partial"] = False
     if out.empty:
-        return out.assign(is_base=pd.Series(dtype=bool), index_uah=pd.Series(dtype=float),
-                          index_usd=pd.Series(dtype=float))
+        return out.assign(
+            is_base=pd.Series(dtype=bool),
+            index_uah=pd.Series(dtype=float),
+            index_usd=pd.Series(dtype=float),
+        )
     whole = out.index[~out["partial"]]
     base_i = whole[0] if len(whole) else out.index[0]
     out["is_base"] = out.index == base_i
@@ -181,9 +217,12 @@ def price_index(rows: pd.DataFrame, freq: str, category: str | None = None, star
 def by_weekday(rows: pd.DataFrame, currency: str, category: str | None = None) -> pd.DataFrame:
     """Purchases, total, share of total and average check per weekday (0 = Monday), all 7 days."""
     sel = expenses(rows, category)
-    out = (sel.assign(_a=_amounts(sel, currency), weekday=sel["date"].dt.day_of_week)
-           .groupby("weekday")["_a"].agg(count="count", amount="sum", mean="mean")
-           .reindex(range(7)))
+    out = (
+        sel.assign(_a=_amounts(sel, currency), weekday=sel["date"].dt.day_of_week)
+        .groupby("weekday")["_a"]
+        .agg(count="count", amount="sum", mean="mean")
+        .reindex(range(7))
+    )
     out["count"] = out["count"].fillna(0).astype(int)
     out["amount"] = out["amount"].fillna(0.0)
     total = out["amount"].sum()
@@ -197,7 +236,9 @@ def by_weekday(rows: pd.DataFrame, currency: str, category: str | None = None) -
 PEOPLE = "Перекази людям"
 
 
-def top_merchants(rows: pd.DataFrame, currency: str, n: int = 12, category: str | None = None) -> pd.DataFrame:
+def top_merchants(
+    rows: pd.DataFrame, currency: str, n: int = 12, category: str | None = None
+) -> pd.DataFrame:
     """Largest merchants by total: purchases, total, average check, main category, share of the total."""
     sel = expenses(rows, category)
     sel = sel[sel["merchant"].notna()] if "merchant" in sel else sel.iloc[0:0]
@@ -205,7 +246,9 @@ def top_merchants(rows: pd.DataFrame, currency: str, n: int = 12, category: str 
     if sel.empty:
         return pd.DataFrame(columns=cols)
     # merchant_name: the bank merchant joined with its aliases (merchant_aliases.csv)
-    names = sel["merchant_name"].fillna(sel["merchant"]) if "merchant_name" in sel else sel["merchant"]
+    names = (
+        sel["merchant_name"].fillna(sel["merchant"]) if "merchant_name" in sel else sel["merchant"]
+    )
     sel = sel.assign(_a=_amounts(sel, currency), _n=names, _k=names.map(merchant_key))
     grp = sel.groupby("_k")
     out = grp["_a"].agg(count="count", amount="sum", mean="mean")
@@ -216,7 +259,9 @@ def top_merchants(rows: pd.DataFrame, currency: str, n: int = 12, category: str 
     return out.sort_values("amount", ascending=False).head(n)[cols].reset_index(drop=True)
 
 
-def merchant_coverage(rows: pd.DataFrame, currency: str, category: str | None = None) -> float | None:
+def merchant_coverage(
+    rows: pd.DataFrame, currency: str, category: str | None = None
+) -> float | None:
     """Share of the expense total whose merchant is known (only card transactions found in a statement)."""
     sel = expenses(rows, category)
     total = _amounts(sel, currency).sum()
@@ -232,15 +277,17 @@ WITHDRAWAL = "Виведення кешбеку"
 
 @dataclass(frozen=True)
 class Cashback:
-    by_period: pd.DataFrame   # period, amount (accrued cashback)
-    accrued: float            # accrued on purchases, before tax
-    withdrawn: float          # credited to the card when withdrawn (after tax)
+    by_period: pd.DataFrame  # period, amount (accrued cashback)
+    accrued: float  # accrued on purchases, before tax
+    withdrawn: float  # credited to the card when withdrawn (after tax)
     withdrawals: int
-    in_spendee: float         # withdrawals that are also Spendee income (already counted there)
+    in_spendee: float  # withdrawals that are also Spendee income (already counted there)
     in_spendee_count: int
 
 
-def cashback(statements: pd.DataFrame, tx: pd.DataFrame, start, end, freq: str, currency: str) -> Cashback:
+def cashback(
+    statements: pd.DataFrame, tx: pd.DataFrame, start, end, freq: str, currency: str
+) -> Cashback:
     """Mono cashback for [start, end] from the statements; never part of income totals.
 
     ``tx`` is used only to find cashback withdrawals that were also recorded in Spendee.
@@ -248,20 +295,38 @@ def cashback(statements: pd.DataFrame, tx: pd.DataFrame, start, end, freq: str, 
     empty = Cashback(pd.DataFrame(columns=["period", "amount"]), 0.0, 0.0, 0, 0.0, 0)
     if statements is None or statements.empty or "cashback" not in statements:
         return empty
-    st = statements[(statements["date"] >= pd.Timestamp(start)) & (statements["date"] <= pd.Timestamp(end))]
+    st = statements[
+        (statements["date"] >= pd.Timestamp(start)) & (statements["date"] <= pd.Timestamp(end))
+    ]
     col = "cashback" if currency == "uah" else "cashback_usd"
     acc = st[st[col].notna()]
-    by_period = (acc.assign(period=acc["date"].dt.to_period(freq)).groupby("period")[col].sum()
-                 .rename("amount").rename_axis("period").reset_index())
+    by_period = (
+        acc.assign(period=acc["date"].dt.to_period(freq))
+        .groupby("period")[col]
+        .sum()
+        .rename("amount")
+        .rename_axis("period")
+        .reset_index()
+    )
     wd = st[st["merchant"].astype(str).str.startswith(WITHDRAWAL)]
     wd_amount = wd["bank_amount"] if currency == "uah" else wd["bank_amount"] / wd["usd_rate"]
     if "merchant" in tx:
-        spendee = tx[(tx["kind"] == "income") & tx["merchant"].astype(str).str.startswith(WITHDRAWAL)]
+        spendee = tx[
+            (tx["kind"] == "income") & tx["merchant"].astype(str).str.startswith(WITHDRAWAL)
+        ]
     else:
         spendee = tx.iloc[0:0]
-    spendee = spendee[(spendee["date"] >= pd.Timestamp(start)) & (spendee["date"] <= pd.Timestamp(end))]
-    return Cashback(by_period, float(acc[col].sum()), float(wd_amount.sum()), len(wd),
-                    float(spendee[f"amount_{currency}"].sum()), len(spendee))
+    spendee = spendee[
+        (spendee["date"] >= pd.Timestamp(start)) & (spendee["date"] <= pd.Timestamp(end))
+    ]
+    return Cashback(
+        by_period,
+        float(acc[col].sum()),
+        float(wd_amount.sum()),
+        len(wd),
+        float(spendee[f"amount_{currency}"].sum()),
+        len(spendee),
+    )
 
 
 # ---------- charity ----------
@@ -276,13 +341,20 @@ def charity_by_period(rows_all_categories: pd.DataFrame, currency: str, freq: st
     """
     col = f"amount_{currency}"
     r = rows_all_categories.assign(period=rows_all_categories["date"].dt.to_period(freq))
-    give = r[(r["kind"] == "expense") & (r["category"] == CHARITY)].groupby("period")[col].sum().abs()
+    give = (
+        r[(r["kind"] == "expense") & (r["category"] == CHARITY)].groupby("period")[col].sum().abs()
+    )
     income = r[r["kind"] == "income"].groupby("period")[col].sum()
     if give.empty:
         return pd.DataFrame(columns=["period", "amount", "count", "income", "share"])
     count = r[(r["kind"] == "expense") & (r["category"] == CHARITY)].groupby("period").size()
     full = pd.period_range(give.index.min(), give.index.max(), freq=freq)
-    out = pd.DataFrame({"amount": give.reindex(full, fill_value=0.0), "count": count.reindex(full, fill_value=0),
-                        "income": income.reindex(full, fill_value=0.0)})
+    out = pd.DataFrame(
+        {
+            "amount": give.reindex(full, fill_value=0.0),
+            "count": count.reindex(full, fill_value=0),
+            "income": income.reindex(full, fill_value=0.0),
+        }
+    )
     out["share"] = out["amount"] / out["income"].where(out["income"] > 0)
     return out.rename_axis("period").reset_index()

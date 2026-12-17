@@ -81,6 +81,7 @@ def memo(callback):
     @functools.wraps(callback)
     def wrapper(*args):
         return cache.get(_key(args), lambda: callback(*args))
+
     wrapper.cache = cache
     return wrapper
 
@@ -92,31 +93,66 @@ def _tuple(values) -> tuple:
     return tuple(values) if values else ()
 
 
-def rows(tx: pd.DataFrame, start=None, end=None, categories=None, wallets=None,
-         exclude_one_offs: bool = False, labels=None) -> pd.DataFrame:
+def rows(
+    tx: pd.DataFrame,
+    start=None,
+    end=None,
+    categories=None,
+    wallets=None,
+    exclude_one_offs: bool = False,
+    labels=None,
+) -> pd.DataFrame:
     """``metrics.filter_tx`` remembered for the dashboard's transactions.
 
     The stored entry keeps ``tx`` itself, so its ``id`` cannot be taken by another table while the entry lives.
     A shallow copy goes out: adding a column to it never changes the stored table.
     """
-    key = (id(tx), None if start is None else pd.Timestamp(start), None if end is None else pd.Timestamp(end),
-           _tuple(categories), _tuple(wallets), bool(exclude_one_offs), _tuple(labels))
-    _, out = _rows.get(key, lambda: (tx, filter_tx(tx, start, end, categories, wallets, exclude_one_offs, labels)))
+    key = (
+        id(tx),
+        None if start is None else pd.Timestamp(start),
+        None if end is None else pd.Timestamp(end),
+        _tuple(categories),
+        _tuple(wallets),
+        bool(exclude_one_offs),
+        _tuple(labels),
+    )
+    _, out = _rows.get(
+        key, lambda: (tx, filter_tx(tx, start, end, categories, wallets, exclude_one_offs, labels))
+    )
     return out.copy(deep=False)
 
 
 _savings = LRU()
 
 
-def savings(data, categories, wallets, currency: str, start, end, last_date, labels=None) -> Savings:
+def savings(
+    data, categories, wallets, currency: str, start, end, last_date, labels=None
+) -> Savings:
     """The "Де зекономити" result (one-offs never count there); the same for the Overview card and the tab."""
     tx = data.transactions
     last_date = last_date if last_date is not None else tx["date"].max()
-    key = (id(data), _tuple(categories), _tuple(wallets), currency, pd.Timestamp(start), pd.Timestamp(end),
-           pd.Timestamp(last_date), _tuple(labels))
+    key = (
+        id(data),
+        _tuple(categories),
+        _tuple(wallets),
+        currency,
+        pd.Timestamp(start),
+        pd.Timestamp(end),
+        pd.Timestamp(last_date),
+        _tuple(labels),
+    )
 
     def compute():
         picked = rows(tx, None, None, categories, wallets, exclude_one_offs=True, labels=labels)
-        return data, compute_savings(picked, data.labels, data.label_dictionary, currency, start, end,
-                                     tx["date"].min(), last_date)
+        return data, compute_savings(
+            picked,
+            data.labels,
+            data.label_dictionary,
+            currency,
+            start,
+            end,
+            tx["date"].min(),
+            last_date,
+        )
+
     return _savings.get(key, compute)[1]

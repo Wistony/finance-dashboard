@@ -1,7 +1,7 @@
 import pandas as pd
+from conftest import make_settings
 
 from findash.dashboard.filters import PRESETS, filter_bar
-from conftest import make_settings
 from findash.pipeline import build
 
 
@@ -27,8 +27,16 @@ def _bar(tmp_path, basic_rates, one_offs=("Item A", "Item B")):
 
 def test_filter_bar_has_every_control(tmp_path, basic_rates):
     ids = _ids(_bar(tmp_path, basic_rates))
-    for cid in ("f-preset", "f-dates", "f-period-text", "f-categories", "f-wallets", "f-currency",
-                "f-one-offs", "filters"):
+    for cid in (
+        "f-preset",
+        "f-dates",
+        "f-period-text",
+        "f-categories",
+        "f-wallets",
+        "f-currency",
+        "f-one-offs",
+        "filters",
+    ):
         assert cid in ids, cid
 
 
@@ -51,6 +59,7 @@ def test_one_off_list_is_visible_next_to_switch(tmp_path, basic_rates):
 
 def test_all_ticked_or_none_means_no_filter():
     from findash.dashboard.filters import selection
+
     everything = ["A", "B", "C"]
     assert selection(["A", "B", "C"], everything) == []
     assert selection([], everything) == []
@@ -60,6 +69,7 @@ def test_all_ticked_or_none_means_no_filter():
 
 def test_dropdowns_start_with_every_box_ticked(tmp_path, basic_rates):
     from findash.dashboard.filters import select_labels
+
     ids = _ids(_bar(tmp_path, basic_rates))
     cats = ids["f-categories"]
     assert cats.value == cats.options and "select-all" in cats.className
@@ -69,14 +79,21 @@ def test_dropdowns_start_with_every_box_ticked(tmp_path, basic_rates):
 
 def test_filters_read_last_date_from_store():
     from findash.dashboard.filters import Filters
-    store = {"start": "2024-01-01", "end": "2024-12-31", "currency": "usd", "last_date": "2024-12-14"}
+
+    store = {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "currency": "usd",
+        "last_date": "2024-12-14",
+    }
     assert Filters.from_store(store).last_date == pd.Timestamp("2024-12-14")
     assert Filters.from_store({**store, "last_date": None}).last_date is None
 
 
 def test_untick_all_keeps_boxes_empty():
-    """"Зняти всі" must not snap back to every box ticked: the state only sets labels and class."""
+    """ "Зняти всі" must not snap back to every box ticked: the state only sets labels and class."""
     from findash.dashboard.filters import select_state
+
     everything = ["A", "B", "C"]
     labels, cls = select_state([], everything, "Усі", "Кат")
     assert cls == "select-none" and labels["selected_count"] == "Усі"

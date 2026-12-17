@@ -6,21 +6,25 @@ from findash import metrics as m
 
 def _tx(rows):
     """rows: (date, kind, category, amount_uah, wallet, is_one_off)."""
-    df = pd.DataFrame(rows, columns=["date", "kind", "category", "amount_uah", "wallet", "is_one_off"])
+    df = pd.DataFrame(
+        rows, columns=["date", "kind", "category", "amount_uah", "wallet", "is_one_off"]
+    )
     df["date"] = pd.to_datetime(df["date"])
     df["month"] = df["date"].dt.to_period("M").dt.to_timestamp()
     df["amount_usd"] = df["amount_uah"] / 40
     return df
 
 
-TX = _tx([
-    ("2024-01-05", "income", "Salary", 1000.0, "Card", False),
-    ("2024-01-10", "expense", "Food", -300.0, "Card", False),
-    ("2024-01-12", "transfer", None, -500.0, "Card", False),
-    ("2024-03-01", "income", "Salary", 1000.0, "Card", False),
-    ("2024-03-02", "expense", "Food", -200.0, "Cash", False),
-    ("2024-03-03", "expense", "Laptop", -600.0, "Card", True),
-])
+TX = _tx(
+    [
+        ("2024-01-05", "income", "Salary", 1000.0, "Card", False),
+        ("2024-01-10", "expense", "Food", -300.0, "Card", False),
+        ("2024-01-12", "transfer", None, -500.0, "Card", False),
+        ("2024-03-01", "income", "Salary", 1000.0, "Card", False),
+        ("2024-03-02", "expense", "Food", -200.0, "Cash", False),
+        ("2024-03-03", "expense", "Laptop", -600.0, "Card", True),
+    ]
+)
 
 
 def test_transfers_and_one_offs_excluded():
@@ -45,11 +49,17 @@ def test_savings_rate_without_income():
 
 
 def test_previous_period_whole_months():
-    assert m.previous_period("2024-01-01", "2024-03-31") == (pd.Timestamp("2023-10-01"), pd.Timestamp("2023-12-31"))
+    assert m.previous_period("2024-01-01", "2024-03-31") == (
+        pd.Timestamp("2023-10-01"),
+        pd.Timestamp("2023-12-31"),
+    )
 
 
 def test_previous_period_days():
-    assert m.previous_period("2024-01-11", "2024-01-20") == (pd.Timestamp("2024-01-01"), pd.Timestamp("2024-01-10"))
+    assert m.previous_period("2024-01-11", "2024-01-20") == (
+        pd.Timestamp("2024-01-01"),
+        pd.Timestamp("2024-01-10"),
+    )
 
 
 def test_monthly_fills_empty_months():
@@ -80,6 +90,7 @@ def test_category_month_matrix():
 
 def test_comparable_period_cuts_previous_period_while_current_is_not_over():
     from findash.metrics import comparable_period
+
     full = comparable_period("2024-12-01", "2024-12-31")
     assert full == (pd.Timestamp("2024-11-01"), pd.Timestamp("2024-11-30"))
     cut = comparable_period("2024-12-01", "2024-12-31", pd.Timestamp("2024-12-14"))
@@ -89,6 +100,7 @@ def test_comparable_period_cuts_previous_period_while_current_is_not_over():
 
 def test_data_covers_needs_the_whole_month_of_start():
     from findash.metrics import data_covers
+
     assert data_covers("2024-03-01", pd.Timestamp("2024-03-20"))
     assert not data_covers("2024-02-28", pd.Timestamp("2024-03-20"))
     assert not data_covers("2024-03-01", pd.NaT)

@@ -14,23 +14,29 @@ from findash.metrics import filter_tx
 
 
 def _tx():
-    df = pd.DataFrame({
-        "id": ["a", "b", "c", "d"],
-        "date": pd.to_datetime(["2024-01-05", "2024-02-05", "2024-02-06", "2024-03-01"]),
-        "kind": ["expense", "expense", "income", "transfer"],
-        "category": ["Food", "Taxi", "Salary", None],
-        "wallet": ["Card", "Cash", "Card", "Card"],
-        "is_one_off": [False, True, False, False],
-        "amount_uah": [-10.0, -20.0, 100.0, -5.0],
-    })
+    df = pd.DataFrame(
+        {
+            "id": ["a", "b", "c", "d"],
+            "date": pd.to_datetime(["2024-01-05", "2024-02-05", "2024-02-06", "2024-03-01"]),
+            "kind": ["expense", "expense", "income", "transfer"],
+            "category": ["Food", "Taxi", "Salary", None],
+            "wallet": ["Card", "Cash", "Card", "Card"],
+            "is_one_off": [False, True, False, False],
+            "amount_uah": [-10.0, -20.0, 100.0, -5.0],
+        }
+    )
     return df
 
 
 def test_rows_same_as_filter_tx_and_a_copy():
     cache.clear_all()
     tx = _tx()
-    for args in [(None, None, None, None, False), ("2024-02-01", "2024-02-29", None, None, False),
-                 (None, None, ["Food"], ["Card"], False), (None, None, None, None, True)]:
+    for args in [
+        (None, None, None, None, False),
+        ("2024-02-01", "2024-02-29", None, None, False),
+        (None, None, ["Food"], ["Card"], False),
+        (None, None, None, None, True),
+    ]:
         expected = filter_tx(tx, *args)
         pd.testing.assert_frame_equal(cache.rows(tx, *args), expected)
         pd.testing.assert_frame_equal(cache.rows(tx, *args), expected)  # from the cache
@@ -86,8 +92,22 @@ def test_every_page_answers_the_same_from_the_cache(tmp_path, monkeypatch):
     """On demo data: a tab opened again (from the cache) shows exactly what it showed the first time,
     and a run with empty caches gives the same as a run with filled ones."""
     out = tmp_path / "demo"
-    subprocess.run([sys.executable, str(REPO_ROOT / "tools" / "make_demo_data.py"), "--out", str(out),
-                    "--seed", "5", "--years", "2", "--end", "2026-06-30"], check=True, capture_output=True)
+    subprocess.run(
+        [
+            sys.executable,
+            str(REPO_ROOT / "tools" / "make_demo_data.py"),
+            "--out",
+            str(out),
+            "--seed",
+            "5",
+            "--years",
+            "2",
+            "--end",
+            "2026-06-30",
+        ],
+        check=True,
+        capture_output=True,
+    )
     monkeypatch.setenv("FINDASH_CONFIG", str(out / "config.yaml"))
     bench = _benchmark()
     data, _app, recorder, pages, _ = bench.make_dashboard()

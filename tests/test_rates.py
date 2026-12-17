@@ -1,9 +1,9 @@
 import pandas as pd
 import pytest
+from conftest import write_rates
 
 from findash.quality import QualityReport
 from findash.rates import convert, lookup_rates, read_rates
-from conftest import write_rates
 
 
 def _rates(tmp_path, rows):
@@ -38,8 +38,9 @@ def test_dates_outside_the_file_use_the_edge(tmp_path):
 
 
 def _tx(currency, amount, date="2024-01-02"):
-    return pd.DataFrame({"date": [pd.Timestamp(date)], "currency": [currency], "amount": [amount],
-                         "wallet": ["W"]})
+    return pd.DataFrame(
+        {"date": [pd.Timestamp(date)], "currency": [currency], "amount": [amount], "wallet": ["W"]}
+    )
 
 
 def test_conversion_rules(tmp_path):

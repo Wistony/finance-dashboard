@@ -30,12 +30,14 @@ def test_month_labels():
     import pandas as pd
 
     from findash.dashboard.fmt import month_label
+
     assert month_label(pd.Timestamp("2024-04-01")) == "квіт 2024"
     assert month_label(pd.Timestamp("2024-04-01"), with_year=False) == "квіт"
 
 
 def test_signed_money():
     from findash.dashboard.fmt import signed_money
+
     assert signed_money(1200, "uah").startswith("+1")
     assert signed_money(-300, "usd") == "-$300"
     assert signed_money(0, "uah") == "0\u00a0грн"
@@ -44,6 +46,7 @@ def test_signed_money():
 
 def test_month_ticks_short_period_labels_every_month():
     from findash.dashboard.fmt import month_ticks
+
     months = pd.date_range("2024-11-01", periods=4, freq="MS")
     idx, text = month_ticks(months)
     assert idx == [0, 1, 2, 3]
@@ -52,6 +55,7 @@ def test_month_ticks_short_period_labels_every_month():
 
 def test_month_ticks_two_years_labels_quarters():
     from findash.dashboard.fmt import month_ticks
+
     months = pd.date_range("2023-12-01", periods=24, freq="MS")
     idx, text = month_ticks(months)
     # груд 2023 sits right before a quarter start, so the axis starts at січ 2024
@@ -61,6 +65,7 @@ def test_month_ticks_two_years_labels_quarters():
 
 def test_month_ticks_long_period_labels_years_only():
     from findash.dashboard.fmt import month_ticks
+
     months = pd.date_range("2022-12-01", periods=49, freq="MS")
     idx, text = month_ticks(months)
     assert text == ["2023", "2024", "2025", "2026"]

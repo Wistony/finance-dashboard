@@ -19,6 +19,7 @@ wallet), a rates file in NBU format, Mono card statements, reference files
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import math
 import random
@@ -37,18 +38,56 @@ CARD, CASH, SAVINGS, FX, LOANS = "Mono", "Cash", "Savings", "Mono - FX", "Loans"
 
 # category: (share of monthly spending, payments per month, cash share, subcategory labels, shops)
 CATEGORIES = {
-    "Food & Drink": (0.22, 24, 0.15, ["Groceries", "Bakery", "Market"],
-                     ["Маркет Колосок", "FreshBox", "Пекарня Тепло", "Овочева лавка", "Супермаркет Вечір"]),
-    "Restaurant": (0.10, 15, 0.2, ["Coffee", "Lunch", "Delivery"],
-                   ["Кав'ярня Зерно", "Bistro Mosaic", "Піца Сонце", "Coffee Point", "FoodRun Delivery"]),
-    "Transport": (0.06, 10, 0.25, ["Taxi", "Metro", "Fuel"],
-                  ["CityRide", "Метро", "АЗС Струмінь", "GoCab"]),
-    "Utilities & Rent": (0.20, 1, 0.0, ["Rent", "Internet"], ["Комунальний центр", "NetLine Internet"]),
-    "Health & Beauty": (0.05, 2, 0.1, ["Pharmacy", "Dentist", "Barber"],
-                        ["Аптека Здоров'я", "Dental Studio", "Barber Hub"]),
+    "Food & Drink": (
+        0.22,
+        24,
+        0.15,
+        ["Groceries", "Bakery", "Market"],
+        ["Маркет Колосок", "FreshBox", "Пекарня Тепло", "Овочева лавка", "Супермаркет Вечір"],
+    ),
+    "Restaurant": (
+        0.10,
+        15,
+        0.2,
+        ["Coffee", "Lunch", "Delivery"],
+        ["Кав'ярня Зерно", "Bistro Mosaic", "Піца Сонце", "Coffee Point", "FoodRun Delivery"],
+    ),
+    "Transport": (
+        0.06,
+        10,
+        0.25,
+        ["Taxi", "Metro", "Fuel"],
+        ["CityRide", "Метро", "АЗС Струмінь", "GoCab"],
+    ),
+    "Utilities & Rent": (
+        0.20,
+        1,
+        0.0,
+        ["Rent", "Internet"],
+        ["Комунальний центр", "NetLine Internet"],
+    ),
+    "Health & Beauty": (
+        0.05,
+        2,
+        0.1,
+        ["Pharmacy", "Dentist", "Barber"],
+        ["Аптека Здоров'я", "Dental Studio", "Barber Hub"],
+    ),
     "Services": (0.03, 1, 0.0, [], ["Сервіс Майстер"]),
-    "Entertainment & Chill": (0.04, 3, 0.2, ["Cinema", "Games"], ["Кіно Арка", "GameVault", "Боулінг Страйк"]),
-    "Shopping": (0.07, 2, 0.05, ["Clothes", "Electronics"], ["Модний Двір", "TechPoint", "UrbanWear"]),
+    "Entertainment & Chill": (
+        0.04,
+        3,
+        0.2,
+        ["Cinema", "Games"],
+        ["Кіно Арка", "GameVault", "Боулінг Страйк"],
+    ),
+    "Shopping": (
+        0.07,
+        2,
+        0.05,
+        ["Clothes", "Electronics"],
+        ["Модний Двір", "TechPoint", "UrbanWear"],
+    ),
     "Home": (0.04, 2, 0.05, ["Household"], ["Дім і Сад", "HomeMax"]),
     "Sport & Hobbies": (0.03, 2, 0.1, ["Gym"], ["FitLab", "Спорттовари Олімп"]),
     "Books": (0.01, 1, 0.1, [], ["Книгарня Сторінка"]),
@@ -61,11 +100,28 @@ CATEGORIES = {
     "Other": (0.01, 1, 0.3, [], ["Різне"]),
 }
 LABEL_NAMES = {
-    "Groceries": "Продукти", "Bakery": "Випічка", "Market": "Ринок", "Coffee": "Кава", "Lunch": "Обіди",
-    "Delivery": "Доставка їжі", "Taxi": "Таксі", "Metro": "Метро", "Fuel": "Пальне", "Rent": "Оренда",
-    "Internet": "Інтернет", "Pharmacy": "Аптека", "Dentist": "Стоматолог", "Barber": "Барбер",
-    "Cinema": "Кіно", "Games": "Ігри", "Clothes": "Одяг", "Electronics": "Техніка", "Household": "Побут",
-    "Gym": "Спортзал", "Courses": "Курси", "Car service": "Обслуговування авто",
+    "Groceries": "Продукти",
+    "Bakery": "Випічка",
+    "Market": "Ринок",
+    "Coffee": "Кава",
+    "Lunch": "Обіди",
+    "Delivery": "Доставка їжі",
+    "Taxi": "Таксі",
+    "Metro": "Метро",
+    "Fuel": "Пальне",
+    "Rent": "Оренда",
+    "Internet": "Інтернет",
+    "Pharmacy": "Аптека",
+    "Dentist": "Стоматолог",
+    "Barber": "Барбер",
+    "Cinema": "Кіно",
+    "Games": "Ігри",
+    "Clothes": "Одяг",
+    "Electronics": "Техніка",
+    "Household": "Побут",
+    "Gym": "Спортзал",
+    "Courses": "Курси",
+    "Car service": "Обслуговування авто",
 }
 # label, name, shop, monthly price in UAH
 SUBSCRIPTIONS = [
@@ -76,31 +132,67 @@ SUBSCRIPTIONS = [
     ("FitLab pass", "Абонемент FitLab", "FitLab", 900),
     ("PhonePlan", "Мобільний зв'язок", "Мобільний оператор Хвиля", 250),
 ]
-BUNDLE = ("MediaPack", "Пакет MediaPack (відео + музика)", "MediaPack", 330, ["StreamFlix", "TuneBox"])
+BUNDLE = (
+    "MediaPack",
+    "Пакет MediaPack (відео + музика)",
+    "MediaPack",
+    330,
+    ["StreamFlix", "TuneBox"],
+)
 PEOPLE = ["Андрій К.", "Ірина С.", "Тарас Б.", "Олена В.", "Марко Д.", "Софія Л."]
 TRIPS = ["Гори", "Море", "Рим", "Краків", "Озера", "Відень", "Карпатський похід", "Одеса"]
 EVENTS = ["Концерт", "Фестиваль", "Конференція", "Весілля друзів"]
-NOTES = ["", "", "", "", "", "на вихідних", "з друзями", "акція", "для дому", "подарунок", "терміново"]
+NOTES = [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "на вихідних",
+    "з друзями",
+    "акція",
+    "для дому",
+    "подарунок",
+    "терміново",
+]
 # Spendee category -> Mono MCC (rough, for the statement only)
-MCC = {"Food & Drink": 5411, "Restaurant": 5812, "Transport": 4121, "Utilities & Rent": 4900,
-       "Health & Beauty": 5912, "Services": 4899, "Entertainment & Chill": 7832, "Shopping": 5651,
-       "Home": 5200, "Sport & Hobbies": 7997, "Books": 5942, "Education": 8299, "Gifts": 5992,
-       "Family": 4829, "Charity": 8398, "Travel": 4511, "Car": 7538, "Other": 5999}
+MCC = {
+    "Food & Drink": 5411,
+    "Restaurant": 5812,
+    "Transport": 4121,
+    "Utilities & Rent": 4900,
+    "Health & Beauty": 5912,
+    "Services": 4899,
+    "Entertainment & Chill": 7832,
+    "Shopping": 5651,
+    "Home": 5200,
+    "Sport & Hobbies": 7997,
+    "Books": 5942,
+    "Education": 8299,
+    "Gifts": 5992,
+    "Family": 4829,
+    "Charity": 8398,
+    "Travel": 4511,
+    "Car": 7538,
+    "Other": 5999,
+}
 
 
 @dataclass
 class Tx:
-    when: datetime          # Kyiv time
+    when: datetime  # Kyiv time
     wallet: str
     type: str
     category: str
-    amount: float           # signed, wallet currency
+    amount: float  # signed, wallet currency
     currency: str
     note: str = ""
     labels: list[str] = field(default_factory=list)
     shop: str | None = None  # merchant for the Mono statement
-    everyday: bool = False   # ordinary spending that balance() may scale
-    raw_date: str | None = None  # broken date text written instead of ``when`` (demo of a data error)
+    everyday: bool = False  # ordinary spending that balance() may scale
+    raw_date: str | None = (
+        None  # broken date text written instead of ``when`` (demo of a data error)
+    )
 
 
 class Generator:
@@ -129,12 +221,23 @@ class Generator:
 
         def f(day: date) -> float:
             season = 1 + amp * math.sin(2 * math.pi * (day.month + phase) / 12)
-            return math.exp(slope * self.t(day)) * season * (jump if self.t(day) >= jump_at else 1.0)
+            return (
+                math.exp(slope * self.t(day)) * season * (jump if self.t(day) >= jump_at else 1.0)
+            )
+
         return f
 
     def moment(self, day: date) -> datetime:
         hour = min(23, max(7, int(self.r.gauss(15, 4))))
-        return datetime(day.year, day.month, day.day, hour, self.r.randrange(60), self.r.randrange(60), tzinfo=KYIV)
+        return datetime(
+            day.year,
+            day.month,
+            day.day,
+            hour,
+            self.r.randrange(60),
+            self.r.randrange(60),
+            tzinfo=KYIV,
+        )
 
     def months(self):
         d = date(self.start.year, self.start.month, 1)
@@ -179,25 +282,58 @@ class Generator:
             pay_day = self.day_in(month, 3, 8)
             if not pay_day:
                 continue
-            amount = round(salary * r.uniform(0.97, 1.03) / self.rates[pay_day][self.fx_currency], 2)
+            amount = round(
+                salary * r.uniform(0.97, 1.03) / self.rates[pay_day][self.fx_currency], 2
+            )
             when = self.moment(pay_day)
-            self.add(Tx(when, FX, "Income", "Salary", amount, self.fx_currency, labels=["Employer"]))
+            self.add(
+                Tx(when, FX, "Income", "Salary", amount, self.fx_currency, labels=["Employer"])
+            )
             self.exchange(when + timedelta(hours=2), amount * r.uniform(0.75, 0.95))
             if r.random() < 0.25:  # side job
                 d = self.day_in(month, 10, 27)
                 if d:
-                    self.add(Tx(self.moment(d), CARD, "Income", "Other", round(salary * r.uniform(0.05, 0.3), -1),
-                                "UAH", "фриланс", ["Freelance"]))
+                    self.add(
+                        Tx(
+                            self.moment(d),
+                            CARD,
+                            "Income",
+                            "Other",
+                            round(salary * r.uniform(0.05, 0.3), -1),
+                            "UAH",
+                            "фриланс",
+                            ["Freelance"],
+                        )
+                    )
             if r.random() < 0.08:
                 d = self.day_in(month)
                 if d:
-                    self.add(Tx(self.moment(d), CARD, "Income", "Gifts", round(r.uniform(500, 5000), -2), "UAH",
-                                "подарунок"))
+                    self.add(
+                        Tx(
+                            self.moment(d),
+                            CARD,
+                            "Income",
+                            "Gifts",
+                            round(r.uniform(500, 5000), -2),
+                            "UAH",
+                            "подарунок",
+                        )
+                    )
             if month.month % 3 == 0:  # cashback withdrawal, recorded in Spendee as income
                 d = self.day_in(month, 20, 28)
                 if d:
-                    self.add(Tx(self.moment(d), CARD, "Income", "Other", round(r.uniform(150, 900), 2), "UAH",
-                                "кешбек", shop="Виведення кешбеку"))
+                    self.add(
+                        Tx(
+                            self.moment(d),
+                            CARD,
+                            "Income",
+                            "Other",
+                            round(r.uniform(150, 900), 2),
+                            "UAH",
+                            "кешбек",
+                            shop="Виведення кешбеку",
+                        )
+                    )
 
     def exchange(self, when: datetime, amount: float) -> None:
         """Sell foreign currency from the FX card to the UAH card (own transfer)."""
@@ -206,8 +342,17 @@ class Generator:
 
     def transfer(self, when, src, amount, cur, dst, amount_in, cur_in, note="") -> None:
         self.add(Tx(when, src, "Outgoing Transfer", "", -amount, cur, note))
-        self.add(Tx(when + timedelta(minutes=self.r.randint(0, 3)), dst, "Incoming Transfer", "", amount_in,
-                    cur_in, note))
+        self.add(
+            Tx(
+                when + timedelta(minutes=self.r.randint(0, 3)),
+                dst,
+                "Incoming Transfer",
+                "",
+                amount_in,
+                cur_in,
+                note,
+            )
+        )
 
     # ---------- money out ----------
     def expenses(self) -> None:
@@ -219,7 +364,10 @@ class Generator:
                 continue  # this person simply does not spend on it
             level = budget * share * r.lognormvariate(0, 0.6)  # own proportions of categories
             per_month = max(1, round(per_month * r.uniform(0.5, 1.8)))
-            freq, check = self.trend(), self.trend()  # how often and how much per payment, separately
+            freq, check = (
+                self.trend(),
+                self.trend(),
+            )  # how often and how much per payment, separately
             persistent = cat in ("Utilities & Rent",)
             for month in self.months():
                 mid = month.replace(day=15)
@@ -237,8 +385,20 @@ class Generator:
                         labels = [r.choice(["Mom", "Brother"])]
                     if cat == "Gifts" and r.random() < 0.5:
                         shop = r.choice(PEOPLE)
-                    self.add(Tx(self.moment(d), CASH if cash else CARD, "Expense", cat, -amount, "UAH",
-                                r.choice(NOTES), labels, None if cash else shop, everyday=True))
+                    self.add(
+                        Tx(
+                            self.moment(d),
+                            CASH if cash else CARD,
+                            "Expense",
+                            cat,
+                            -amount,
+                            "UAH",
+                            r.choice(NOTES),
+                            labels,
+                            None if cash else shop,
+                            everyday=True,
+                        )
+                    )
 
     def poisson(self, lam: float) -> int:
         lam = max(lam, 0)
@@ -263,8 +423,18 @@ class Generator:
                     price *= r.uniform(1.05, 1.25)
                 d = self.day_in(month, day, day)
                 if d:
-                    self.add(Tx(self.moment(d), CARD, "Expense", "Services", -round(price), "UAH",
-                                labels=[label], shop=shop))
+                    self.add(
+                        Tx(
+                            self.moment(d),
+                            CARD,
+                            "Expense",
+                            "Services",
+                            -round(price),
+                            "UAH",
+                            labels=[label],
+                            shop=shop,
+                        )
+                    )
             self.label_rows.append(dict(label=label, type="subscription", name=name))
         # A bundle that already includes services; it overlaps with them for a while.
         label, name, shop, price, includes = BUNDLE
@@ -272,19 +442,46 @@ class Generator:
         for month in months[start:]:
             d = self.day_in(month, 12, 12)
             if d:
-                self.add(Tx(self.moment(d), CARD, "Expense", "Services", -round(price), "UAH", labels=[label],
-                            shop=shop))
-        self.label_rows.append(dict(label=label, type="subscription", name=name, includes=",".join(includes)))
+                self.add(
+                    Tx(
+                        self.moment(d),
+                        CARD,
+                        "Expense",
+                        "Services",
+                        -round(price),
+                        "UAH",
+                        labels=[label],
+                        shop=shop,
+                    )
+                )
+        self.label_rows.append(
+            dict(label=label, type="subscription", name=name, includes=",".join(includes))
+        )
         for inc in includes:
             if inc not in [c[0] for c in chosen]:
-                self.label_rows.append(dict(label=inc, type="subscription",
-                                            name=next(s[1] for s in SUBSCRIPTIONS if s[0] == inc)))
-                for month in months[max(0, start - 10):]:
+                self.label_rows.append(
+                    dict(
+                        label=inc,
+                        type="subscription",
+                        name=next(s[1] for s in SUBSCRIPTIONS if s[0] == inc),
+                    )
+                )
+                for month in months[max(0, start - 10) :]:
                     d = self.day_in(month, 20, 20)
                     if d:
                         p = next(s[3] for s in SUBSCRIPTIONS if s[0] == inc)
-                        self.add(Tx(self.moment(d), CARD, "Expense", "Services", -p, "UAH", labels=[inc],
-                                    shop=next(s[2] for s in SUBSCRIPTIONS if s[0] == inc)))
+                        self.add(
+                            Tx(
+                                self.moment(d),
+                                CARD,
+                                "Expense",
+                                "Services",
+                                -p,
+                                "UAH",
+                                labels=[inc],
+                                shop=next(s[2] for s in SUBSCRIPTIONS if s[0] == inc),
+                            )
+                        )
 
     def trips_and_events(self) -> None:
         r = self.r
@@ -299,38 +496,93 @@ class Generator:
             if pre < self.start:
                 pre = begin
             else:  # tickets and hotel paid in advance
-                self.add(Tx(self.moment(pre), CARD, "Expense", "Travel", -round(budget * 0.45), "UAH", "квитки",
-                            [label], "AirTickets"))
+                self.add(
+                    Tx(
+                        self.moment(pre),
+                        CARD,
+                        "Expense",
+                        "Travel",
+                        -round(budget * 0.45),
+                        "UAH",
+                        "квитки",
+                        [label],
+                        "AirTickets",
+                    )
+                )
             for i in range(days):
                 d = begin + timedelta(days=i)
                 if d > self.end:
                     break
-                for cat in r.sample(["Restaurant", "Transport", "Entertainment & Chill", "Food & Drink"], k=2):
-                    self.add(Tx(self.moment(d), CARD, "Expense", cat, -round(budget * 0.55 / days / 2
-                                * r.uniform(0.5, 1.5)), "UAH", labels=[label],
-                                shop=r.choice(CATEGORIES[cat][4])))
-            self.label_rows.append(dict(label=label, type="trip", name=title, start_date=pre.isoformat(),
-                                        end_date=(begin + timedelta(days=days - 1)).isoformat(), days=days))
+                for cat in r.sample(
+                    ["Restaurant", "Transport", "Entertainment & Chill", "Food & Drink"], k=2
+                ):
+                    self.add(
+                        Tx(
+                            self.moment(d),
+                            CARD,
+                            "Expense",
+                            cat,
+                            -round(budget * 0.55 / days / 2 * r.uniform(0.5, 1.5)),
+                            "UAH",
+                            labels=[label],
+                            shop=r.choice(CATEGORIES[cat][4]),
+                        )
+                    )
+            self.label_rows.append(
+                dict(
+                    label=label,
+                    type="trip",
+                    name=title,
+                    start_date=pre.isoformat(),
+                    end_date=(begin + timedelta(days=days - 1)).isoformat(),
+                    days=days,
+                )
+            )
         for name in r.sample(EVENTS, k=2):
             d = self.start + timedelta(days=r.randrange(10, self.days - 1))
             label = name.replace(" ", "") + str(d.year)
             for _ in range(r.randint(2, 5)):
-                self.add(Tx(self.moment(d), CARD, "Expense", r.choice(["Entertainment & Chill", "Gifts", "Restaurant"]),
-                            -round(self.monthly_income * r.uniform(0.005, 0.05)), "UAH", labels=[label],
-                            shop="Квиткова каса"))
-            self.label_rows.append(dict(label=label, type="event", name=f"{name}, {d:%m.%Y}",
-                                        start_date=d.isoformat(), end_date=d.isoformat(), days=1))
+                self.add(
+                    Tx(
+                        self.moment(d),
+                        CARD,
+                        "Expense",
+                        r.choice(["Entertainment & Chill", "Gifts", "Restaurant"]),
+                        -round(self.monthly_income * r.uniform(0.005, 0.05)),
+                        "UAH",
+                        labels=[label],
+                        shop="Квиткова каса",
+                    )
+                )
+            self.label_rows.append(
+                dict(
+                    label=label,
+                    type="event",
+                    name=f"{name}, {d:%m.%Y}",
+                    start_date=d.isoformat(),
+                    end_date=d.isoformat(),
+                    days=1,
+                )
+            )
 
     def big_purchases(self) -> None:
         """Rare large expenses, listed as one-offs for the dashboard toggle."""
         r = self.r
-        items = [("Новий ноутбук", "Shopping", "TechPoint"), ("Ремонт кухні", "Home", "HomeMax"),
-                 ("Курс англійської на рік", "Education", "SkillUp Academy"), ("Пральна машина", "Home", "Дім і Сад")]
+        items = [
+            ("Новий ноутбук", "Shopping", "TechPoint"),
+            ("Ремонт кухні", "Home", "HomeMax"),
+            ("Курс англійської на рік", "Education", "SkillUp Academy"),
+            ("Пральна машина", "Home", "Дім і Сад"),
+        ]
         for name, cat, shop in r.sample(items, k=r.randint(2, 3)):
             d = self.start + timedelta(days=r.randrange(30, self.days - 1))
             amount = round(self.monthly_income * r.uniform(0.4, 1.2), -2)
-            self.add(Tx(self.moment(d), CARD, "Expense", cat, -amount, "UAH", name.lower(), shop=shop))
-            self.one_offs.append(dict(name=name, date=d.isoformat(), wallet=CARD, category=cat, amount=-amount))
+            self.add(
+                Tx(self.moment(d), CARD, "Expense", cat, -amount, "UAH", name.lower(), shop=shop)
+            )
+            self.one_offs.append(
+                dict(name=name, date=d.isoformat(), wallet=CARD, category=cat, amount=-amount)
+            )
 
     def own_transfers(self) -> None:
         r = self.r
@@ -345,14 +597,18 @@ class Generator:
                 if d:
                     uah = round(self.monthly_income * r.uniform(0.05, 0.25), -2)
                     usd = round(uah / self.rates[d]["USD"] / 1.01, 2)
-                    self.transfer(self.moment(d), CARD, uah, "UAH", SAVINGS, usd, "USD", "заощадження")
+                    self.transfer(
+                        self.moment(d), CARD, uah, "UAH", SAVINGS, usd, "USD", "заощадження"
+                    )
         for _ in range(2):  # loans to friends and their return
             d = self.start + timedelta(days=r.randrange(30, self.days - 120))
             amt = round(r.uniform(3000, 15000), -2)
             back = d + timedelta(days=r.randint(20, 100))
             self.transfer(self.moment(d), CARD, amt, "UAH", LOANS, amt, "UAH", r.choice(PEOPLE))
             if back <= self.end:
-                self.transfer(self.moment(back), LOANS, amt, "UAH", CARD, amt, "UAH", "повернення боргу")
+                self.transfer(
+                    self.moment(back), LOANS, amt, "UAH", CARD, amt, "UAH", "повернення боргу"
+                )
 
     def inject_issues(self) -> None:
         """Typical problems of real exports, so the dashboard shows its data warnings in a demo."""
@@ -373,18 +629,43 @@ class Generator:
             t.category = ""
         # A transfer whose other half was never recorded.
         d = self.start + timedelta(days=r.randrange(30, self.days - 1))
-        self.tx.append(Tx(self.moment(d), CARD, "Outgoing Transfer", "", -round(r.uniform(500, 3000), -2), "UAH",
-                          "переказ на інший рахунок"))
+        self.tx.append(
+            Tx(
+                self.moment(d),
+                CARD,
+                "Outgoing Transfer",
+                "",
+                -round(r.uniform(500, 3000), -2),
+                "UAH",
+                "переказ на інший рахунок",
+            )
+        )
         # Errors (not just warnings): a currency missing from the rates file, so the amount
         # cannot be converted, and a row whose date cannot be read, so it is left out.
         d = self.start + timedelta(days=r.randrange(30, self.days - 1))
-        self.tx.append(Tx(self.moment(d), CASH, "Expense", "Travel", -round(r.uniform(50, 400)), "PLN",
-                          "обмінник у поїздці"))
+        self.tx.append(
+            Tx(
+                self.moment(d),
+                CASH,
+                "Expense",
+                "Travel",
+                -round(r.uniform(50, 400)),
+                "PLN",
+                "обмінник у поїздці",
+            )
+        )
         broken = r.choice([t for t in self.tx if t.type == "Expense" and t.wallet == CASH])
         broken.raw_date = broken.when.strftime("%d/%m/%Y %H:%M")
         # A one-off rule that no transaction matches.
-        self.one_offs.append(dict(name="Відпустка (дату введено з помилкою)", date=self.end.replace(day=1).isoformat(),
-                                  wallet=CARD, category="Travel", amount=-99999))
+        self.one_offs.append(
+            dict(
+                name="Відпустка (дату введено з помилкою)",
+                date=self.end.replace(day=1).isoformat(),
+                wallet=CARD,
+                category="Travel",
+                amount=-99999,
+            )
+        )
         self.tx.sort(key=lambda t: t.when)
 
     def add(self, tx: Tx) -> None:
@@ -406,7 +687,10 @@ class Generator:
         everyday spending does not run far above income, so many months end in plus."""
         r = self.r
         months = list(self.months())
-        key = lambda t: date(t.when.year, t.when.month, 1)
+
+        def key(t):
+            return date(t.when.year, t.when.month, 1)
+
         income = {m: 0.0 for m in months}
         spent = {m: 0.0 for m in months}
         for t in self.tx:
@@ -420,7 +704,7 @@ class Generator:
         cap = r.uniform(0.8, 0.95)  # spending over a half-year stays below income
         scale = {}
         for n, m in enumerate(months):
-            window = months[max(0, n - 5):n + 1]
+            window = months[max(0, n - 5) : n + 1]
             inc = sum(income[w] for w in window)
             out = sum(spent[w] for w in window) * target / overall
             scale[m] = target / overall * min(1.0, cap * inc / out if out else 1.0)
@@ -437,15 +721,43 @@ class Generator:
         currency = {CARD: "UAH", CASH: "UAH", SAVINGS: "USD", FX: self.fx_currency, LOANS: "UAH"}
         for wallet in currency:
             rows = [t for t in self.tx if t.wallet == wallet]
-            with open(out / "spendee" / f"{wallet.lower().replace(' - ', '-')}.csv", "w", newline="",
-                      encoding="utf-8") as fh:
+            with open(
+                out / "spendee" / f"{wallet.lower().replace(' - ', '-')}.csv",
+                "w",
+                newline="",
+                encoding="utf-8",
+            ) as fh:
                 w = csv.writer(fh)
-                w.writerow(["Date", "Wallet", "Type", "Category name", "Amount", "Currency", "Note", "Labels",
-                            "Author"])
+                w.writerow(
+                    [
+                        "Date",
+                        "Wallet",
+                        "Type",
+                        "Category name",
+                        "Amount",
+                        "Currency",
+                        "Note",
+                        "Labels",
+                        "Author",
+                    ]
+                )
                 for t in rows:
-                    utc = t.raw_date or t.when.astimezone(ZoneInfo("UTC")).strftime("%Y-%m-%dT%H:%M:%S+00:00")
-                    w.writerow([utc, t.wallet, t.type, t.category, f"{t.amount:.2f}".rstrip("0").rstrip("."),
-                                t.currency, t.note, ",".join(t.labels), AUTHOR])
+                    utc = t.raw_date or t.when.astimezone(ZoneInfo("UTC")).strftime(
+                        "%Y-%m-%dT%H:%M:%S+00:00"
+                    )
+                    w.writerow(
+                        [
+                            utc,
+                            t.wallet,
+                            t.type,
+                            t.category,
+                            f"{t.amount:.2f}".rstrip("0").rstrip("."),
+                            t.currency,
+                            t.note,
+                            ",".join(t.labels),
+                            AUTHOR,
+                        ]
+                    )
         self.write_rates(out / "nbu_rates_usd_eur.csv")
         self.write_statements(out / "mono-statements")
         self.write_reference(out / "reference", currency)
@@ -454,19 +766,40 @@ class Generator:
     def write_rates(self, path: Path) -> None:
         with open(path, "w", newline="", encoding="utf-8") as fh:
             w = csv.writer(fh)
-            w.writerow(["Дата", "Час", "Код цифровий", "Код літерний", "Кількість одиниць", "Назва валюти",
-                        "Офіційний курс гривні, грн", "Примітка"])
+            w.writerow(
+                [
+                    "Дата",
+                    "Час",
+                    "Код цифровий",
+                    "Код літерний",
+                    "Кількість одиниць",
+                    "Назва валюти",
+                    "Офіційний курс гривні, грн",
+                    "Примітка",
+                ]
+            )
             for day, rates in sorted(self.rates.items()):
                 if day in self.missing_rate_days:
                     continue
-                w.writerow([f"{day:%d.%m.%Y}", "00.00", 840, "USD", 1, "Долар США", rates["USD"], ""])
+                w.writerow(
+                    [f"{day:%d.%m.%Y}", "00.00", 840, "USD", 1, "Долар США", rates["USD"], ""]
+                )
                 w.writerow([f"{day:%d.%m.%Y}", "00.00", 978, "EUR", 1, "Євро", rates["EUR"], ""])
 
     def write_statements(self, folder: Path) -> None:
         """Bank lines for the card wallet: bank time a bit earlier than the Spendee entry."""
-        header = ["Дата i час операції", "Деталі операції", "MCC", "Сума в валюті картки (UAH)",
-                  "Сума в валюті операції", "Валюта", "Курс", "Сума комісій (UAH)", "Сума кешбеку (UAH)",
-                  "Залишок після операції"]
+        header = [
+            "Дата i час операції",
+            "Деталі операції",
+            "MCC",
+            "Сума в валюті картки (UAH)",
+            "Сума в валюті операції",
+            "Валюта",
+            "Курс",
+            "Сума комісій (UAH)",
+            "Сума кешбеку (UAH)",
+            "Залишок після операції",
+        ]
         by_year: dict[int, list] = {}
         balance = 20_000.0
         for t in self.tx:
@@ -484,10 +817,23 @@ class Generator:
             if shop in PEOPLE:
                 mcc = 4829
             by_year.setdefault(bank.year, []).append(
-                [bank.strftime("%d.%m.%Y %H:%M:%S"), shop, mcc, f"{t.amount:.2f}", f"{t.amount:.2f}", "UAH", "—",
-                 "—", cashback, f"{balance:.2f}"])
+                [
+                    bank.strftime("%d.%m.%Y %H:%M:%S"),
+                    shop,
+                    mcc,
+                    f"{t.amount:.2f}",
+                    f"{t.amount:.2f}",
+                    "UAH",
+                    "—",
+                    "—",
+                    cashback,
+                    f"{balance:.2f}",
+                ]
+            )
         for year, rows in by_year.items():
-            with open(folder / f"mono_statement_{year}.csv", "w", newline="", encoding="utf-8") as fh:
+            with open(
+                folder / f"mono_statement_{year}.csv", "w", newline="", encoding="utf-8"
+            ) as fh:
                 w = csv.writer(fh, quoting=csv.QUOTE_NONNUMERIC)
                 w.writerow(header)
                 w.writerows(reversed(rows))
@@ -502,8 +848,12 @@ class Generator:
         used = {lab for t in self.tx for lab in t.labels}
         rows = list(self.label_rows)
         listed = {row["label"] for row in rows}
-        extra = {"Employer": ("income_source", "Роботодавець"), "Freelance": ("income_source", "Фриланс"),
-                 "Mom": ("person", "Мама"), "Brother": ("person", "Брат")}
+        extra = {
+            "Employer": ("income_source", "Роботодавець"),
+            "Freelance": ("income_source", "Фриланс"),
+            "Mom": ("person", "Мама"),
+            "Brother": ("person", "Брат"),
+        }
         for lab in sorted(used - listed):
             kind, name = extra.get(lab, ("subcategory", LABEL_NAMES.get(lab, lab)))
             rows.append(dict(label=lab, type=kind, name=name))
@@ -516,22 +866,31 @@ class Generator:
                     w.writerow({c: row.get(c, "") for c in cols})
         lines = ["# Разові витрати демо-набору (вигадані).", "one_offs:"]
         for item in self.one_offs:
-            lines += [f"  - name: {item['name']}", f"    approved: {self.end.isoformat()}", "    match:",
-                      f"      date: {item['date']}", f"      wallet: {item['wallet']}",
-                      f"      category: {item['category']}", f"      amount: {item['amount']:.0f}", ""]
+            lines += [
+                f"  - name: {item['name']}",
+                f"    approved: {self.end.isoformat()}",
+                "    match:",
+                f"      date: {item['date']}",
+                f"      wallet: {item['wallet']}",
+                f"      category: {item['category']}",
+                f"      amount: {item['amount']:.0f}",
+                "",
+            ]
         (folder / "one_offs.yaml").write_text("\n".join(lines), encoding="utf-8")
         (folder / "merchant_aliases.csv").write_text(
-            "merchant,same_as,comment\nGoCab,CityRide,демо: той самий сервіс таксі\n", encoding="utf-8")
+            "merchant,same_as,comment\nGoCab,CityRide,демо: той самий сервіс таксі\n",
+            encoding="utf-8",
+        )
         (folder / "label_rules.csv").write_text(
             "label,merchant,note_contains,category,min_amount,max_amount,comment\n"
-            "Coffee,Кав'ярня Зерно,,Restaurant,,,демо: кав'ярня з виписки\n", encoding="utf-8")
+            "Coffee,Кав'ярня Зерно,,Restaurant,,,демо: кав'ярня з виписки\n",
+            encoding="utf-8",
+        )
 
     def write_config(self, out: Path) -> None:
         base = out.resolve()
-        try:
+        with contextlib.suppress(ValueError):
             base = base.relative_to(REPO_ROOT)
-        except ValueError:
-            pass
         base = base.as_posix()
         (out / "config.yaml").write_text(
             "# Демо-дані: усе вигадане, згенеровано tools/make_demo_data.py\n"
@@ -542,17 +901,30 @@ class Generator:
             f"mono_statements_dir: {base}/mono-statements\n"
             f"mono_wallet: {CARD}\n"
             f"cache_dir: {base}/cache\n"
-            "timezone: Europe/Kyiv\n", encoding="utf-8")
+            "timezone: Europe/Kyiv\n",
+            encoding="utf-8",
+        )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Згенерувати вигадані дані для демо дашборда")
-    parser.add_argument("--out", default=str(REPO_ROOT / "demo"), help="куди записати (за замовчуванням demo/)")
-    parser.add_argument("--seed", type=int, default=None, help="число для повторення того самого набору")
-    parser.add_argument("--years", type=float, default=None, help="скільки років даних (за замовчуванням 3-5)")
-    parser.add_argument("--issues", action="store_true",
-                        help="додати типові проблеми в даних, щоб дашборд показав зауваження")
-    parser.add_argument("--end", default=None, help="остання дата, РРРР-ММ-ДД (за замовчуванням сьогодні)")
+    parser.add_argument(
+        "--out", default=str(REPO_ROOT / "demo"), help="куди записати (за замовчуванням demo/)"
+    )
+    parser.add_argument(
+        "--seed", type=int, default=None, help="число для повторення того самого набору"
+    )
+    parser.add_argument(
+        "--years", type=float, default=None, help="скільки років даних (за замовчуванням 3-5)"
+    )
+    parser.add_argument(
+        "--issues",
+        action="store_true",
+        help="додати типові проблеми в даних, щоб дашборд показав зауваження",
+    )
+    parser.add_argument(
+        "--end", default=None, help="остання дата, РРРР-ММ-ДД (за замовчуванням сьогодні)"
+    )
     args = parser.parse_args()
 
     seed = args.seed if args.seed is not None else random.SystemRandom().randrange(1_000_000)
@@ -564,7 +936,9 @@ def main() -> None:
     if args.issues:
         gen.inject_issues()
     gen.write(Path(args.out))
-    print(f"Готово: {len(gen.tx)} транзакцій, {start:%d.%m.%Y} - {end:%d.%m.%Y}, seed {seed}. Папка: {args.out}")
+    print(
+        f"Готово: {len(gen.tx)} транзакцій, {start:%d.%m.%Y} - {end:%d.%m.%Y}, seed {seed}. Папка: {args.out}"
+    )
 
 
 if __name__ == "__main__":
