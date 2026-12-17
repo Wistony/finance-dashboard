@@ -17,3 +17,9 @@ mono_wallet: Mono
 cache_dir: cache
 # Time zone used to turn UTC timestamps into the transaction date.
 timezone: Europe/Kyiv
+# Silpo receipts (receipts.csv and items.csv), optional. They add the Silpo page
+# and the receipt contents in the Expenses drill-down.
+silpo_dir: data/silpo
+# Mono statement merchant of the chain: regular expression for the whole merchant name, any case
+# (so "Видача готівки Сільпо", a cash withdrawal at the till, is not a purchase).
+silpo_merchant: "сільпо|silpo"

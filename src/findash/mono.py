@@ -84,16 +84,17 @@ def read_mono_statements(folder: Path, timezone: str, report: QualityReport) -> 
 def attach_merchants(
     tx: pd.DataFrame, statements: pd.DataFrame, wallet: str, report: QualityReport
 ) -> pd.DataFrame:
-    """Add merchant, mcc and bank_time to transactions of the given wallet."""
+    """Add merchant, mcc, bank_time and bank_line (statement row) to transactions of the wallet."""
     out = tx.copy()
     out["merchant"] = pd.Series(pd.NA, index=out.index, dtype="object")
     out["mcc"] = pd.Series(pd.NA, index=out.index, dtype="Int64")
     out["bank_time"] = pd.Series(pd.NaT, index=out.index, dtype="datetime64[ns, UTC]")
+    out["bank_line"] = pd.Series(pd.NA, index=out.index, dtype="Int64")  # row of ``statements``
     if statements.empty:
         return out
     ours = out[out["wallet"] == wallet][["timestamp_utc", "amount"]].copy()
     ours["key"] = ours["amount"].round(2)
-    st = statements.assign(key=statements["bank_amount"].round(2), line=range(len(statements)))
+    st = statements.assign(key=statements["bank_amount"].round(2), line=statements.index)
     pairs = ours.rename_axis("tx_i").reset_index().merge(st, on="key")
     diff = pairs["bank_time"].dt.tz_convert("UTC") - pairs["timestamp_utc"]
     pairs["gap"] = diff.abs()
@@ -111,6 +112,7 @@ def attach_merchants(
         out.loc[idx, "merchant"] = [r.merchant for r in chosen]
         out.loc[idx, "mcc"] = pd.array([r.mcc for r in chosen], dtype="Int64")
         out.loc[idx, "bank_time"] = pd.to_datetime([r.bank_time for r in chosen], utc=True)
+        out.loc[idx, "bank_line"] = pd.array([r.line for r in chosen], dtype="Int64")
     covered = ours[
         (ours["timestamp_utc"] >= statements["bank_time"].min() - WINDOW_AFTER)
         & (ours["timestamp_utc"] <= statements["bank_time"].max() + WINDOW_BEFORE)

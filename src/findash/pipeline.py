@@ -27,6 +27,7 @@ from .mono import attach_merchants, read_mono_statements
 from .quality import QualityReport
 from .rates import convert, lookup_rates, read_rates
 from .reference import mark_one_offs, read_labels, read_one_offs, read_wallets
+from .silpo import Silpo, build_silpo
 from .transfers import pair_transfers
 
 
@@ -41,6 +42,7 @@ class Dataset:
     # Mono card statement lines (bank_time, date, merchant, mcc, bank_amount, cashback, usd_rate,
     # cashback_usd); empty without statements
     mono_statements: pd.DataFrame = field(default_factory=pd.DataFrame)
+    silpo: Silpo = field(default_factory=Silpo)  # Silpo receipts; empty without them
 
 
 def build(settings: Settings | None = None) -> Dataset:
@@ -98,13 +100,17 @@ def build(settings: Settings | None = None) -> Dataset:
     tx["kind"] = tx["type"].map({"Income": "income", "Expense": "expense"}).fillna("transfer")
     tx["month"] = tx["date"].dt.to_period("M").dt.to_timestamp()
 
+    silpo = build_silpo(
+        settings.silpo_dir, ref, statements, tx, rates, settings.silpo_merchant, report
+    )
+
     report.stats = {
         "Транзакцій": len(tx),
         "Період": f"{tx['date'].min():%d.%m.%Y} - {tx['date'].max():%d.%m.%Y}",
         "Гаманців": tx["wallet"].nunique(),
         **report.stats,
     }
-    return Dataset(tx, labels, label_dictionary, wallets, rules, report, statements)
+    return Dataset(tx, labels, label_dictionary, wallets, rules, report, statements, silpo)
 
 
 def save_cache(data: Dataset, settings: Settings | None = None) -> None:

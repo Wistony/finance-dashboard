@@ -13,7 +13,8 @@ seasonality and sudden jumps, so nothing follows the owner's real data.
 
 Output (``--out``, default ``demo/``, ignored by git): Spendee exports (one CSV per
 wallet), a rates file in NBU format, Mono card statements, reference files
-(wallets, labels, one-off expenses, label rules, merchant aliases) and config.yaml.
+(wallets, labels, one-off expenses, label rules, merchant aliases, product categories),
+Silpo receipts (``demo_silpo.py``) and config.yaml.
 """
 
 from __future__ import annotations
@@ -27,6 +28,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
+
+from demo_silpo import Receipts, categories_rows
 
 KYIV = ZoneInfo("Europe/Kyiv")
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -190,6 +193,7 @@ class Tx:
     labels: list[str] = field(default_factory=list)
     shop: str | None = None  # merchant for the Mono statement
     everyday: bool = False  # ordinary spending that balance() may scale
+    bank_when: datetime | None = None  # bank time, when it must be known before writing statements
     raw_date: str | None = (
         None  # broken date text written instead of ``when`` (demo of a data error)
     )
@@ -681,6 +685,14 @@ class Generator:
         self.own_transfers()
         self.tx.sort(key=lambda t: t.when)
         self.balance()
+        self.silpo = Receipts(self)
+        self.silpo.make(
+            [
+                t
+                for t in self.tx
+                if t.wallet == CARD and t.type == "Expense" and t.category == "Food & Drink"
+            ]
+        )
 
     def balance(self) -> None:
         """Keep spending believable next to income: random trends stay, but over any half-year
@@ -714,7 +726,7 @@ class Generator:
 
     # ---------- writing ----------
     def write(self, out: Path) -> None:
-        for sub in ("spendee", "mono-statements", "reference"):
+        for sub in ("spendee", "mono-statements", "reference", "silpo"):
             (out / sub).mkdir(parents=True, exist_ok=True)
             for old in (out / sub).glob("*.*"):
                 old.unlink()
@@ -760,6 +772,7 @@ class Generator:
                     )
         self.write_rates(out / "nbu_rates_usd_eur.csv")
         self.write_statements(out / "mono-statements")
+        self.silpo.write(out / "silpo")
         self.write_reference(out / "reference", currency)
         self.write_config(out)
 
@@ -805,7 +818,7 @@ class Generator:
         for t in self.tx:
             if t.wallet != CARD:
                 continue
-            bank = t.when - timedelta(minutes=self.r.randint(0, 300))
+            bank = t.bank_when or t.when - timedelta(minutes=self.r.randint(0, 300))
             balance += t.amount
             if t.type == "Expense":
                 shop, mcc = t.shop or self.r.choice(PEOPLE), MCC.get(t.category, 5999)
@@ -881,6 +894,10 @@ class Generator:
             "merchant,same_as,comment\nGoCab,CityRide,демо: той самий сервіс таксі\n",
             encoding="utf-8",
         )
+        with open(folder / "silpo_categories.csv", "w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(["category", "words", "comment"])
+            w.writerows(categories_rows())
         (folder / "label_rules.csv").write_text(
             "label,merchant,note_contains,category,min_amount,max_amount,comment\n"
             "Coffee,Кав'ярня Зерно,,Restaurant,,,демо: кав'ярня з виписки\n",
@@ -900,6 +917,7 @@ class Generator:
             f"reference_dir: {base}/reference\n"
             f"mono_statements_dir: {base}/mono-statements\n"
             f"mono_wallet: {CARD}\n"
+            f"silpo_dir: {base}/silpo\n"
             f"cache_dir: {base}/cache\n"
             "timezone: Europe/Kyiv\n",
             encoding="utf-8",
