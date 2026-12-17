@@ -73,3 +73,13 @@ def test_demo_income_mostly_covers_spending(tmp_path):
     tx = tx[tx["kind"] != "transfer"].assign(a=lambda d: d["amount_uah"].abs())
     months = tx.groupby(["month", "kind"])["a"].sum().unstack().iloc[1:-1]
     assert (months["income"] > months["expense"]).mean() >= 0.6
+
+
+def test_demo_has_silpo_receipts_linked_to_spendee(tmp_path):
+    s = build(load_settings(_generate(tmp_path, 3) / "config.yaml")).silpo
+    assert not s.empty
+    assert s.receipts["tx_id"].notna().all()  # every demo receipt was paid by the demo card
+    assert (s.payments["receipt_id"].isna()).any()  # and some purchases have no receipt
+    paid = s.items.groupby("receipt_id")["line_uah"].sum()
+    r = s.receipts.set_index("receipt_id")
+    assert (paid - r["bonuses_used_uah"] - r["paid_uah"]).abs().max() < 0.05
