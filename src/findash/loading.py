@@ -128,7 +128,7 @@ def explode_labels(df: pd.DataFrame, report: QualityReport) -> pd.DataFrame:
     has = df[df["labels_raw"].fillna("") != ""][["id", "labels_raw"]]
     messy = has[has["labels_raw"].str.contains(r"\s,|,\s", regex=True)]
     if len(messy):
-        report.add(INFO, "label_spaces", f"Обрізано пробіли біля ком у мітках: {len(messy)} рядків",
+        report.add(INFO, "label_spaces", f"Обрізано пробіли біля ком у тегах: {len(messy)} рядків",
                    sorted(set(messy["labels_raw"])))
     pairs = has.assign(label=has["labels_raw"].str.split(",")).explode("label")
     pairs["label"] = pairs["label"].str.strip()

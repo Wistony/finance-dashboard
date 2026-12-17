@@ -25,7 +25,7 @@ from ..filters import Filters, _segmented, period_months
 from ..fmt import money, month_label, percent
 from ..theme import T, themed
 
-TITLE = "Мітки"
+TITLE = "Теги"
 
 TOP_CATEGORIES = 12
 GAP_MARK = "?"            # a payment without a label on a similar amount was found
@@ -40,8 +40,8 @@ def coverage_months_figure(by_month: pd.DataFrame, currency: str) -> go.Figure:
     if by_month.empty or not by_month["amount"].sum():
         return empty_figure("Немає витрат за вибраний період", height=160)
     share = by_month["share"].fillna(0.0)
-    hover = [f"<b>{month_label(m)}</b><br>З міткою: {percent(s)} суми<br>"
-             f"{money(lab, currency)} з {money(tot, currency)}<br>Операцій з міткою: {int(n)} з {int(t)}"
+    hover = [f"<b>{month_label(m)}</b><br>З тегом: {percent(s)} суми<br>"
+             f"{money(lab, currency)} з {money(tot, currency)}<br>Операцій з тегом: {int(n)} з {int(t)}"
              for m, s, lab, tot, n, t in zip(by_month["month"], share, by_month["labeled"], by_month["amount"],
                                              by_month["labeled_transactions"], by_month["transactions"])]
     fig = go.Figure(go.Bar(x=[month_label(m) for m in by_month["month"]], y=share,
@@ -60,13 +60,13 @@ def coverage_categories_figure(by_cat: pd.DataFrame, currency: str, top: int = T
         return empty_figure("Немає витрат за вибраний період", height=160)
     by_cat = by_cat.iloc[::-1]
     unlabeled = by_cat["amount"] - by_cat["labeled"]
-    hover = [f"<b>{c}</b><br>З міткою: {money(lab, currency)} ({percent(s)})<br>Усього: {money(a, currency)}"
+    hover = [f"<b>{c}</b><br>З тегом: {money(lab, currency)} ({percent(s)})<br>Усього: {money(a, currency)}"
              for c, lab, s, a in zip(by_cat["category"], by_cat["labeled"], by_cat["share"].fillna(0),
                                      by_cat["amount"])]
     fig = go.Figure([
-        go.Bar(name="з міткою", x=by_cat["labeled"], y=by_cat["category"], orientation="h",
+        go.Bar(name="з тегом", x=by_cat["labeled"], y=by_cat["category"], orientation="h",
                marker=dict(color=T.expense, line=dict(color=T.surface, width=1)), hovertext=hover, hoverinfo="text"),
-        go.Bar(name="без мітки", x=unlabeled, y=by_cat["category"], orientation="h",
+        go.Bar(name="без тегу", x=unlabeled, y=by_cat["category"], orientation="h",
                marker=dict(color=T.muted, line=dict(color=T.surface, width=1)), hovertext=hover, hoverinfo="text",
                text=[f" {percent(s)}" for s in by_cat["share"].fillna(0)], textposition="outside",
                cliponaxis=False, textfont=dict(color=T.text, size=12)),
@@ -107,7 +107,7 @@ def groups_table(table: pd.DataFrame, comp: pd.DataFrame, currency: str, full: d
                  sort: str = "date", kind: str = "поїздок") -> html.Div:
     """Trips or events with an inline bar. ``full`` - amount over all time, to mark a cut-off trip."""
     if table.empty:
-        return html.Div(f"Немає {kind} з мітками за вибраний період.", className="text-muted small")
+        return html.Div(f"Немає {kind} з тегами за вибраний період.", className="text-muted small")
     table = sort_groups(table, sort)
     biggest = table["amount"].max()
     body = []
@@ -145,7 +145,7 @@ def subscriptions_heatmap(matrix: pd.DataFrame, gaps: pd.DataFrame, currency: st
     "пауза" (nothing similar paid) or "?" (an unlabeled payment on a similar amount). ``gaps`` comes
     from ``classify_gaps``."""
     if matrix.empty:
-        return empty_figure("Немає підписок з мітками за вибраний період", height=160)
+        return empty_figure("Немає підписок з тегами за вибраний період", height=160)
     months = list(matrix.columns)
     names = list(matrix.index)
     show_values = len(months) <= 12
@@ -163,11 +163,11 @@ def subscriptions_heatmap(matrix: pd.DataFrame, gaps: pd.DataFrame, currency: st
                 h_row.append(head + money(v, currency))
             elif gap is not None and gap.status == "unlabeled":
                 t_row.append(GAP_MARK)
-                h_row.append(head + f"платіж без мітки на схожу суму: {gap.date:%d.%m.%Y}, "
+                h_row.append(head + f"платіж без тегу на схожу суму: {gap.date:%d.%m.%Y}, "
                              f"{money(gap.amount_uah, 'uah')}")
             elif gap is not None:
                 t_row.append(pause_mark)
-                h_row.append(head + "пауза - платежу немає, схожого без мітки теж")
+                h_row.append(head + "пауза - платежу немає, схожого без тегу теж")
             else:
                 t_row.append("")
                 h_row.append(head + "немає платежу")
@@ -204,18 +204,18 @@ def gaps_note(gaps: pd.DataFrame, short: bool = False) -> str:
     pauses = gaps[gaps["status"] == "pause"]
     if len(pauses):
         mark = PAUSE_MARK_SHORT if short else PAUSE_MARK
-        out.append(f"«{mark}» - пауза: між оплаченими місяцями немає платежу ні з міткою, ні схожого без мітки "
+        out.append(f"«{mark}» - пауза: між оплаченими місяцями немає платежу ні з тегом, ні схожого без тегу "
                    f"({listing(pauses, False)}).")
     unlabeled = gaps[gaps["status"] == "unlabeled"]
     if len(unlabeled):
-        out.append(f"«{GAP_MARK}» - платежу з міткою немає, але є платіж без мітки на схожу суму в тій самій "
-                   f"категорії, схоже, мітку пропущено ({listing(unlabeled, True)}).")
+        out.append(f"«{GAP_MARK}» - платежу з тегом немає, але є платіж без тегу на схожу суму в тій самій "
+                   f"категорії, схоже, тег пропущено ({listing(unlabeled, True)}).")
     return " ".join(out)
 
 
 def yearly_table(by_year: pd.DataFrame, currency: str) -> html.Div:
     if by_year.empty:
-        return html.Div("Немає підписок з мітками за вибраний період.", className="text-muted small")
+        return html.Div("Немає підписок з тегами за вибраний період.", className="text-muted small")
     years = list(by_year.columns)
     head = html.Thead(html.Tr([html.Th("Сервіс")] + [html.Th(str(y), className="text-end") for y in years]))
     body = [html.Tr([html.Td(name)] + [html.Td(money(v, currency) if v else "-", className="text-end text-nowrap")
@@ -263,15 +263,15 @@ def kpi_tiles(cov, trips: pd.DataFrame, subs: pd.DataFrame, currency: str,
     """``full_months`` - months wholly inside the period and the data: the average per month counts only them."""
     if cov.expenses:
         cov_value = percent(cov.amount_share)
-        cov_sub = (f"суми витрат має хоч одну мітку ({cov.labeled} з {cov.expenses} операцій, "
+        cov_sub = (f"суми витрат має хоч один тег ({cov.labeled} з {cov.expenses} операцій, "
                    f"{percent(cov.count_share)}). Решта в аналітиці нижче не видна.")
     else:
         cov_value, cov_sub = "-", "Немає витрат за вибраний період"
     trips_total = float(trips["amount"].sum()) if not trips.empty else 0.0
-    trips_sub = f"{len(trips)} поїздок з міткою" if len(trips) else "Немає поїздок з міткою"
+    trips_sub = f"{len(trips)} поїздок з тегом" if len(trips) else "Немає поїздок з тегом"
     subs_total = float(subs.values.sum()) if not subs.empty else 0.0
     if not len(subs):
-        subs_sub = "Немає підписок з міткою"
+        subs_sub = "Немає підписок з тегом"
     elif full_months:
         in_full = float(subs.reindex(columns=full_months, fill_value=0.0).values.sum())
         subs_sub = (f"{len(subs)} сервісів, в середньому {money(in_full / len(full_months), currency)} на місяць "
@@ -279,7 +279,7 @@ def kpi_tiles(cov, trips: pd.DataFrame, subs: pd.DataFrame, currency: str,
     else:
         subs_sub = f"{len(subs)} сервісів, середнє на місяць - лише за повні місяці"
     return dbc.Row(className="g-3 mb-3", children=[
-        kpi_tile("Покриття мітками", cov_value, cov_sub, "labels-kpi-coverage"),
+        kpi_tile("Покриття тегами", cov_value, cov_sub, "labels-kpi-coverage"),
         kpi_tile("Поїздки", money(trips_total, currency), trips_sub, "labels-kpi-trips"),
         kpi_tile("Підписки", money(subs_total, currency), subs_sub, "labels-kpi-subs"),
     ])
@@ -292,17 +292,17 @@ def _sort_control(id_: str) -> dbc.RadioItems:
                             {"label": "За день", "value": "per_day"}], "date")
 
 
-DAYS_NOTE = ("Сума - платежі з міткою у вибраному періоді (за датою оплати). Дні - скільки тривала поїздка чи подія "
-             "(колонка days у словнику міток); якщо їх не вказано, вартість за день не рахується.")
+DAYS_NOTE = ("Сума - платежі з тегом у вибраному періоді (за датою оплати). Дні - скільки тривала поїздка чи подія "
+             "(колонка days у словнику тегів); якщо їх не вказано, вартість за день не рахується.")
 
 
 def layout():
     return html.Div(id="labels-body", children=[
-        html.H1("Мітки", className="page-title mb-1"),
-        html.Div("Поїздки, події й підписки - лише ті витрати, які мають мітку.", className="text-muted mb-3"),
+        html.H1("Теги", className="page-title mb-1"),
+        html.Div("Поїздки, події й підписки - лише ті витрати, які мають тег.", className="text-muted mb-3"),
         html.Div(id="labels-kpis"),
         dbc.Row(className="g-3 mb-3", children=[
-            dbc.Col(lg=6, children=card("labels", "Покриття мітками по місяцях", "частка суми витрат з міткою",
+            dbc.Col(lg=6, children=card("labels", "Покриття тегами по місяцях", "частка суми витрат з тегом",
                                          graph("labels-coverage-months", 330))),
             dbc.Col(lg=6, children=card("labels", "Покриття за категоріями", f"топ-{TOP_CATEGORIES} категорій за сумою",
                                          graph("labels-coverage-categories", 360))),

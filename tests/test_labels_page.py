@@ -96,7 +96,7 @@ def test_subscription_gap_without_similar_payment_is_pause(tmp_path):
     fig = page.subscriptions_heatmap(matrix, gaps, "uah")
     assert fig.data[0].text[0] == ["40", page.PAUSE_MARK, "40"]
     note = page.gaps_note(gaps)
-    assert "пауза" in note and "серп 2024" in note and "схоже, мітку пропущено" not in note
+    assert "пауза" in note and "серп 2024" in note and "схоже, тег пропущено" not in note
 
 
 def test_subscription_gap_with_unlabeled_similar_payment(tmp_path):
@@ -112,7 +112,7 @@ def test_yearly_table_and_coverage_figures(tmp_path):
     rows = _filters().rows(d.transactions)
     assert "80 грн" in _text(page.yearly_table(subscriptions_by_year(rows, d.labels, d.label_dictionary, "uah"), "uah"))
     fig = page.coverage_categories_figure(coverage_by(rows, d.labels, "uah", "category"), "uah")
-    assert [t.name for t in fig.data] == ["з міткою", "без мітки"]
+    assert [t.name for t in fig.data] == ["з тегом", "без тегу"]
     months = page.coverage_months_figure(coverage_by(rows, d.labels, "uah", "month"), "uah")
     assert len(months.data[0].x) == 3
 

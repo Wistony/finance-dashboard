@@ -38,8 +38,8 @@ def read_labels(path: Path, labels: pd.DataFrame, report: QualityReport) -> pd.D
     table = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
     bad = sorted(set(table["type"]) - LABEL_TYPES)
     if bad:
-        report.add(ERROR, "bad_label_type", "У словнику міток є невідомий тип мітки", bad,
-                   hint="Напиши Claude, щоб він виправив тип цих міток у довіднику.")
+        report.add(ERROR, "bad_label_type", "У словнику тегів є невідомий тип тегу", bad,
+                   hint="Напиши Claude, щоб він виправив тип цих тегів у довіднику.")
     if "includes" not in table:  # optional: labels of services a bundle already includes
         table["includes"] = ""
     if "days" not in table:  # optional: how many days a trip or event really lasted
@@ -47,20 +47,20 @@ def read_labels(path: Path, labels: pd.DataFrame, report: QualityReport) -> pd.D
     days = pd.to_numeric(table["days"].replace("", pd.NA), errors="coerce")
     bad_days = sorted(table.loc[(table["days"] != "") & ~(days > 0), "label"])
     if bad_days:
-        report.add(ERROR, "bad_label_days", "У словнику міток неправильна кількість днів поїздки", bad_days,
-                   hint="Напиши Claude, щоб він виправив кількість днів у довіднику міток (має бути ціле число більше 0 або порожньо).")
+        report.add(ERROR, "bad_label_days", "У словнику тегів неправильна кількість днів поїздки", bad_days,
+                   hint="Напиши Claude, щоб він виправив кількість днів у довіднику тегів (має бути ціле число більше 0 або порожньо).")
     table["days"] = days.where(days > 0).astype("Int64")
     for col in ("start_date", "end_date"):
         table[col] = pd.to_datetime(table[col].replace("", pd.NA), format="%Y-%m-%d", errors="coerce")
     unknown = sorted(set(labels["label"]) - set(table["label"]))
     if unknown:
-        report.add(WARNING, "unknown_label", "У Spendee є нові мітки, яких ще немає у словнику міток", unknown,
-                   hint="Напиши Claude, щоб він додав їх у довідник міток і визначив тип.")
+        report.add(WARNING, "unknown_label", "У Spendee є нові теги, яких ще немає у словнику тегів", unknown,
+                   hint="Напиши Claude, щоб він додав їх у довідник тегів і визначив тип.")
     unused = sorted(set(table["label"]) - set(labels["label"]))
     if unused:
-        report.add(WARNING, "unused_label", "У словнику міток є мітки, яких немає в жодній транзакції", unused,
-                   hint="На цифри не впливає. Якщо мітку перейменовано в Spendee або вона більше не потрібна - "
-                        "напиши Claude, він оновить довідник міток.")
+        report.add(WARNING, "unused_label", "У словнику тегів є теги, яких немає в жодній транзакції", unused,
+                   hint="На цифри не впливає. Якщо тег перейменовано в Spendee або він більше не потрібен - "
+                        "напиши Claude, він оновить довідник тегів.")
     return table
 
 

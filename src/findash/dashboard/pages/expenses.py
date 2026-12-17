@@ -249,7 +249,7 @@ def transactions_table(rows: pd.DataFrame, currency: str, sort: str = "date") ->
             html.Td(money(r.abs_amount, currency), className="text-end text-nowrap fw-semibold"),
         ]))
     head = html.Thead(html.Tr([html.Th("Дата"), html.Th("Категорія"), html.Th("Гаманець"), html.Th("Нотатка"),
-                               html.Th("Мітки"), html.Th("Оригінал", className="text-end"),
+                               html.Th("Теги"), html.Th("Оригінал", className="text-end"),
                                html.Th("Сума", className="text-end")]))
     note = (f"Показано {len(shown)} з {len(rows)} транзакцій." if len(rows) > len(shown)
             else f"Транзакцій: {len(rows)}, разом {money(rows['abs_amount'].sum(), currency)}.")
