@@ -14,6 +14,7 @@ from __future__ import annotations
 import dash_bootstrap_components as dbc
 import pandas as pd
 import plotly.graph_objects as go
+import numpy as np
 from dash import Input, Output, html, no_update
 
 from ...label_metrics import (classify_gaps, coverage, coverage_by, group_categories, groups, subscription_gaps,
@@ -21,7 +22,7 @@ from ...label_metrics import (classify_gaps, coverage, coverage_by, group_catego
 from ..components import card, empty_figure, graph, kpi_tile, layout_base
 from .. import cache
 from ..filters import Filters, _segmented, period_months
-from ..fmt import money, month_label, percent
+from ..fmt import money, month_label, month_ticks, percent
 from ..theme import T, themed
 
 TITLE = "Мітки"
@@ -43,12 +44,15 @@ def coverage_months_figure(by_month: pd.DataFrame, currency: str) -> go.Figure:
              f"{money(lab, currency)} з {money(tot, currency)}<br>Операцій з міткою: {int(n)} з {int(t)}"
              for m, s, lab, tot, n, t in zip(by_month["month"], share, by_month["labeled"], by_month["amount"],
                                              by_month["labeled_transactions"], by_month["transactions"])]
-    fig = go.Figure(go.Bar(x=[month_label(m) for m in by_month["month"]], y=share,
+    x = [month_label(m) for m in by_month["month"]]
+    fig = go.Figure(go.Bar(x=x, y=share,
                            marker=dict(color=T.expense, cornerradius=2), hovertext=hover, hoverinfo="text"))
     fig.update_layout(layout_base(height=330, bargap=0.3))
     fig.update_yaxes(range=[0, 1], tickformat=".0%", gridcolor=T.grid, zeroline=False,
                      tickvals=[0, 0.25, 0.5, 0.75, 1], tickfont=dict(color=T.text_2, size=11))
-    fig.update_xaxes(ticks="", tickangle=0 if len(by_month) <= 7 else -45, tickfont=dict(color=T.text_2))
+    tick_idx, tick_text = month_ticks(by_month["month"])
+    fig.update_xaxes(ticks="", tickangle=0, tickmode="array", tickvals=[x[i] for i in tick_idx], ticktext=tick_text,
+                     tickfont=dict(color=T.text_2))
     return fig
 
 
@@ -150,12 +154,13 @@ def subscriptions_heatmap(matrix: pd.DataFrame, gaps: pd.DataFrame, currency: st
     show_values = len(months) <= 12
     status = {(g.name, g.month): g for g in gaps.itertuples()}
     pause_mark = PAUSE_MARK if show_values else PAUSE_MARK_SHORT
+    partial_hint = " (неповний місяць)"
     z = [[v if v > 0 else None for v in row] for row in matrix.values]
     text, hover = [], []
     for name, row in zip(names, matrix.values):
         t_row, h_row = [], []
         for m, v in zip(months, row):
-            head = f"<b>{name}</b><br>{month_label(m)}: "
+            head = f"<b>{name}</b><br>{month_label(m)}{partial_hint if m == partial_month else ''}: "
             gap = status.get((name, m))
             if v > 0:
                 t_row.append(money(v, currency, compact=True).replace("\u00a0грн", "") if show_values else "")
@@ -174,41 +179,50 @@ def subscriptions_heatmap(matrix: pd.DataFrame, gaps: pd.DataFrame, currency: st
         hover.append(h_row)
     x = [month_label(m) + ("*" if partial_month is not None and m == partial_month else "") for m in months]
     seq = T.sequential()
+    color, zmin, zmax = heat_scale(matrix.values)
     fig = go.Figure(go.Heatmap(
-        z=z, x=x, y=names, colorscale=[[i / (len(seq) - 1), c] for i, c in enumerate(seq)],
-        zmin=0, hovertext=hover, hoverinfo="text", xgap=2, ygap=2, showscale=False,
+        z=color, x=x, y=names, colorscale=[[i / (len(seq) - 1), c] for i, c in enumerate(seq)],
+        zmin=zmin, zmax=zmax, hovertext=hover, hoverinfo="text", xgap=2, ygap=2, showscale=False,
         text=text, texttemplate="%{text}", textfont=dict(size=10, color=T.text)))
     fig.update_layout(layout_base(height=max(180, 26 * len(names) + 60), plot_bgcolor=T.surface_2,
                                    margin=dict(l=8, r=8, t=4, b=8)))
     fig.update_yaxes(autorange="reversed", automargin=True, ticks="", showgrid=False)
-    fig.update_xaxes(side="top", ticks="", showgrid=False, automargin=True,
-                     tickangle=0 if len(months) <= 12 else -45)
+    tick_idx, tick_text = month_ticks(months)
+    if partial_month is not None and months[-1] == partial_month and len(months) - 1 in tick_idx:
+        tick_text[-1] += "*"
+    fig.update_xaxes(side="top", ticks="", showgrid=False, automargin=True, tickangle=0, tickmode="array",
+                     tickvals=[x[i] for i in tick_idx], ticktext=tick_text)
     return fig
 
 
+def heat_scale(values) -> tuple[list[list[float | None]], float, float]:
+    """Colour values for the subscriptions matrix: log of the amount, so one expensive month does not
+    wash out all the cheap services. The top is capped at the 95th percentile (rarer peaks are simply the
+    darkest) and the bottom sits below the cheapest payment, so even it gets a visible tint. Hover and
+    cell texts keep the real amounts."""
+    paid = np.asarray(values, dtype=float)
+    pos = paid[paid > 0]
+    if not len(pos):
+        return [[None] * paid.shape[1] for _ in range(paid.shape[0])], 0.0, 1.0
+    low = float(np.log(pos.min()))
+    high = max(float(np.log(np.percentile(pos, 95))), low + 1e-6)
+    zmin = low - (high - low) / 3 if high - low > 1e-3 else low - 1.0
+    color = [[float(np.log(v)) if v > 0 else None for v in row] for row in paid]
+    return color, zmin, high
+
+
 def gaps_note(gaps: pd.DataFrame, short: bool = False) -> str:
-    """Explain the marks and list the months, from ``classify_gaps``."""
+    """Explain the marks in one short line each, without listing the months: they are in the matrix and
+    the hover says the details (date and amount of a similar unlabeled payment)."""
     if gaps.empty:
         return ""
-
-    def listing(part: pd.DataFrame, with_payment: bool) -> str:
-        items = []
-        for name, g in part.groupby("name", sort=False):
-            months = ", ".join(month_label(r.month) + (f" ({r.date:%d.%m}, {money(r.amount_uah, 'uah')})"
-                                                             if with_payment else "") for r in g.itertuples())
-            items.append(f"{name}: {months}")
-        return "; ".join(items)
-
     out = []
-    pauses = gaps[gaps["status"] == "pause"]
-    if len(pauses):
-        mark = PAUSE_MARK_SHORT if short else PAUSE_MARK
-        out.append(f"«{mark}» - пауза: між оплаченими місяцями немає платежу ні з міткою, ні схожого без мітки "
-                   f"({listing(pauses, False)}).")
-    unlabeled = gaps[gaps["status"] == "unlabeled"]
-    if len(unlabeled):
-        out.append(f"«{GAP_MARK}» - платежу з міткою немає, але є платіж без мітки на схожу суму в тій самій "
-                   f"категорії, схоже, мітку пропущено ({listing(unlabeled, True)}).")
+    if (gaps["status"] == "pause").any():
+        out.append(f"«{PAUSE_MARK_SHORT}» - пауза: між оплаченими місяцями платежу немає." if short
+                   else f"«{PAUSE_MARK}» - між оплаченими місяцями платежу немає.")
+    if (gaps["status"] == "unlabeled").any():
+        out.append(f"«{GAP_MARK}» - є платіж без мітки на схожу суму, схоже, мітку пропущено "
+                   "(дата й сума - при наведенні).")
     return " ".join(out)
 
 
@@ -315,9 +329,14 @@ def register(app, data):
         partial = last.replace(day=1) if last is not None and f.end > last else None
         gaps = classify_gaps(subscription_gaps(matrix, complete_until=partial), rows, labels, dictionary) \
             if not matrix.empty else classify_gaps(pd.DataFrame(), rows, labels, dictionary)
-        note = gaps_note(gaps, short=len(months) > 12)
+        parts = [gaps_note(gaps, short=len(months) > 12)]
+        if not matrix.empty:
+            parts.append("Чим темніша клітинка, тим більша сума; шкалу стиснуто, щоб дешеві підписки теж було видно.")
         if partial is not None and partial in months:
-            note = (note + " " if note else "") + f"* неповний місяць: дані до {last:%d.%m.%Y}."
+            star = months[-1] == partial and len(months) - 1 in month_ticks(months)[0]
+            parts.append(f"* неповний місяць: дані до {last:%d.%m.%Y}." if star
+                         else f"Останній місяць неповний: дані до {last:%d.%m.%Y}.")
+        note = " ".join(p for p in parts if p)
         trips = groups(rows, labels, dictionary, cur, "trip")
         return (kpi_tiles(coverage(rows, labels, cur), trips, matrix, cur, f.full_months()),
                 coverage_months_figure(coverage_by(rows, labels, cur, "month"), cur),
