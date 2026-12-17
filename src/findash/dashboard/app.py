@@ -6,6 +6,7 @@ import dash_bootstrap_components as dbc
 import pandas as pd
 from dash import Dash, Input, Output, ctx, dcc, html, no_update
 
+from ..dataset_overview import DatasetOverview, Share, summarize
 from ..pipeline import Dataset
 from .filters import _segmented, filter_bar, resolve_period, select_state, selection, tags_state
 from .pages import PAGES
@@ -86,6 +87,94 @@ def _quality_window(data: Dataset) -> html.Div | None:
     ])
 
 
+def _d(day) -> str:
+    return f"{day:%d.%m.%Y}" if day is not None and not pd.isna(day) else "-"
+
+
+def _n(value: int) -> str:
+    return f"{value:,}".replace(",", "\u00a0")
+
+
+def _share_text(share: Share) -> str:
+    return (f"{_n(share.count)} з {_n(share.total)} ({share.count_pct:.0f}% записів, "
+            f"{share.amount_pct:.0f}% суми)")
+
+
+def _data_stat(value: str, label: str, note: str | None = None) -> html.Div:
+    return html.Div(className="data-stat", children=[
+        html.Div(value, className="data-stat-value"),
+        html.Div(label, className="data-stat-label"),
+        html.Div(note, className="data-stat-note") if note else None,
+    ])
+
+
+def _data_line(label: str, value, note: str | None = None) -> html.Tr:
+    return html.Tr([html.Td(label, className="data-line-label"),
+                    html.Td([html.Div(value), html.Div(note, className="quality-hint") if note else None])])
+
+
+def _data_window(o: DatasetOverview) -> html.Div:
+    """«Про дані»: what every number on the dashboard stands on. Hidden until the button is clicked."""
+    stats = [
+        _data_stat(_n(o.transactions), "записів у Spendee", f"{len(o.wallets)} "
+                   + _plural(len(o.wallets), "гаманець", "гаманці", "гаманців")),
+        _data_stat(f"{_d(o.first)} - {_d(o.last)}", "перший і останній запис",
+                   f"{o.months} {_plural(o.months, 'місяць', 'місяці', 'місяців')} з даними"),
+        _data_stat(_n(o.mono_rows) if o.mono_rows else "-", "рядків у виписках Mono",
+                   f"{_d(o.mono_first)} - {_d(o.mono_last)}" if o.mono_rows else "виписок немає"),
+        _data_stat(f"{o.expense_categories} / {o.income_categories}", "категорій витрат / доходів"),
+        _data_stat(str(o.tags), _plural(o.tags, "тег", "теги", "тегів")),
+    ]
+    wallet_rows = [html.Tr([html.Td(w.wallet), html.Td(w.currency), html.Td(_n(w.count), className="num"),
+                            html.Td(_d(w.first)), html.Td(_d(w.last))]) for w in o.wallets]
+    lines = [
+        _data_line("Доходи і витрати", f"{_n(o.income)} доходів, {_n(o.expenses)} витрат"),
+        _data_line("Перекази між своїми гаманцями", _n(o.transfers),
+                   "Не рахуються ні доходами, ні витратами"
+                   + (f"; з них {_n(o.loan_transfers)} - позики" if o.loan_transfers else "") + "."),
+        _data_line("Разові витрати", _n(o.one_offs), "Їх можна вимкнути перемикачем «Без разових»."),
+        _data_line("Витрати з тегом", _share_text(o.with_tag)),
+        _data_line("Витрати з відомим продавцем", _share_text(o.with_merchant),
+                   "Продавця беремо з виписок Mono або з тегу магазину."),
+    ]
+    if o.mono_rows:
+        lines.append(_data_line("Записи Spendee, знайдені у виписках Mono", _n(o.mono_matched)))
+    errors, warnings = o.issues.get("error", 0), o.issues.get("warning", 0)
+    if errors or warnings:
+        n = errors + warnings
+        quality = html.Div(className="data-quality", children=[
+            html.Span(f"Знайдено {n} {_plural(n, 'неточність', 'неточності', 'неточностей')} "
+                      f"(помилок: {errors}, попереджень: {warnings})."),
+            html.Button("Показати неточності →", id="data-quality-open", type="button", className="data-link"),
+        ])
+    else:
+        quality = html.Div([html.Span(className="dot-ok"), "Неточностей у даних не знайдено."],
+                           className="data-quality")
+    return html.Div(id="data-window", className="quality-window d-none", children=[
+        html.Div(id="data-backdrop", className="quality-backdrop"),
+        html.Div(className="quality-dialog data-dialog", role="dialog", **{"aria-labelledby": "data-title"},
+                 children=[
+            html.Button("×", id="data-close", type="button", className="quality-close", title="Закрити"),
+            html.H3("Про дані", id="data-title", className="quality-title"),
+            html.Div("Огляд усього набору даних. Фільтри на нього не впливають. Дати - за київським часом.",
+                     className="quality-summary"),
+            html.Div(className="quality-scroll", children=[
+                html.Div(stats, className="data-stats"),
+                html.H4("Гаманці", className="data-heading"),
+                html.Table(className="quality-table data-table", children=[
+                    html.Thead(html.Tr([html.Th("Гаманець"), html.Th("Валюта"), html.Th("Записів", className="num"),
+                                        html.Th("Перший"), html.Th("Останній")])),
+                    html.Tbody(wallet_rows),
+                ]),
+                html.H4("Що і як враховано", className="data-heading"),
+                html.Table(html.Tbody(lines), className="quality-table data-table"),
+                html.H4("Якість даних", className="data-heading"),
+                quality,
+            ]),
+        ]),
+    ])
+
+
 def _theme_switch() -> dbc.RadioItems:
     """Warm, light or dark look; remembered in the browser between visits."""
     switch = _segmented("f-theme", [{"label": v, "value": k} for k, v in THEME_LABELS.items()],
@@ -99,6 +188,8 @@ def create_app(data: Dataset) -> Dash:
     tx = data.transactions
     first, last = tx["date"].min(), tx["date"].max()
     one_off_names = [r.get("name", "?") for r in data.one_off_rules]
+
+    overview = summarize(tx, data.mono_statements, _quality_issues(data))
 
     app = Dash(__name__, suppress_callback_exceptions=True,
                title="Фінанси")
@@ -119,6 +210,7 @@ def create_app(data: Dataset) -> Dash:
         dcc.Location(id="url"),
         sidebar,
         _quality_window(data),
+        _data_window(overview),
         html.Main(className="content", children=[filter_bar(tx, one_off_names),
                                                  html.Div(id="page", className="page")]),
     ])
@@ -181,12 +273,23 @@ def create_app(data: Dataset) -> Dash:
         page = PAGES.get(path or "/", PAGES["/"])
         return page.layout()
 
-    if _quality_issues(data):
+    has_issues = bool(_quality_issues(data))
+    data_inputs = [Input("data-open", "n_clicks"), Input("data-close", "n_clicks"), Input("data-backdrop", "n_clicks")]
+    if has_issues:
+        data_inputs.append(Input("data-quality-open", "n_clicks"))
+
+    @app.callback(Output("data-window", "className"), *data_inputs, prevent_initial_call=True)
+    def toggle_data(*_):
+        return "quality-window" + ("" if ctx.triggered_id == "data-open" else " d-none")
+
+    if has_issues:
+        # The data window links to the list of issues, so all about the data is one click away.
         @app.callback(Output("quality-window", "className"),
-                      Input("quality-open", "n_clicks"), Input("quality-close", "n_clicks"),
-                      Input("quality-backdrop", "n_clicks"), prevent_initial_call=True)
+                      Input("quality-open", "n_clicks"), Input("data-quality-open", "n_clicks"),
+                      Input("quality-close", "n_clicks"), Input("quality-backdrop", "n_clicks"),
+                      prevent_initial_call=True)
         def toggle_quality(*_):
-            hidden = "" if ctx.triggered_id == "quality-open" else " d-none"
+            hidden = "" if ctx.triggered_id in ("quality-open", "data-quality-open") else " d-none"
             return "quality-window" + hidden
 
     for page in PAGES.values():
