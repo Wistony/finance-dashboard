@@ -28,14 +28,18 @@ from .fmt import money
 
 def _mix(a: str, b: str, t: float) -> str:
     """Blend two hex colours: t=0 -> a, t=1 -> b."""
-    ca = [int(a[i:i + 2], 16) for i in (1, 3, 5)]
-    cb = [int(b[i:i + 2], 16) for i in (1, 3, 5)]
+    ca = [int(a[i : i + 2], 16) for i in (1, 3, 5)]
+    cb = [int(b[i : i + 2], 16) for i in (1, 3, 5)]
     return "#" + "".join(f"{round(x + (y - x) * t):02x}" for x, y in zip(ca, cb))
 
 
 def soft_bar(color: str, surface: str) -> dict:
     """Marker of a bar: pale fill, thin outline in the series colour, rounded corners."""
-    return {"color": _mix(color, surface, 0.28), "line": {"color": color, "width": 1.6}, "cornerradius": 6}
+    return {
+        "color": _mix(color, surface, 0.28),
+        "line": {"color": color, "width": 1.6},
+        "cornerradius": 6,
+    }
 
 
 @dataclass(frozen=True)
@@ -45,7 +49,7 @@ class Theme:
     # surfaces and text
     bg: str
     surface: str
-    surface_2: str          # hover, track, inactive segment
+    surface_2: str  # hover, track, inactive segment
     border: str
     text: str
     text_2: str
@@ -54,12 +58,12 @@ class Theme:
     # meaning
     income: str
     expense: str
-    accent: str             # active nav item, selected segment
-    accent_text: str        # text on top of accent
-    good: str               # better than before (KPI deltas)
-    bad: str                # worse than before
-    less: str               # diverging: spent less than before
-    more: str               # diverging: spent more than before
+    accent: str  # active nav item, selected segment
+    accent_text: str  # text on top of accent
+    good: str  # better than before (KPI deltas)
+    bad: str  # worse than before
+    less: str  # diverging: spent less than before
+    more: str  # diverging: spent more than before
     # type and shape
     font: str
     heading_font: str
@@ -67,12 +71,16 @@ class Theme:
     card_border: bool
     card_shadow: str
     extra_css: dict = field(default_factory=dict)
-    look: str = ""          # CSS layout family (editorial / clean); defaults to the name
+    look: str = ""  # CSS layout family (editorial / clean); defaults to the name
 
     @property
     def css_class(self) -> str:
         base = self.look or self.name
-        return f"app theme-{base}" + (f" theme-{self.name}" if base != self.name else "") + (" theme-dark" if self.dark else "")
+        return (
+            f"app theme-{base}"
+            + (f" theme-{self.name}" if base != self.name else "")
+            + (" theme-dark" if self.dark else "")
+        )
 
     @property
     def one_off(self) -> str:
@@ -98,19 +106,37 @@ class Theme:
         out = []
         for i in range(steps):
             t = i / (steps - 1)
-            out.append(_mix(self.surface_2, self.expense, t / 0.7) if t <= 0.7
-                       else _mix(self.expense, far, (t - 0.7) / 0.3))
+            out.append(
+                _mix(self.surface_2, self.expense, t / 0.7)
+                if t <= 0.7
+                else _mix(self.expense, far, (t - 0.7) / 0.3)
+            )
         return out
 
     def css_vars(self) -> dict:
         v = {
-            "--bg": self.bg, "--surface": self.surface, "--surface-2": self.surface_2,
-            "--border": self.border, "--grid": self.grid, "--text": self.text, "--text-2": self.text_2,
-            "--income": self.income, "--expense": self.expense, "--accent": self.accent,
-            "--accent-text": self.accent_text, "--good": self.good, "--bad": self.bad,
-            "--less": self.less, "--more": self.more, "--muted": self.muted,
-            "--font": self.font, "--heading-font": self.heading_font, "--radius": f"{self.radius}px",
-            "--card-border": f"1px solid {self.border}" if self.card_border else "1px solid transparent",
+            "--bg": self.bg,
+            "--surface": self.surface,
+            "--surface-2": self.surface_2,
+            "--border": self.border,
+            "--grid": self.grid,
+            "--text": self.text,
+            "--text-2": self.text_2,
+            "--income": self.income,
+            "--expense": self.expense,
+            "--accent": self.accent,
+            "--accent-text": self.accent_text,
+            "--good": self.good,
+            "--bad": self.bad,
+            "--less": self.less,
+            "--more": self.more,
+            "--muted": self.muted,
+            "--font": self.font,
+            "--heading-font": self.heading_font,
+            "--radius": f"{self.radius}px",
+            "--card-border": f"1px solid {self.border}"
+            if self.card_border
+            else "1px solid transparent",
             "--card-shadow": self.card_shadow,
         }
         v.update(self.extra_css)
@@ -121,26 +147,56 @@ class Theme:
 # hairline rules instead of boxed cards. Series colours pass the dataviz palette validator
 # against the cream surface (lightness band, chroma, colour-blind separation, 3:1 contrast).
 EDITORIAL = Theme(
-    name="editorial", dark=False,
-    bg="#fbf8f3", surface="#fbf8f3", surface_2="#f1ece3", border="#ddd5c8",
-    text="#1c1917", text_2="#6b625a", grid="#ebe5da", axis="#c9bfb0",
-    income="#2a64a6", expense="#cf5f3a", accent="#1c1917", accent_text="#fbf8f3",
-    good="#2f7d32", bad="#b3361b", less="#2a64a6", more="#cf5f3a",
+    name="editorial",
+    dark=False,
+    bg="#fbf8f3",
+    surface="#fbf8f3",
+    surface_2="#f1ece3",
+    border="#ddd5c8",
+    text="#1c1917",
+    text_2="#6b625a",
+    grid="#ebe5da",
+    axis="#c9bfb0",
+    income="#2a64a6",
+    expense="#cf5f3a",
+    accent="#1c1917",
+    accent_text="#fbf8f3",
+    good="#2f7d32",
+    bad="#b3361b",
+    less="#2a64a6",
+    more="#cf5f3a",
     font="'Inter', system-ui, 'Segoe UI', sans-serif",
     heading_font="'Source Serif 4', Georgia, 'Times New Roman', serif",
-    radius=0, card_border=False, card_shadow="none",
+    radius=0,
+    card_border=False,
+    card_shadow="none",
     extra_css={"--num-font": "'Source Serif 4', Georgia, serif"},
 )
 
 # Clean light: white cards floating on cool grey, Inter everywhere, teal income / orange expenses.
 CLEAN = Theme(
-    name="clean", dark=False,
-    bg="#f4f5f7", surface="#ffffff", surface_2="#f0f2f5", border="#e6e8ec",
-    text="#101828", text_2="#667085", grid="#eef0f3", axis="#d0d5dd",
-    income="#0c9a8a", expense="#e8590c", accent="#101828", accent_text="#ffffff",
-    good="#067647", bad="#d92d20", less="#0c9a8a", more="#e8590c",
-    font="'Inter', system-ui, 'Segoe UI', sans-serif", heading_font="'Inter', system-ui, sans-serif",
-    radius=14, card_border=False,
+    name="clean",
+    dark=False,
+    bg="#f4f5f7",
+    surface="#ffffff",
+    surface_2="#f0f2f5",
+    border="#e6e8ec",
+    text="#101828",
+    text_2="#667085",
+    grid="#eef0f3",
+    axis="#d0d5dd",
+    income="#0c9a8a",
+    expense="#e8590c",
+    accent="#101828",
+    accent_text="#ffffff",
+    good="#067647",
+    bad="#d92d20",
+    less="#0c9a8a",
+    more="#e8590c",
+    font="'Inter', system-ui, 'Segoe UI', sans-serif",
+    heading_font="'Inter', system-ui, sans-serif",
+    radius=14,
+    card_border=False,
     card_shadow="0 1px 2px rgba(16,24,40,.05), 0 4px 16px rgba(16,24,40,.04)",
 )
 
@@ -148,13 +204,30 @@ CLEAN = Theme(
 # amber expenses (a colour-blind safe pair). Contrast on the card surface: text 11.9:1, secondary
 # text 5.8:1, income 5.7:1, expense 6.7:1.
 DUSK = Theme(
-    name="dusk", dark=True, look="clean",
-    bg="#1a2033", surface="#222a40", surface_2="#2b3550", border="#36405c",
-    text="#e6eaf5", text_2="#9aa5c0", grid="#2c3550", axis="#48537a",
-    income="#5aa9f5", expense="#f0a04b", accent="#e6eaf5", accent_text="#1a2033",
-    good="#5cc98a", bad="#f27b6b", less="#5aa9f5", more="#f0a04b",
-    font="'Inter', system-ui, 'Segoe UI', sans-serif", heading_font="'Inter', system-ui, sans-serif",
-    radius=14, card_border=True, card_shadow="0 2px 10px rgba(0,0,0,.25)",
+    name="dusk",
+    dark=True,
+    look="clean",
+    bg="#1a2033",
+    surface="#222a40",
+    surface_2="#2b3550",
+    border="#36405c",
+    text="#e6eaf5",
+    text_2="#9aa5c0",
+    grid="#2c3550",
+    axis="#48537a",
+    income="#5aa9f5",
+    expense="#f0a04b",
+    accent="#e6eaf5",
+    accent_text="#1a2033",
+    good="#5cc98a",
+    bad="#f27b6b",
+    less="#5aa9f5",
+    more="#f0a04b",
+    font="'Inter', system-ui, 'Segoe UI', sans-serif",
+    heading_font="'Inter', system-ui, sans-serif",
+    radius=14,
+    card_border=True,
+    card_shadow="0 2px 10px rgba(0,0,0,.25)",
 )
 
 THEMES = {"editorial": EDITORIAL, "clean": CLEAN, "dusk": DUSK}
@@ -192,15 +265,31 @@ def style_figure(fig: go.Figure, **layout) -> go.Figure:
     """The shared chart look: theme fonts and colours, recessive grid, unified hover label."""
     fig.update_layout(
         template="plotly_dark" if T.dark else "plotly_white",
-        paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",  # the card's CSS colour shows through
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",  # the card's CSS colour shows through
         font={"family": T.font, "size": 12, "color": T.text},
-        hoverlabel={"bgcolor": T.surface, "bordercolor": T.border, "font": {"color": T.text, "family": T.font}},
-        legend={"orientation": "h", "yanchor": "bottom", "y": 1.02, "xanchor": "left", "x": 0,
-                "font": {"color": T.text_2}},
-        separators=", ", dragmode=False,
+        hoverlabel={
+            "bgcolor": T.surface,
+            "bordercolor": T.border,
+            "font": {"color": T.text, "family": T.font},
+        },
+        legend={
+            "orientation": "h",
+            "yanchor": "bottom",
+            "y": 1.02,
+            "xanchor": "left",
+            "x": 0,
+            "font": {"color": T.text_2},
+        },
+        separators=", ",
+        dragmode=False,
     )
-    fig.update_xaxes(showgrid=False, linecolor=T.axis, tickfont={"color": T.text_2}, zerolinecolor=T.axis)
-    fig.update_yaxes(gridcolor=T.grid, zerolinecolor=T.axis, tickfont={"color": T.text_2}, linecolor=T.axis)
+    fig.update_xaxes(
+        showgrid=False, linecolor=T.axis, tickfont={"color": T.text_2}, zerolinecolor=T.axis
+    )
+    fig.update_yaxes(
+        gridcolor=T.grid, zerolinecolor=T.axis, tickfont={"color": T.text_2}, linecolor=T.axis
+    )
     if layout:
         fig.update_layout(**layout)
     return fig
@@ -223,18 +312,24 @@ def nice_ticks(low: float, high: float, count: int = 6) -> list[float]:
     return ticks
 
 
-def money_axis(fig: go.Figure, low: float, high: float, currency: str, axis: str = "y") -> go.Figure:
+def money_axis(
+    fig: go.Figure, low: float, high: float, currency: str, axis: str = "y"
+) -> go.Figure:
     """Short money ticks ("200 тис. грн", "$5 тис.") instead of "200 000 грн" on every line."""
     ticks = nice_ticks(low, high)
-    text = [money(v, currency, compact=True) if abs(v) >= 10_000 else money(v, currency) for v in ticks]
+    text = [
+        money(v, currency, compact=True) if abs(v) >= 10_000 else money(v, currency) for v in ticks
+    ]
     getattr(fig, f"update_{axis}axes")(tickmode="array", tickvals=ticks, ticktext=text)
     return fig
 
 
 def themed(callback):
     """Run a Dash callback whose first argument is the filters store under the theme stored in it."""
+
     @functools.wraps(callback)
     def wrapper(store, *args):
         with use_theme((store or {}).get("theme")):
             return callback(store, *args)
+
     return wrapper

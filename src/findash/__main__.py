@@ -1,7 +1,7 @@
 """Command line: build the clean tables and print the data-quality report.
 
-    python -m findash          # build, save cache, print report
-    python -m findash summary  # also print yearly totals in UAH and USD
+python -m findash          # build, save cache, print report
+python -m findash summary  # also print yearly totals in UAH and USD
 """
 
 from __future__ import annotations

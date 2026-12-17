@@ -27,7 +27,17 @@ def test_money_axis_uses_short_labels():
 
 def test_css_vars_cover_every_colour_token():
     css = T.css_vars()
-    for key in ("--bg", "--surface", "--text", "--text-2", "--income", "--expense", "--good", "--bad", "--grid"):
+    for key in (
+        "--bg",
+        "--surface",
+        "--text",
+        "--text-2",
+        "--income",
+        "--expense",
+        "--good",
+        "--bad",
+        "--grid",
+    ):
         assert css[key].startswith("#"), key
 
 
@@ -36,7 +46,8 @@ def test_sequential_ramp_goes_from_surface_tone_to_dark():
     assert len(ramp) == 8 and ramp[0] == T.surface_2
 
     def lum(h):
-        return sum(int(h[i:i + 2], 16) for i in (1, 3, 5))
+        return sum(int(h[i : i + 2], 16) for i in (1, 3, 5))
+
     assert all(lum(a) > lum(b) for a, b in zip(ramp, ramp[1:]))
 
 
@@ -49,6 +60,7 @@ def test_style_figure_applies_theme():
 
 def test_use_theme_switches_and_restores():
     from findash.dashboard.theme import CLEAN, EDITORIAL, use_theme
+
     assert T.name == "editorial"
     with use_theme("clean"):
         assert T.surface == CLEAN.surface
@@ -58,6 +70,7 @@ def test_use_theme_switches_and_restores():
 
 def test_unknown_theme_falls_back_to_default():
     from findash.dashboard.theme import use_theme
+
     with use_theme("no-such-theme"):
         assert T.name == "editorial"
     with use_theme(None):
@@ -70,29 +83,40 @@ def test_themed_callback_reads_theme_from_store():
     @themed
     def callback(store, extra):
         return T.name, extra
+
     assert callback({"theme": "clean"}, 1) == ("clean", 1)
     assert callback(None, 2) == ("editorial", 2)
 
 
 def test_all_themes_have_valid_tokens():
     from findash.dashboard.theme import THEMES
+
     for theme in THEMES.values():
         for key, value in theme.css_vars().items():
-            if key not in ("--font", "--heading-font", "--num-font", "--radius", "--card-border", "--card-shadow"):
+            if key not in (
+                "--font",
+                "--heading-font",
+                "--num-font",
+                "--radius",
+                "--card-border",
+                "--card-shadow",
+            ):
                 assert value.startswith("#") and len(value) == 7, (theme.name, key)
 
 
 def _contrast(a: str, b: str) -> float:
     def lum(h):
-        c = [int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+        c = [int(h[i : i + 2], 16) / 255 for i in (1, 3, 5)]
         c = [x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
         return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]
+
     hi, lo = sorted((lum(a), lum(b)), reverse=True)
     return (hi + 0.05) / (lo + 0.05)
 
 
 def test_dark_theme_contrast():
     from findash.dashboard.theme import DUSK
+
     assert DUSK.dark
     for bg in (DUSK.surface, DUSK.bg):
         assert _contrast(DUSK.text, bg) >= 4.5
@@ -104,6 +128,7 @@ def test_dark_theme_contrast():
 
 def test_css_class_uses_layout_family():
     from findash.dashboard.theme import CLEAN, DUSK, EDITORIAL
+
     assert EDITORIAL.css_class == "app theme-editorial"
     assert CLEAN.css_class == "app theme-clean"
     assert DUSK.css_class == "app theme-clean theme-dusk theme-dark"
@@ -113,6 +138,7 @@ def test_dark_theme_charts():
     import plotly.graph_objects as go
 
     from findash.dashboard.theme import style_figure, use_theme
+
     with use_theme("dusk"):
         fig = style_figure(go.Figure())
     assert fig.layout.hoverlabel.bgcolor == "#222a40"
@@ -121,6 +147,7 @@ def test_dark_theme_charts():
 def test_charts_have_no_background_of_their_own():
     """The card's CSS colour shows through, so a style switch changes it at once."""
     from findash.dashboard.components import layout_base
+
     fig = style_figure(go.Figure())
     assert fig.layout.paper_bgcolor == fig.layout.plot_bgcolor == "rgba(0,0,0,0)"
     assert layout_base()["paper_bgcolor"] == "rgba(0,0,0,0)"

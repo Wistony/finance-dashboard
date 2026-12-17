@@ -44,7 +44,7 @@ MONTHS = ["січ", "лют", "бер", "квіт", "трав", "черв", "л�
 
 
 def month_label(ts, with_year: bool = True) -> str:
-    """"квіт 2024" (or just "квіт")."""
+    """ "квіт 2024" (or just "квіт")."""
     return f"{MONTHS[ts.month - 1]} {ts.year}" if with_year else MONTHS[ts.month - 1]
 
 

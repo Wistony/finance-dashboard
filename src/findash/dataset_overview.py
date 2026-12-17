@@ -21,8 +21,8 @@ class WalletRow:
 
 @dataclass
 class Share:
-    count: int         # expenses that have the attribute
-    total: int         # all expenses
+    count: int  # expenses that have the attribute
+    total: int  # all expenses
     amount_pct: float  # share of the expense sum in UAH, 0..100
 
     @property
@@ -39,18 +39,18 @@ class DatasetOverview:
     wallets: list[WalletRow]
     income: int
     expenses: int
-    transfers: int            # rows of transfers between own wallets, never counted as income or expense
-    loan_transfers: int       # of them, money lent or returned
+    transfers: int  # rows of transfers between own wallets, never counted as income or expense
+    loan_transfers: int  # of them, money lent or returned
     expense_categories: int
     income_categories: int
-    tags: int                 # distinct visible tags in use
+    tags: int  # distinct visible tags in use
     one_offs: int
     with_tag: Share
     with_merchant: Share
-    mono_rows: int = 0        # lines in the Mono card statements
+    mono_rows: int = 0  # lines in the Mono card statements
     mono_first: pd.Timestamp | None = None
     mono_last: pd.Timestamp | None = None
-    mono_matched: int = 0     # Spendee transactions matched to a statement line
+    mono_matched: int = 0  # Spendee transactions matched to a statement line
     issues: dict[str, int] = field(default_factory=dict)
 
 
@@ -61,21 +61,34 @@ def _share(expenses: pd.DataFrame, mask: pd.Series) -> Share:
     return Share(int(mask.sum()), len(expenses), float(pct))
 
 
-def summarize(tx: pd.DataFrame, statements: pd.DataFrame | None = None,
-              issues: list | None = None) -> DatasetOverview:
+def summarize(
+    tx: pd.DataFrame, statements: pd.DataFrame | None = None, issues: list | None = None
+) -> DatasetOverview:
     dates = tx["date"]
     wallets = [
-        WalletRow(str(name), str(rows["currency"].mode().iat[0]) if rows["currency"].notna().any() else "-",
-                  len(rows), rows["date"].min(), rows["date"].max())
+        WalletRow(
+            str(name),
+            str(rows["currency"].mode().iat[0]) if rows["currency"].notna().any() else "-",
+            len(rows),
+            rows["date"].min(),
+            rows["date"].max(),
+        )
         for name, rows in tx.groupby("wallet", sort=False)
     ]
     wallets.sort(key=lambda w: (-w.count, w.wallet))
 
     kind = tx["kind"]
     expenses = tx[kind == "expense"]
-    tagged = expenses["label_names"].apply(lambda v: bool(v)) if "label_names" in expenses else \
-        pd.Series(False, index=expenses.index)
-    merchant_col = expenses["merchant_name"] if "merchant_name" in expenses else pd.Series(pd.NA, index=expenses.index)
+    tagged = (
+        expenses["label_names"].apply(lambda v: bool(v))
+        if "label_names" in expenses
+        else pd.Series(False, index=expenses.index)
+    )
+    merchant_col = (
+        expenses["merchant_name"]
+        if "merchant_name" in expenses
+        else pd.Series(pd.NA, index=expenses.index)
+    )
     tags = set()
     if "label_names" in tx:
         for names in tx["label_names"]:
@@ -83,10 +96,13 @@ def summarize(tx: pd.DataFrame, statements: pd.DataFrame | None = None,
                 tags.update(names)
 
     overview = DatasetOverview(
-        transactions=len(tx), first=dates.min(), last=dates.max(),
+        transactions=len(tx),
+        first=dates.min(),
+        last=dates.max(),
         months=int(tx["date"].dt.to_period("M").nunique()),
         wallets=wallets,
-        income=int((kind == "income").sum()), expenses=len(expenses),
+        income=int((kind == "income").sum()),
+        expenses=len(expenses),
         transfers=int(tx["is_transfer"].sum()),
         loan_transfers=int(tx["is_loan"].sum()) if "is_loan" in tx else 0,
         expense_categories=int(expenses["category"].nunique()),

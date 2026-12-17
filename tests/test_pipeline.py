@@ -10,19 +10,17 @@ from findash.pipeline import build
 
 CARD = (
     "2024-03-10T12:00:00+00:00,Card,Income,Salary,1000.0,UAH,,,A\n"
-    "2024-03-10T13:00:00+00:00,Card,Expense,\"Food & Drink\",-200.0,UAH,,\"Coffee ,Friend\",A\n"
-    "2024-03-10T22:30:00+00:00,Card,Expense,Restaurant,-50.0,UAH,,,A\n"          # 00:30 Kyiv on the 11th
+    '2024-03-10T13:00:00+00:00,Card,Expense,"Food & Drink",-200.0,UAH,,"Coffee ,Friend",A\n'
+    "2024-03-10T22:30:00+00:00,Card,Expense,Restaurant,-50.0,UAH,,,A\n"  # 00:30 Kyiv on the 11th
     "2024-03-11T10:00:00+00:00,Card,Outgoing Transfer,,-300.0,UAH,,,A\n"
     "2024-03-11T11:00:00+00:00,Card,Outgoing Transfer,,-400.0,UAH,,,A\n"
     "2024-03-12T09:00:00+00:00,Card,Expense,Renovation,-100.0,UAH,,,A\n"
 )
 CASH = (
     "2024-03-11T10:00:30+00:00,Cash,Incoming Transfer,,300.0,UAH,,,A\n"
-    "2024-03-11T12:00:00+00:00,Cash,Income,\"Bonus \",20.0,UAH,,,A\n"
+    '2024-03-11T12:00:00+00:00,Cash,Income,"Bonus ",20.0,UAH,,,A\n'
 )
-USD = (
-    "2024-03-11T11:02:00+00:00,Savings,Incoming Transfer,,9.8,USD,,,A\n"  # 400 UAH -> 9.8 USD
-)
+USD = "2024-03-11T11:02:00+00:00,Savings,Incoming Transfer,,9.8,USD,,,A\n"  # 400 UAH -> 9.8 USD
 
 
 @pytest.fixture
@@ -82,7 +80,8 @@ def test_one_off_rule_by_transaction(tmp_path, basic_rates):
         "    match: {date: 2024-03-10, wallet: Card, category: Food & Drink, amount: -200}\n"
         "  - name: Nothing\n"
         "    match: {category: Missing}\n",
-        encoding="utf-8")
+        encoding="utf-8",
+    )
     data = build(make_settings(tmp_path, {"card": CARD}, basic_rates, reference_dir=ref))
     one_off = data.transactions[data.transactions["is_one_off"]]
     assert list(one_off["one_off_name"]) == ["Test"]
@@ -97,6 +96,8 @@ def test_unknown_label_is_reported(tmp_path, basic_rates):
 
 def test_row_with_unreadable_date_is_reported_and_left_out(tmp_path, basic_rates):
     broken = CARD + "not-a-date,Card,Expense,Restaurant,-70.0,UAH,,,A\n"
-    data = build(make_settings(tmp_path, {"card": broken, "cash": CASH, "savings": USD}, basic_rates))
+    data = build(
+        make_settings(tmp_path, {"card": broken, "cash": CASH, "savings": USD}, basic_rates)
+    )
     assert data.report.by_code("bad_date")
     assert len(data.transactions) == 9 and data.transactions["date"].notna().all()

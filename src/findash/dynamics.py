@@ -28,6 +28,7 @@ def last_full_month(last_date) -> pd.Timestamp:
 
 # ---------------------------------------------------------------- cumulative net
 
+
 def cumulative_net(rows: pd.DataFrame, currency: str) -> pd.DataFrame:
     """Monthly net and its running total from the first month of ``rows``.
 
@@ -45,7 +46,7 @@ class CumulativeSummary:
     end: float
     peak: float
     peak_month: pd.Timestamp
-    since_peak: float              # end - peak (0 or negative)
+    since_peak: float  # end - peak (0 or negative)
     negative_months: int
     months: int
 
@@ -56,11 +57,13 @@ def cumulative_summary(cum: pd.DataFrame) -> CumulativeSummary | None:
     peak_idx = cum["cumulative"].idxmax()
     end = float(cum["cumulative"].iloc[-1])
     peak = float(cum.loc[peak_idx, "cumulative"])
-    return CumulativeSummary(end, peak, cum.loc[peak_idx, "month"], end - peak,
-                             int((cum["net"] < 0).sum()), len(cum))
+    return CumulativeSummary(
+        end, peak, cum.loc[peak_idx, "month"], end - peak, int((cum["net"] < 0).sum()), len(cum)
+    )
 
 
 # ---------------------------------------------------------------- rolling 12 months
+
 
 def rolling_12m(rows: pd.DataFrame, currency: str, last_date, window: int = 12) -> pd.DataFrame:
     """Income and expenses over the last ``window`` months, for every complete month.
@@ -71,7 +74,15 @@ def rolling_12m(rows: pd.DataFrame, currency: str, last_date, window: int = 12) 
     A window is only filled when the data covers all of it; the partial last
     month is left out.
     """
-    cols = ["month", "income", "expense", "ratio", "savings_rate", "income_growth", "expense_growth"]
+    cols = [
+        "month",
+        "income",
+        "expense",
+        "ratio",
+        "savings_rate",
+        "income_growth",
+        "expense_growth",
+    ]
     m = monthly(rows, currency)
     end = last_full_month(last_date)
     if m.empty:
@@ -97,11 +108,14 @@ def _growth(series: pd.Series, lag: int) -> pd.Series:
 
 # ---------------------------------------------------------------- year over year
 
+
 def year_window(year: int, last_date) -> tuple[pd.Timestamp, pd.Timestamp]:
     """1 January of ``year`` to the same day of year as ``last_date`` (29.02 -> 28.02)."""
     last_date = pd.Timestamp(last_date).normalize()
     day = min(last_date.day, 28) if last_date.month == 2 and last_date.day == 29 else last_date.day
-    return pd.Timestamp(year=year, month=1, day=1), pd.Timestamp(year=year, month=last_date.month, day=day)
+    return pd.Timestamp(year=year, month=1, day=1), pd.Timestamp(
+        year=year, month=last_date.month, day=day
+    )
 
 
 def year_over_year(rows: pd.DataFrame, currency: str, years, last_date, first_date) -> pd.DataFrame:
@@ -118,10 +132,23 @@ def year_over_year(rows: pd.DataFrame, currency: str, years, last_date, first_da
         start, end = year_window(year, last_date)
         if start < first_date:
             continue
-        t = totals(rows[(rows["date"] >= start) & (rows["date"] < end + pd.Timedelta(days=1))], currency)
-        data.append({"year": year, "start": start, "end": end, "income": t.income, "expense": t.expense,
-                     "net": t.net, "savings_rate": t.savings_rate})
-    out = pd.DataFrame(data, columns=["year", "start", "end", "income", "expense", "net", "savings_rate"])
+        t = totals(
+            rows[(rows["date"] >= start) & (rows["date"] < end + pd.Timedelta(days=1))], currency
+        )
+        data.append(
+            {
+                "year": year,
+                "start": start,
+                "end": end,
+                "income": t.income,
+                "expense": t.expense,
+                "net": t.net,
+                "savings_rate": t.savings_rate,
+            }
+        )
+    out = pd.DataFrame(
+        data, columns=["year", "start", "end", "income", "expense", "net", "savings_rate"]
+    )
     prev = out.set_index("year")
     for col in ("income", "expense"):
         before = out["year"].map(lambda y, c=col: prev[c].get(y - 1))
@@ -136,9 +163,9 @@ MIN_MONTHS_FOR_INDEX = 6
 
 @dataclass
 class Seasonality:
-    expense: pd.DataFrame        # years x 1..12, NaN where the data doesn't cover the month
-    index: pd.DataFrame          # month / mean month of the same year (1.0 = an average month)
-    average: pd.Series           # mean index per calendar month over the complete years (may be empty)
+    expense: pd.DataFrame  # years x 1..12, NaN where the data doesn't cover the month
+    index: pd.DataFrame  # month / mean month of the same year (1.0 = an average month)
+    average: pd.Series  # mean index per calendar month over the complete years (may be empty)
     complete_years: list[int]
     partial: set[tuple[int, int]]  # (year, month) covered only partly
 
@@ -182,7 +209,10 @@ def seasonality(rows: pd.DataFrame, currency: str, years, first_date, last_date)
 
 # ---------------------------------------------------------------- biggest changes
 
-def biggest_changes(rows: pd.DataFrame, currency: str, year: int, last_date, n: int = 5) -> pd.DataFrame:
+
+def biggest_changes(
+    rows: pd.DataFrame, currency: str, year: int, last_date, n: int = 5
+) -> pd.DataFrame:
     """Expense categories that changed most: ``year`` vs the year before, over the same span.
 
     Returns up to ``n`` increases and ``n`` decreases (largest first), with

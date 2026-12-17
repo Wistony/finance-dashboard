@@ -15,9 +15,26 @@ from pathlib import PurePosixPath
 
 FORBIDDEN_DIRS = ("data", "demo", "cache", "private-reference")
 FORBIDDEN_FILES = ("config.yaml", ".env")
-DATA_SUFFIXES = {".csv", ".tsv", ".xlsx", ".xls", ".ods", ".pdf", ".parquet", ".feather",
-                 ".pkl", ".pickle", ".db", ".sqlite", ".sqlite3", ".json", ".zip", ".tgz", ".gz",
-                 ".bundle"}
+DATA_SUFFIXES = {
+    ".csv",
+    ".tsv",
+    ".xlsx",
+    ".xls",
+    ".ods",
+    ".pdf",
+    ".parquet",
+    ".feather",
+    ".pkl",
+    ".pickle",
+    ".db",
+    ".sqlite",
+    ".sqlite3",
+    ".json",
+    ".zip",
+    ".tgz",
+    ".gz",
+    ".bundle",
+}
 ALLOWED_DATA_DIRS = ("config/examples",)
 
 
@@ -35,8 +52,9 @@ def problems(paths: list[str]) -> list[str]:
 
 
 def main() -> int:
-    tracked = subprocess.run(["git", "ls-files"], check=True, capture_output=True,
-                             text=True, encoding="utf-8").stdout.splitlines()
+    tracked = subprocess.run(
+        ["git", "ls-files"], check=True, capture_output=True, text=True, encoding="utf-8"
+    ).stdout.splitlines()
     found = problems(tracked)
     if found:
         print("У репозиторії є файли, яким там не місце:")

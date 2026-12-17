@@ -18,16 +18,25 @@ def write_rates(path: Path, rows: list[tuple[str, str, float]]) -> None:
     path.write_text(RATES_HEADER + "".join(lines), encoding="utf-8")
 
 
-def make_settings(tmp_path: Path, wallets: dict[str, str], rates: list[tuple[str, str, float]],
-                  reference_dir: Path = EXAMPLES_DIR) -> Settings:
+def make_settings(
+    tmp_path: Path,
+    wallets: dict[str, str],
+    rates: list[tuple[str, str, float]],
+    reference_dir: Path = EXAMPLES_DIR,
+) -> Settings:
     spendee = tmp_path / "spendee"
     spendee.mkdir()
     for name, body in wallets.items():
         (spendee / f"{name}.csv").write_text(HEADER + body, encoding="utf-8")
     rates_file = tmp_path / "rates.csv"
     write_rates(rates_file, rates)
-    return Settings(spendee_dir=spendee, rates_file=rates_file, cache_dir=tmp_path / "cache",
-                    timezone="Europe/Kyiv", reference_dir=reference_dir)
+    return Settings(
+        spendee_dir=spendee,
+        rates_file=rates_file,
+        cache_dir=tmp_path / "cache",
+        timezone="Europe/Kyiv",
+        reference_dir=reference_dir,
+    )
 
 
 @pytest.fixture

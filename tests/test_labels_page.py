@@ -20,19 +20,26 @@ from findash.label_metrics import (
 )
 from findash.pipeline import build
 
-BODY = ("2024-07-01T09:00:00+00:00,Card,Expense,Travel,-300.0,UAH,,Sea trip,A\n"
-        "2024-07-02T09:00:00+00:00,Card,Expense,Food,-100.0,UAH,,Sea trip,A\n"
-        "2024-09-20T09:00:00+00:00,Card,Expense,Fun,-80.0,UAH,,\"Conference,Conference city\",A\n"
-        "2024-07-05T09:00:00+00:00,Card,Expense,Fun,-40.0,UAH,,Music,A\n"
-        "2024-09-05T09:00:00+00:00,Card,Expense,Fun,-40.0,UAH,,Music,A\n"
-        "2024-08-15T09:00:00+00:00,Card,Expense,Food,-60.0,UAH,,,A\n")
-RATES = [(f"{d:%d.%m.%Y}", c, r) for d in pd.date_range("2024-06-01", "2024-10-31")
-         for c, r in (("USD", 40.0), ("EUR", 44.0))]
+BODY = (
+    "2024-07-01T09:00:00+00:00,Card,Expense,Travel,-300.0,UAH,,Sea trip,A\n"
+    "2024-07-02T09:00:00+00:00,Card,Expense,Food,-100.0,UAH,,Sea trip,A\n"
+    '2024-09-20T09:00:00+00:00,Card,Expense,Fun,-80.0,UAH,,"Conference,Conference city",A\n'
+    "2024-07-05T09:00:00+00:00,Card,Expense,Fun,-40.0,UAH,,Music,A\n"
+    "2024-09-05T09:00:00+00:00,Card,Expense,Fun,-40.0,UAH,,Music,A\n"
+    "2024-08-15T09:00:00+00:00,Card,Expense,Food,-60.0,UAH,,,A\n"
+)
+RATES = [
+    (f"{d:%d.%m.%Y}", c, r)
+    for d in pd.date_range("2024-06-01", "2024-10-31")
+    for c, r in (("USD", 40.0), ("EUR", 44.0))
+]
 
 
 def _text(component) -> str:
     """Everything a Dash component renders, as one string (str() of a component is shortened)."""
-    return json.dumps(component, cls=plotly.utils.PlotlyJSONEncoder, ensure_ascii=False).replace("\u00a0", " ")
+    return json.dumps(component, cls=plotly.utils.PlotlyJSONEncoder, ensure_ascii=False).replace(
+        "\u00a0", " "
+    )
 
 
 def _data(tmp_path):
@@ -40,8 +47,16 @@ def _data(tmp_path):
 
 
 def _filters(start="2024-07-01", end="2024-09-30", currency="uah"):
-    return Filters.from_store({"start": start, "end": end, "categories": [], "wallets": [],
-                               "currency": currency, "exclude_one_offs": False})
+    return Filters.from_store(
+        {
+            "start": start,
+            "end": end,
+            "categories": [],
+            "wallets": [],
+            "currency": currency,
+            "exclude_one_offs": False,
+        }
+    )
 
 
 def test_layout_ids_have_page_prefix():
@@ -54,6 +69,7 @@ def test_layout_ids_have_page_prefix():
         for child in children if isinstance(children, list) else [children]:
             if child is not None and hasattr(child, "to_plotly_json"):
                 walk(child)
+
     walk(page.layout())
     assert ids and all(i.startswith("labels-") for i in ids)
 
@@ -64,10 +80,17 @@ def test_coverage_tile_tells_share(tmp_path):
     rows = f.rows(d.transactions)
     cov = coverage(rows, d.labels, "uah")
     assert (cov.expenses, cov.labeled) == (6, 5)
-    tiles = _text(page.kpi_tiles(cov, groups(rows, d.labels, d.label_dictionary, "uah", "trip"),
-                               subscription_matrix(rows, d.labels, d.label_dictionary, "uah"), "uah", f.full_months()))
-    assert "90%" in tiles        # 560 of 620 UAH
-    assert "400" in tiles        # the trip
+    tiles = _text(
+        page.kpi_tiles(
+            cov,
+            groups(rows, d.labels, d.label_dictionary, "uah", "trip"),
+            subscription_matrix(rows, d.labels, d.label_dictionary, "uah"),
+            "uah",
+            f.full_months(),
+        )
+    )
+    assert "90%" in tiles  # 560 of 620 UAH
+    assert "400" in tiles  # the trip
 
 
 def test_trips_table_in_usd_marks_cut_off_trip(tmp_path):
@@ -119,17 +142,21 @@ def test_subscription_gap_with_unlabeled_similar_payment(tmp_path):
 
 
 def test_heat_scale_keeps_cheap_services_visible():
-    color, zmin, zmax = page.heat_scale([[25.0, 0.0, 30.0], [200.0, 6000.0, 210.0]] + [[100.0] * 3] * 10)
-    assert color[0][1] is None                      # no payment stays empty
-    assert zmin < color[0][0] < zmax                # the cheapest still gets a tint above the bottom
-    assert color[1][1] > zmax                       # a rare peak is capped (just the darkest)
+    color, zmin, zmax = page.heat_scale(
+        [[25.0, 0.0, 30.0], [200.0, 6000.0, 210.0]] + [[100.0] * 3] * 10
+    )
+    assert color[0][1] is None  # no payment stays empty
+    assert zmin < color[0][0] < zmax  # the cheapest still gets a tint above the bottom
+    assert color[1][1] > zmax  # a rare peak is capped (just the darkest)
     assert page.heat_scale([[0.0, 0.0]])[0] == [[None, None]]
 
 
 def test_yearly_table_and_coverage_figures(tmp_path):
     d = _data(tmp_path)
     rows = _filters().rows(d.transactions)
-    assert "80 грн" in _text(page.yearly_table(subscriptions_by_year(rows, d.labels, d.label_dictionary, "uah"), "uah"))
+    assert "80 грн" in _text(
+        page.yearly_table(subscriptions_by_year(rows, d.labels, d.label_dictionary, "uah"), "uah")
+    )
     fig = page.coverage_categories_figure(coverage_by(rows, d.labels, "uah", "category"), "uah")
     assert [t.name for t in fig.data] == ["з тегом", "без тегу"]
     months = page.coverage_months_figure(coverage_by(rows, d.labels, "uah", "month"), "uah")
@@ -138,8 +165,16 @@ def test_yearly_table_and_coverage_figures(tmp_path):
 
 def test_long_coverage_axis_is_not_crowded():
     months = pd.date_range("2022-12-01", periods=49, freq="MS")
-    by_month = pd.DataFrame({"month": months, "share": 0.4, "amount": 100.0, "labeled": 40.0,
-                             "labeled_transactions": 2, "transactions": 5})
+    by_month = pd.DataFrame(
+        {
+            "month": months,
+            "share": 0.4,
+            "amount": 100.0,
+            "labeled": 40.0,
+            "labeled_transactions": 2,
+            "transactions": 5,
+        }
+    )
     axis = page.coverage_months_figure(by_month, "uah").layout.xaxis
     assert axis.tickangle == 0 and list(axis.ticktext) == ["2023", "2024", "2025", "2026"]
 
@@ -147,5 +182,7 @@ def test_long_coverage_axis_is_not_crowded():
 def test_empty_period_gives_messages(tmp_path):
     d = _data(tmp_path)
     rows = _filters("2024-10-01", "2024-10-31").rows(d.transactions)
-    assert page.coverage_months_figure(coverage_by(rows, d.labels, "uah", "month"), "uah").layout.annotations
+    assert page.coverage_months_figure(
+        coverage_by(rows, d.labels, "uah", "month"), "uah"
+    ).layout.annotations
     assert page.subscriptions_heatmap(pd.DataFrame(), pd.DataFrame(), "uah").layout.annotations

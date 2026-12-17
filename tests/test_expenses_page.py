@@ -9,12 +9,17 @@ from findash.dashboard.theme import T
 from findash.metrics import by_category, category_change, category_month
 from findash.pipeline import build
 
-BODY = ("2024-02-10T12:00:00+00:00,Card,Expense,Food,-50.0,UAH,,,A\n"
-        "2024-03-10T12:00:00+00:00,Card,Expense,Food,-80.0,UAH,lunch,,A\n"
-        "2024-03-11T12:00:00+00:00,Card,Expense,Taxi,-40.0,UAH,,,A\n"
-        "2024-03-11T13:00:00+00:00,Card,Income,Salary,1000.0,UAH,,,A\n")
-RATES = [(f"{d:%d.%m.%Y}", c, r) for d in pd.date_range("2024-02-01", "2024-03-31")
-         for c, r in (("USD", 40.0), ("EUR", 44.0))]
+BODY = (
+    "2024-02-10T12:00:00+00:00,Card,Expense,Food,-50.0,UAH,,,A\n"
+    "2024-03-10T12:00:00+00:00,Card,Expense,Food,-80.0,UAH,lunch,,A\n"
+    "2024-03-11T12:00:00+00:00,Card,Expense,Taxi,-40.0,UAH,,,A\n"
+    "2024-03-11T13:00:00+00:00,Card,Income,Salary,1000.0,UAH,,,A\n"
+)
+RATES = [
+    (f"{d:%d.%m.%Y}", c, r)
+    for d in pd.date_range("2024-02-01", "2024-03-31")
+    for c, r in (("USD", 40.0), ("EUR", 44.0))
+]
 
 
 def _data(tmp_path):
@@ -22,15 +27,23 @@ def _data(tmp_path):
 
 
 def _filters(currency="uah"):
-    return Filters.from_store({"start": "2024-03-01", "end": "2024-03-31", "categories": [], "wallets": [],
-                               "currency": currency, "exclude_one_offs": False})
+    return Filters.from_store(
+        {
+            "start": "2024-03-01",
+            "end": "2024-03-31",
+            "categories": [],
+            "wallets": [],
+            "currency": currency,
+            "exclude_one_offs": False,
+        }
+    )
 
 
 def test_category_bars_largest_on_top_and_clickable(tmp_path):
     rows = _filters().rows(_data(tmp_path).transactions)
     fig = expenses.category_bars(by_category(rows, "uah"), "uah", selected="Taxi")
     bar = fig.data[0]
-    assert list(bar.y) == ["Taxi", "Food"]          # plotly draws bottom-up, so Food is on top
+    assert list(bar.y) == ["Taxi", "Food"]  # plotly draws bottom-up, so Food is on top
     assert list(bar.customdata) == ["Taxi", "Food"]
     assert bar.marker.color[0] == T.expense and bar.marker.color[1] == T.muted
 
@@ -46,7 +59,9 @@ def test_change_bars_color_by_direction(tmp_path):
 
 def test_heatmap_marks_partial_month(tmp_path):
     rows = _filters().rows(_data(tmp_path).transactions)
-    fig = expenses.heatmap(category_month(rows, "uah"), "uah", partial_month=pd.Timestamp("2024-03-01"))
+    fig = expenses.heatmap(
+        category_month(rows, "uah"), "uah", partial_month=pd.Timestamp("2024-03-01")
+    )
     assert list(fig.data[0].x) == ["бер 2024*"]
     assert fig.data[0].customdata[0][0].startswith("2024-03-01")
 
@@ -61,7 +76,7 @@ def test_kpis_use_selected_currency(tmp_path):
     tx = _data(tmp_path).transactions
     f = _filters("usd")
     tiles = str(expenses.kpi_tiles(f.rows(tx), f.previous_rows(tx), f, pd.Timestamp("2024-03-15")))
-    assert "$3" in tiles                 # 120 UAH / 40 = $3
+    assert "$3" in tiles  # 120 UAH / 40 = $3
     assert "немає повних місяців" in tiles  # data ends mid-month, March is not whole
     assert "Food" in tiles
 
@@ -85,7 +100,7 @@ def test_transactions_table_sorts_and_shows_original_currency(tmp_path):
     rows = rows[rows["kind"] == "expense"]
     table = str(expenses.transactions_table(rows, "usd", sort="amount"))
     assert table.index("$2") < table.index("$1")  # 80 UAH before 40 UAH
-    assert "грн" in table                         # original amount in UAH next to USD
+    assert "грн" in table  # original amount in UAH next to USD
 
 
 def test_layout_ids_have_page_prefix():
@@ -98,6 +113,7 @@ def test_layout_ids_have_page_prefix():
         for child in children if isinstance(children, list) else [children]:
             if child is not None and hasattr(child, "to_plotly_json"):
                 walk(child)
+
     walk(expenses.layout())
     assert ids and all(i.startswith("expenses-") for i in ids)
 
@@ -110,8 +126,10 @@ def test_top_expenses_largest_first_and_only_expenses(tmp_path):
 
 
 def test_top_expenses_bars_keep_equal_labels_apart(tmp_path):
-    body = ("2024-03-10T12:00:00+00:00,Card,Expense,Food,-20.0,UAH,,,A\n"
-            "2024-03-10T13:00:00+00:00,Card,Expense,Food,-20.0,UAH,,,A\n")
+    body = (
+        "2024-03-10T12:00:00+00:00,Card,Expense,Food,-20.0,UAH,,,A\n"
+        "2024-03-10T13:00:00+00:00,Card,Expense,Food,-20.0,UAH,,,A\n"
+    )
     rows = _filters().rows(build(make_settings(tmp_path, {"card": body}, RATES)).transactions)
     fig = expenses.top_expenses_bars(expenses.top_expenses(rows, "uah"), "uah")
     assert len(fig.data[0].y) == 2 and len(set(fig.data[0].y)) == 2
@@ -119,8 +137,9 @@ def test_top_expenses_bars_keep_equal_labels_apart(tmp_path):
 
 
 def test_top_expenses_empty():
-    fig = expenses.top_expenses_bars(expenses.top_expenses(
-        pd.DataFrame(columns=["kind", "amount_uah", "date"]), "uah"), "uah")
+    fig = expenses.top_expenses_bars(
+        expenses.top_expenses(pd.DataFrame(columns=["kind", "amount_uah", "date"]), "uah"), "uah"
+    )
     assert fig.layout.annotations[0].text.startswith("Немає витрат")
 
 
@@ -131,7 +150,9 @@ def test_full_months_skip_cut_and_unfinished_months():
 
 
 def test_category_average_counts_empty_months_as_zero():
-    matrix = pd.DataFrame({pd.Timestamp("2024-02-01"): [30.0], pd.Timestamp("2024-03-01"): [0.0]}, index=["Food"])
+    matrix = pd.DataFrame(
+        {pd.Timestamp("2024-02-01"): [30.0], pd.Timestamp("2024-03-01"): [0.0]}, index=["Food"]
+    )
     months = [pd.Timestamp("2024-01-01"), pd.Timestamp("2024-02-01"), pd.Timestamp("2024-03-01")]
     assert expenses.category_average(matrix, months)["Food"] == 10.0
 
@@ -139,7 +160,9 @@ def test_category_average_counts_empty_months_as_zero():
 def test_heatmap_average_column_is_separate_and_neutral(tmp_path):
     rows = _filters().rows(_data(tmp_path).transactions)
     matrix = category_month(rows, "uah")
-    fig = expenses.heatmap(matrix, "uah", average=expenses.category_average(matrix, list(matrix.columns)))
+    fig = expenses.heatmap(
+        matrix, "uah", average=expenses.category_average(matrix, list(matrix.columns))
+    )
     assert len(fig.data) == 2
     avg = fig.data[1]
     assert list(avg.x) == ["Середнє"] and avg.xaxis == "x2"
@@ -149,8 +172,9 @@ def test_heatmap_average_column_is_separate_and_neutral(tmp_path):
 
 def test_unfinished_period_is_compared_up_to_the_same_day(tmp_path):
     tx = _data(tmp_path).transactions
-    f = Filters.from_store({"start": "2024-03-01", "end": "2024-03-31", "currency": "uah",
-                            "last_date": "2024-03-15"})
+    f = Filters.from_store(
+        {"start": "2024-03-01", "end": "2024-03-31", "currency": "uah", "last_date": "2024-03-15"}
+    )
     assert f.previous_period() == (pd.Timestamp("2024-02-01"), pd.Timestamp("2024-02-15"))
     assert expenses.comparison_text(f) == "01.03.2024 - 15.03.2024 з 01.02.2024 - 15.02.2024"
     early = Filters.from_store({"start": "2020-01-01", "end": "2020-01-31", "currency": "uah"})
@@ -158,21 +182,38 @@ def test_unfinished_period_is_compared_up_to_the_same_day(tmp_path):
 
 
 def test_average_counts_only_months_with_data():
-    f = Filters.from_store({"start": "2024-01-01", "end": "2024-12-31", "currency": "uah",
-                            "first_date": "2024-09-01", "last_date": "2024-12-14"})
+    f = Filters.from_store(
+        {
+            "start": "2024-01-01",
+            "end": "2024-12-31",
+            "currency": "uah",
+            "first_date": "2024-09-01",
+            "last_date": "2024-12-14",
+        }
+    )
     assert expenses.months_in_period(f, f.last_date) == 4
-    assert expenses.full_months(f, f.last_date) == list(pd.date_range("2024-09-01", "2024-11-01", freq="MS"))
+    assert expenses.full_months(f, f.last_date) == list(
+        pd.date_range("2024-09-01", "2024-11-01", freq="MS")
+    )
 
 
 def test_change_bars_leave_room_for_labels():
-    change = pd.DataFrame({"category": ["A", "B"], "current": [0.0, 80.0],
-                           "previous": [100.0, 0.0], "change": [-100.0, 80.0]})
+    change = pd.DataFrame(
+        {
+            "category": ["A", "B"],
+            "current": [0.0, 80.0],
+            "previous": [100.0, 0.0],
+            "change": [-100.0, 80.0],
+        }
+    )
     lo, hi = expenses.change_bars(change, "uah").layout.xaxis.range
     room = 100 * expenses.LABEL_ROOM
     assert lo == -100 - room and hi == 80 + room
 
 
 def test_change_bars_one_side_only_keeps_axis_tight():
-    change = pd.DataFrame({"category": ["A"], "current": [0.0], "previous": [50.0], "change": [-50.0]})
+    change = pd.DataFrame(
+        {"category": ["A"], "current": [0.0], "previous": [50.0], "change": [-50.0]}
+    )
     lo, hi = expenses.change_bars(change, "uah").layout.xaxis.range
     assert lo < -50 and 0 < hi <= 5

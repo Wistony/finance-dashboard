@@ -67,8 +67,11 @@ def load_settings(config_file: Path | None = None) -> Settings:
     """Read settings from config.yaml, then apply environment overrides."""
     values = dict(_DEFAULTS)
     if config_file is None:
-        config_file = _resolve(os.environ["FINDASH_CONFIG"]) if os.environ.get("FINDASH_CONFIG") \
+        config_file = (
+            _resolve(os.environ["FINDASH_CONFIG"])
+            if os.environ.get("FINDASH_CONFIG")
             else REPO_ROOT / "config.yaml"
+        )
     if config_file.exists():
         with open(config_file, encoding="utf-8") as fh:
             values.update({k: v for k, v in (yaml.safe_load(fh) or {}).items() if v is not None})

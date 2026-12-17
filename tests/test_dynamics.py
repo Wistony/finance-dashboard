@@ -20,7 +20,9 @@ def _body(start="2022-01", months=36, income=1000.0, expense=600.0, grow=0.0):
     lines = []
     for i, m in enumerate(pd.date_range(start, periods=months, freq="MS")):
         lines.append(f"{m:%Y-%m}-05T10:00:00+00:00,Card,Income,Salary,{income},UAH,,,A\n")
-        lines.append(f"{m:%Y-%m}-10T10:00:00+00:00,Card,Expense,Food,-{expense + grow * i},UAH,,,A\n")
+        lines.append(
+            f"{m:%Y-%m}-10T10:00:00+00:00,Card,Expense,Food,-{expense + grow * i},UAH,,,A\n"
+        )
     return "".join(lines)
 
 
@@ -43,7 +45,7 @@ def test_cumulative_net_is_a_running_total(tmp_path):
 
 def test_rolling_12m_needs_a_full_window_and_skips_the_partial_month(tmp_path):
     rows = income_expense(_tx(tmp_path, _body(months=26, grow=10.0)))
-    roll = dyn.rolling_12m(rows, "uah", "2024-02-14")   # Feb 2024 is partial
+    roll = dyn.rolling_12m(rows, "uah", "2024-02-14")  # Feb 2024 is partial
     assert roll["month"].iloc[0] == pd.Timestamp("2022-12-01")
     assert roll["month"].iloc[-1] == pd.Timestamp("2024-01-01")
     first = roll.iloc[0]
@@ -54,7 +56,9 @@ def test_rolling_12m_needs_a_full_window_and_skips_the_partial_month(tmp_path):
     assert roll["expense_growth"].iloc[:12].isna().all()
     last = roll.iloc[-1]
     # Feb 2023-Jan 2024 vs Feb 2022-Jan 2023
-    expected = sum(600 + 10 * i for i in range(13, 25)) / sum(600 + 10 * i for i in range(1, 13)) - 1
+    expected = (
+        sum(600 + 10 * i for i in range(13, 25)) / sum(600 + 10 * i for i in range(1, 13)) - 1
+    )
     assert last["expense_growth"] == pytest.approx(expected)
     assert last["income_growth"] == pytest.approx(0.0)
 
@@ -65,7 +69,9 @@ def test_year_over_year_compares_the_same_span(tmp_path):
     # 01.01-07.11: 11 incomes (5th of each month), 10 expenses (10th of each month)
     assert yoy["income"].tolist() == [11000.0] * 3
     assert yoy["expense"].tolist() == [6000.0] * 3
-    assert yoy["income_growth"].isna().iloc[0] and yoy["income_growth"].iloc[1] == pytest.approx(0.0)
+    assert yoy["income_growth"].isna().iloc[0] and yoy["income_growth"].iloc[1] == pytest.approx(
+        0.0
+    )
 
 
 def test_year_over_year_skips_years_the_data_starts_inside(tmp_path):
@@ -76,31 +82,41 @@ def test_year_over_year_skips_years_the_data_starts_inside(tmp_path):
 
 def test_seasonality_index_and_partial_month(tmp_path):
     body = _body(start="2023-01", months=12) + _body(start="2024-01", months=3)
-    body += "2023-08-20T10:00:00+00:00,Card,Expense,Food,-600.0,UAH,,,A\n"   # August costs double
+    body += "2023-08-20T10:00:00+00:00,Card,Expense,Food,-600.0,UAH,,,A\n"  # August costs double
     rows = income_expense(_tx(tmp_path, body))
     s = dyn.seasonality(rows, "uah", [2023, 2024], "2023-01-01", "2024-03-14")
     assert s.complete_years == [2023]
     assert s.index.loc[2023, 8] == pytest.approx(1200 / (600 * 13 / 12))
-    assert (2024, 3) in s.partial and pd.isna(s.index.loc[2024, 3])   # partial month: amount only
+    assert (2024, 3) in s.partial and pd.isna(s.index.loc[2024, 3])  # partial month: amount only
     assert s.expense.loc[2024, 3] == 600.0
-    assert pd.isna(s.index.loc[2024, 1])   # too few months in 2024 for an average
+    assert pd.isna(s.index.loc[2024, 1])  # too few months in 2024 for an average
 
 
 def test_biggest_changes_split_up_and_down(tmp_path):
-    body = ("2023-03-01T10:00:00+00:00,Card,Expense,Food,-100.0,UAH,,,A\n"
-            "2023-03-01T10:00:00+00:00,Card,Expense,Taxi,-300.0,UAH,,,A\n"
-            "2024-03-01T10:00:00+00:00,Card,Expense,Food,-400.0,UAH,,,A\n"
-            "2024-03-01T10:00:00+00:00,Card,Expense,Taxi,-100.0,UAH,,,A\n"
-            "2024-03-01T10:00:00+00:00,Card,Expense,Books,-50.0,UAH,,,A\n"
-            "2023-12-01T10:00:00+00:00,Card,Expense,Books,-999.0,UAH,,,A\n")   # after the span, ignored
+    body = (
+        "2023-03-01T10:00:00+00:00,Card,Expense,Food,-100.0,UAH,,,A\n"
+        "2023-03-01T10:00:00+00:00,Card,Expense,Taxi,-300.0,UAH,,,A\n"
+        "2024-03-01T10:00:00+00:00,Card,Expense,Food,-400.0,UAH,,,A\n"
+        "2024-03-01T10:00:00+00:00,Card,Expense,Taxi,-100.0,UAH,,,A\n"
+        "2024-03-01T10:00:00+00:00,Card,Expense,Books,-50.0,UAH,,,A\n"
+        "2023-12-01T10:00:00+00:00,Card,Expense,Books,-999.0,UAH,,,A\n"
+    )  # after the span, ignored
     ch = dyn.biggest_changes(income_expense(_tx(tmp_path, body)), "uah", 2024, "2024-06-30")
     assert ch["category"].tolist() == ["Food", "Books", "Taxi"]
     assert ch["change"].tolist() == [300.0, 50.0, -200.0]
 
 
 def _store(start, end, last, **kw):
-    return {"start": start, "end": end, "categories": [], "wallets": [], "currency": "uah",
-            "exclude_one_offs": False, "last_date": last, **kw}
+    return {
+        "start": start,
+        "end": end,
+        "categories": [],
+        "wallets": [],
+        "currency": "uah",
+        "exclude_one_offs": False,
+        "last_date": last,
+        **kw,
+    }
 
 
 def test_page_renders_and_respects_currency(tmp_path):

@@ -21,7 +21,9 @@ def display_names(dictionary: pd.DataFrame) -> dict[str, str]:
     """label -> name shown on the dashboard (the label itself when the name is empty)."""
     if dictionary.empty:
         return {}
-    names = dictionary["name"].where(dictionary["name"].astype(str).str.strip() != "", dictionary["label"])
+    names = dictionary["name"].where(
+        dictionary["name"].astype(str).str.strip() != "", dictionary["label"]
+    )
     return dict(zip(dictionary["label"], names.astype(str).str.strip()))
 
 
@@ -30,7 +32,9 @@ def drop_hidden(labels: pd.DataFrame, dictionary: pd.DataFrame) -> pd.DataFrame:
     return labels[~labels["label"].isin(hidden)].reset_index(drop=True) if hidden else labels
 
 
-def attach_label_names(tx: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame) -> pd.DataFrame:
+def attach_label_names(
+    tx: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame
+) -> pd.DataFrame:
     """Add ``label_names`` (sorted tuple, empty when the transaction has no label)."""
     names = display_names(dictionary)
     named = labels.assign(name=labels["label"].map(names).fillna(labels["label"]))
@@ -41,7 +45,9 @@ def attach_label_names(tx: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.Da
     return out
 
 
-def apply_merchant_labels(tx: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame) -> pd.DataFrame:
+def apply_merchant_labels(
+    tx: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame
+) -> pd.DataFrame:
     """Transactions with a ``merchant`` label take the label's name as their merchant."""
     shops = dictionary[dictionary["type"] == "merchant"]
     if shops.empty or labels.empty:
@@ -66,4 +72,6 @@ def apply_merchant_labels(tx: pd.DataFrame, labels: pd.DataFrame, dictionary: pd
 def matches(label_names: pd.Series, wanted) -> pd.Series:
     """Rows having at least one of the wanted label names."""
     want = set(wanted)
-    return label_names.apply(lambda names: bool(want.intersection(names)) if isinstance(names, tuple) else False)
+    return label_names.apply(
+        lambda names: bool(want.intersection(names)) if isinstance(names, tuple) else False
+    )
