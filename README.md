@@ -120,6 +120,10 @@ python -m pytest
 
 `tests/test_real_data.py` запускається лише тоді, коли `config.yaml` вказує на справжні експорти.
 
+Усі перевірки CI разом (lint, форматування, чистота репо, тести з покриттям, правила PR для комітів гілки)
+запускає `bash scripts/check.sh` - у PowerShell через Git Bash: `& "C:\Program Files\Git\bin\bash.exe" scripts/check.sh`.
+Claude Code запускає його сам перед завершенням роботи (Stop-хук у `.claude/settings.json`, правила для Claude - у `CLAUDE.md`).
+
 ## Ревʼю PR і обовʼязкові перевірки
 
 Гілку `main` захищає правило репозиторію: зміни потрапляють туди лише через PR, і мердж
