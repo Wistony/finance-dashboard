@@ -29,4 +29,5 @@ jobs:
       - run: python tools/check_repo_clean.py
       - run: pip install -r requirements.txt
       # Synthetic data only: tests/test_real_data.py skips itself without config.yaml.
-      - run: python -m pytest -q
+      # Coverage below [tool.coverage.report] fail_under in pyproject.toml fails the job.
+      - run: python -m pytest -q --cov
