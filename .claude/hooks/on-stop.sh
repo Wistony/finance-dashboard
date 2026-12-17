@@ -13,8 +13,13 @@ state_dir=$(git rev-parse --git-dir 2>/dev/null) || { echo "on-stop: not a git r
 ok_file="$state_dir/claude-checks-ok"
 tries_file="$state_dir/claude-checks-tries"
 
-# Fingerprint of the code: commit + uncommitted diff + untracked files.
-fingerprint=$( { git rev-parse HEAD; git diff HEAD; git status --porcelain; } | git hash-object --stdin)
+# Fingerprint of the code: commit + uncommitted diff + untracked files and their content.
+fingerprint=$( {
+    git rev-parse HEAD
+    git diff HEAD
+    git status --porcelain
+    git ls-files --others --exclude-standard | git hash-object --stdin-paths
+} | git hash-object --stdin)
 if [ -f "$ok_file" ] && [ "$(cat "$ok_file")" = "$fingerprint" ]; then
     exit 0
 fi

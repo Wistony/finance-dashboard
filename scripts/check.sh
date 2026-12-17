@@ -44,15 +44,15 @@ run() {
 run "ruff check" "$PY" -m ruff check .
 run "ruff format" "$PY" -m ruff format --check .
 run "repo clean" "$PY" tools/check_repo_clean.py
-run "pytest" "$PY" -m pytest -q --cov --no-header -p no:cacheprovider
+run "pytest" "$PY" -m pytest -q --cov --cov-report=term:skip-covered --no-header -p no:cacheprovider
 
 # check_pr.py needs commits to check: compare the branch with origin/main.
-# The PR title is not known locally, so the last commit subject stands in for it.
+# The PR title is not known locally: the latest non-merge commit subject stands in for it.
 branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "")
 base=$(git merge-base origin/main HEAD 2>/dev/null || echo "")
 if [ -n "$base" ] && [ "$branch" != "main" ] && [ "$base" != "$(git rev-parse HEAD)" ]; then
     run "check_pr" "$PY" tools/check_pr.py --base "$base" --head HEAD \
-        --title "$(git log -1 --format=%s)" --branch "$branch"
+        --title "$(git log --no-merges -1 --format=%s "$base..HEAD")" --branch "$branch"
 else
     echo "== check_pr: skipped (no commits ahead of origin/main)"
 fi
