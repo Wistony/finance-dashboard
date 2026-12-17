@@ -6,8 +6,8 @@ import shutil
 
 import pandas as pd
 import pytest
-
 from conftest import make_settings
+
 from findash.config import EXAMPLES_DIR
 from findash.dashboard.filters import Filters, label_options, tags_state
 from findash.label_layer import apply_merchant_labels, attach_label_names, drop_hidden

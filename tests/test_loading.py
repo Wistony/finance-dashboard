@@ -1,8 +1,8 @@
 import pandas as pd
+from conftest import HEADER
 
 from findash.loading import clean_transactions, explode_labels, read_spendee
 from findash.quality import QualityReport
-from conftest import HEADER
 
 ROWS = (
     "2024-03-10T12:00:00+00:00,\"Card \",Income,\"Salary \",1000.0,UAH,,,A\n"

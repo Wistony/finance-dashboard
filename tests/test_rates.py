@@ -1,9 +1,9 @@
 import pandas as pd
 import pytest
+from conftest import write_rates
 
 from findash.quality import QualityReport
 from findash.rates import convert, lookup_rates, read_rates
-from conftest import write_rates
 
 
 def _rates(tmp_path, rows):

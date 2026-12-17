@@ -110,8 +110,9 @@ def test_css_class_uses_layout_family():
 
 
 def test_dark_theme_charts():
-    from findash.dashboard.theme import style_figure, use_theme
     import plotly.graph_objects as go
+
+    from findash.dashboard.theme import style_figure, use_theme
     with use_theme("dusk"):
         fig = style_figure(go.Figure())
     assert fig.layout.hoverlabel.bgcolor == "#222a40"
@@ -128,6 +129,7 @@ def test_charts_have_no_background_of_their_own():
 def test_every_page_chart_starts_with_an_empty_placeholder():
     """Before its callback answers a chart is blank (no default plotly axes) and close to its final height."""
     from dash import dcc
+
     from findash.dashboard.pages import PAGES
 
     def graphs(node):

@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import pandas as pd
 
-from findash.autolabel import OVERRIDE_COLUMNS, RULE_COLUMNS, apply_overrides, apply_rules, read_csv_optional
+from findash.autolabel import (
+    OVERRIDE_COLUMNS,
+    RULE_COLUMNS,
+    apply_overrides,
+    apply_rules,
+    read_csv_optional,
+)
 from findash.quality import QualityReport
 
 TX = pd.DataFrame({

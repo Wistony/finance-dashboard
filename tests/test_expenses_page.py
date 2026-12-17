@@ -1,8 +1,8 @@
 """Expenses page on synthetic data: figures, KPI tiles, drill-down table."""
 
 import pandas as pd
-
 from conftest import make_settings
+
 from findash.dashboard.filters import Filters
 from findash.dashboard.pages import expenses
 from findash.dashboard.theme import T

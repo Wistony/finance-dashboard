@@ -2,8 +2,8 @@
 
 import pandas as pd
 import pytest
-
 from conftest import make_settings
+
 from findash.dashboard.filters import Filters
 from findash.dashboard.pages import overview as ov
 from findash.pipeline import build

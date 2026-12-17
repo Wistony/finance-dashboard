@@ -2,8 +2,17 @@
 
 import pandas as pd
 
-from findash.label_metrics import (classify_gaps, coverage, coverage_by, group_categories, groups, labeled_expenses,
-                                   subscription_gaps, subscription_matrix, subscriptions_by_year)
+from findash.label_metrics import (
+    classify_gaps,
+    coverage,
+    coverage_by,
+    group_categories,
+    groups,
+    labeled_expenses,
+    subscription_gaps,
+    subscription_matrix,
+    subscriptions_by_year,
+)
 
 
 def _rows():

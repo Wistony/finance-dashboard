@@ -19,6 +19,7 @@ wallet), a rates file in NBU format, Mono card statements, reference files
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import math
 import random
@@ -406,7 +407,10 @@ class Generator:
         everyday spending does not run far above income, so many months end in plus."""
         r = self.r
         months = list(self.months())
-        key = lambda t: date(t.when.year, t.when.month, 1)
+
+        def key(t):
+            return date(t.when.year, t.when.month, 1)
+
         income = {m: 0.0 for m in months}
         spent = {m: 0.0 for m in months}
         for t in self.tx:
@@ -528,10 +532,8 @@ class Generator:
 
     def write_config(self, out: Path) -> None:
         base = out.resolve()
-        try:
+        with contextlib.suppress(ValueError):
             base = base.relative_to(REPO_ROOT)
-        except ValueError:
-            pass
         base = base.as_posix()
         (out / "config.yaml").write_text(
             "# Демо-дані: усе вигадане, згенеровано tools/make_demo_data.py\n"

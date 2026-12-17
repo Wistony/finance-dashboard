@@ -1,7 +1,7 @@
 import pandas as pd
+from conftest import make_settings
 
 from findash.dashboard.filters import PRESETS, filter_bar
-from conftest import make_settings
 from findash.pipeline import build
 
 

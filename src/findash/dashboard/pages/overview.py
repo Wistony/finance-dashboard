@@ -27,8 +27,8 @@ from ...metrics import (
 from ...savings import Savings, is_year_earlier
 from .. import cache, fmt
 from ..components import delta, framed, graph
-from ..fmt import month_label, month_ticks
 from ..filters import Filters
+from ..fmt import month_label, month_ticks
 from ..theme import T, money_axis, soft_bar, themed
 
 TITLE = "Огляд"

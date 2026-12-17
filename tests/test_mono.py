@@ -5,12 +5,11 @@ from __future__ import annotations
 import dataclasses
 
 import pandas as pd
+from conftest import make_settings
 
 from findash.mono import attach_merchants, read_mono_statements
 from findash.pipeline import build
 from findash.quality import QualityReport
-
-from conftest import make_settings
 
 ST_HEADER = ('"Дата i час операції","Деталі операції",MCC,"Сума в валюті картки (UAH)",'
              '"Сума в валюті операції",Валюта,Курс,"Сума комісій (UAH)","Сума кешбеку (UAH)",'

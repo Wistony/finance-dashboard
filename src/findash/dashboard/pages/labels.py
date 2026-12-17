@@ -13,15 +13,24 @@ Calculations live in ``findash.label_metrics``. Global filters, currency and the
 from __future__ import annotations
 
 import dash_bootstrap_components as dbc
+import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
-import numpy as np
 from dash import Input, Output, html, no_update
 
-from ...label_metrics import (classify_gaps, coverage, coverage_by, group_categories, groups, subscription_gaps,
-                              other_tags, subscription_matrix, subscriptions_by_year)
-from ..components import card, empty_figure, graph, kpi_tile, layout_base
+from ...label_metrics import (
+    classify_gaps,
+    coverage,
+    coverage_by,
+    group_categories,
+    groups,
+    other_tags,
+    subscription_gaps,
+    subscription_matrix,
+    subscriptions_by_year,
+)
 from .. import cache
+from ..components import card, empty_figure, graph, kpi_tile, layout_base
 from ..filters import Filters, _segmented, period_months
 from ..fmt import money, month_label, month_ticks, percent
 from ..theme import T, themed
@@ -156,7 +165,6 @@ def subscriptions_heatmap(matrix: pd.DataFrame, gaps: pd.DataFrame, currency: st
     status = {(g.name, g.month): g for g in gaps.itertuples()}
     pause_mark = PAUSE_MARK if show_values else PAUSE_MARK_SHORT
     partial_hint = " (неповний місяць)"
-    z = [[v if v > 0 else None for v in row] for row in matrix.values]
     text, hover = [], []
     for name, row in zip(names, matrix.values):
         t_row, h_row = [], []

@@ -1,9 +1,9 @@
 import pandas as pd
+from conftest import make_settings
 
 from findash.dashboard.app import create_app
 from findash.dashboard.filters import resolve_period
 from findash.pipeline import build
-from conftest import make_settings
 
 LAST = pd.Timestamp("2026-12-14")
 FIRST = pd.Timestamp("2022-12-01")

@@ -12,7 +12,6 @@ from .filters import _segmented, filter_bar, resolve_period, select_state, selec
 from .pages import PAGES
 from .theme import DEFAULT_THEME, THEME_LABELS, get_theme
 
-
 _SEVERITY_LABELS = {"error": "Помилка", "warning": "Попередження"}
 MAX_DETAILS = 5
 

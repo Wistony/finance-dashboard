@@ -2,8 +2,8 @@
 
 import pandas as pd
 import pytest
-
 from conftest import make_settings
+
 from findash import habits as h
 from findash.dashboard.filters import Filters
 from findash.dashboard.pages import habits as page

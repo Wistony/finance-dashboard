@@ -8,8 +8,8 @@ import dash_bootstrap_components as dbc
 import pandas as pd
 from dash import dcc, html
 
-from . import cache
 from ..metrics import comparable_period, data_covers, full_months
+from . import cache
 
 PRESETS = {
     "month": "Місяць",

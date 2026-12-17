@@ -1,12 +1,12 @@
 """«Про дані»: summary of the whole dataset (synthetic data only)."""
 
 import pandas as pd
+from conftest import make_settings
+from test_dashboard import _find
 
 from findash.dashboard.app import create_app
 from findash.dataset_overview import summarize
 from findash.pipeline import build
-from conftest import make_settings
-from test_dashboard import _find
 
 CARD = ("2024-03-09T12:00:00+00:00,Card,Expense,Food,-30.0,UAH,,,A\n"
         "2024-03-10T12:00:00+00:00,Card,Expense,Taxi,-10.0,UAH,,,A\n"

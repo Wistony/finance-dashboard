@@ -23,13 +23,12 @@ import plotly.graph_objects as go
 from dash import Input, Output, dcc, html
 from dash.exceptions import PreventUpdate
 
-from .. import fmt
-from ..components import delta, framed, graph, kpi_card
-from ..fmt import MONTHS, month_label
-from .. import cache
-from ..filters import Filters
-from ..theme import T, _mix, money_axis, style_figure, themed
 from ... import dynamics as dyn
+from .. import cache, fmt
+from ..components import delta, framed, graph, kpi_card
+from ..filters import Filters
+from ..fmt import MONTHS, month_label
+from ..theme import T, _mix, money_axis, style_figure, themed
 
 TITLE = "Динаміка"
 

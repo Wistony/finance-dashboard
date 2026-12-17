@@ -2,8 +2,8 @@
 
 import pandas as pd
 import pytest
-
 from conftest import make_settings
+
 from findash import dynamics as dyn
 from findash.dashboard.pages import dynamics as page
 from findash.metrics import income_expense

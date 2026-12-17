@@ -29,7 +29,10 @@ def test_demo_data_builds_without_warnings(tmp_path):
 
 def test_same_seed_same_data_and_new_seed_new_trends(tmp_path):
     a, b, c = (_generate(tmp_path / str(n), seed) for n, seed in enumerate((5, 5, 6)))
-    read = lambda out: (out / "spendee" / "mono.csv").read_text(encoding="utf-8")
+
+    def read(out):
+        return (out / "spendee" / "mono.csv").read_text(encoding="utf-8")
+
     assert read(a) == read(b)
     assert read(a) != read(c)
 

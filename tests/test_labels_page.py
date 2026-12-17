@@ -4,13 +4,20 @@ import json
 
 import pandas as pd
 import plotly
-
 from conftest import make_settings
+
 from findash.dashboard.filters import Filters
 from findash.dashboard.pages import labels as page
-from findash.label_metrics import (classify_gaps, coverage, coverage_by, group_categories, groups,
-                                   subscription_gaps,
-                                   subscription_matrix, subscriptions_by_year)
+from findash.label_metrics import (
+    classify_gaps,
+    coverage,
+    coverage_by,
+    group_categories,
+    groups,
+    subscription_gaps,
+    subscription_matrix,
+    subscriptions_by_year,
+)
 from findash.pipeline import build
 
 BODY = ("2024-07-01T09:00:00+00:00,Card,Expense,Travel,-300.0,UAH,,Sea trip,A\n"

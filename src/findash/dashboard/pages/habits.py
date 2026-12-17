@@ -26,8 +26,8 @@ from plotly.subplots import make_subplots
 
 from ... import habits as h
 from ...label_layer import GROUP_TYPES, display_names, matches
-from ..components import GAP, bar_label_font, card, empty_figure, graph, kpi_card, layout_base
 from .. import cache
+from ..components import GAP, bar_label_font, card, empty_figure, graph, kpi_card, layout_base
 from ..filters import Filters
 from ..fmt import money, percent, signed_money
 from ..theme import T, money_axis, themed

@@ -2,11 +2,11 @@ import shutil
 
 import pandas as pd
 import pytest
+from conftest import make_settings
 
 from findash.config import EXAMPLES_DIR
 from findash.metrics import yearly_summary
 from findash.pipeline import build
-from conftest import make_settings
 
 CARD = (
     "2024-03-10T12:00:00+00:00,Card,Income,Salary,1000.0,UAH,,,A\n"

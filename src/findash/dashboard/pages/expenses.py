@@ -14,8 +14,8 @@ from __future__ import annotations
 import dash_bootstrap_components as dbc
 import pandas as pd
 import plotly.graph_objects as go
-from plotly.subplots import make_subplots
 from dash import Input, Output, State, ctx, dcc, html, no_update
+from plotly.subplots import make_subplots
 
 from ...metrics import by_category, category_change, category_month, totals
 from ...metrics import full_months as _full_months

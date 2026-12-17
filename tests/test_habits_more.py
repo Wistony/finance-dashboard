@@ -4,12 +4,12 @@ import dataclasses
 
 import pandas as pd
 import pytest
-
 from conftest import make_settings
+from test_mono import write_statement
+
 from findash import habits as h
 from findash.dashboard.pages import habits as page
 from findash.pipeline import build
-from test_mono import write_statement
 
 RATES = [(f"{d:%d.%m.%Y}", c, 40.0 if c == "USD" else 44.0)
          for d in pd.date_range("2024-03-01", "2024-03-31") for c in ("USD", "EUR")]

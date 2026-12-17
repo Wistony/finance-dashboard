@@ -12,10 +12,16 @@ from dataclasses import dataclass, field
 
 import pandas as pd
 
-from .autolabel import OVERRIDE_COLUMNS, RULE_COLUMNS, apply_overrides, apply_rules, read_csv_optional
+from .autolabel import (
+    OVERRIDE_COLUMNS,
+    RULE_COLUMNS,
+    apply_overrides,
+    apply_rules,
+    read_csv_optional,
+)
 from .config import Settings, load_settings
-from .loading import clean_transactions, explode_labels, read_spendee
 from .label_layer import apply_merchant_labels, attach_label_names, drop_hidden
+from .loading import clean_transactions, explode_labels, read_spendee
 from .merchants import ALIAS_COLUMNS, apply_aliases
 from .mono import attach_merchants, read_mono_statements
 from .quality import QualityReport
