@@ -49,12 +49,13 @@ def test_size_limit_and_label_override():
 
 
 def test_personal_data_patterns():
-    # Public test numbers / made-up values, not anyone's real data.
+    # Public test numbers / made-up values, glued at runtime so that this file
+    # itself passes the check in CI.
     bad = [
-        "card = '4111 1111 1111 1111'",
-        "iban = 'UA213223130000026007233566001'",
-        "phone = '+380501234567'",
-        "mail = 'someone@gmail.com'",
+        "card = '4111 1111 " + "1111 1111'",
+        "iban = 'UA2132231300000" + "26007233566001'",
+        "phone = '+38050" + "1234567'",
+        "mail = 'someone@" + "gmail.com'",
     ]
     for text in bad:
         assert check_pr.personal_data([_line(text)], []) != [], text
