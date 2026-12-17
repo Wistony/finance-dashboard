@@ -18,3 +18,6 @@
 /* Plotly's automargin leaves a few px too little for long category labels
    ("10.12.2026 · Entertainment & Chill"), so their first letters were cut off. */
 #expenses-by-category .main-svg, #expenses-change .main-svg, #expenses-top .main-svg { overflow: visible; }
+
+/* event of the tickets (from the e-mails) under the transaction's note */
+.letter-event { color: var(--text-2); font-size: .8rem; }

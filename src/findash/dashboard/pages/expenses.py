@@ -6,8 +6,8 @@ Blocks, top to bottom:
 - Top 10 single expenses (whole selection, or one category once it is picked in the drill-down).
 - Category x month heat map.
 - Drill-down: monthly expenses of one category and its transactions. Opened by a click on a bar
-  or a heat-map cell, or chosen in the dropdown. A transaction with a Silpo receipt can be unfolded
-  to its products.
+  or a heat-map cell, or chosen in the dropdown. A transaction with a Silpo receipt or a receipt from
+  the e-mails can be unfolded to its products; tickets bought by e-mail show the event.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ import plotly.graph_objects as go
 from dash import Input, Output, State, ctx, dcc, html, no_update
 from plotly.subplots import make_subplots
 
+from ... import gmail as G
 from ... import silpo as S
 from ...metrics import by_category, category_change, category_month, totals
 from ...metrics import full_months as _full_months
@@ -387,11 +388,36 @@ def receipt_details(items: pd.DataFrame) -> html.Details:
     )
 
 
+def letter_details(info: dict) -> list:
+    """What the e-mails say about a transaction: the event of the tickets, the receipt's products."""
+    out = []
+    event = info.get("event")
+    if event is not None:
+        when = f", {event.event_time:%d.%m.%Y}" if pd.notna(event.event_time) else ""
+        place = f", {event.city}" if event.city else ""
+        out.append(html.Div(f"квитки: {event.title}{place}{when}", className="letter-event"))
+    receipt = info.get("receipt")
+    if receipt is not None:
+        seller, items = receipt
+        lines = [
+            html.Li(f"{r.name} · {r.quantity:g} × {money(r.price_uah, 'uah')}")
+            for r in items.itertuples(index=False)
+        ]
+        out.append(
+            html.Details(
+                [html.Summary(f"чек з пошти · {len(lines)} позицій"), html.Ul(lines)],
+                className="silpo-receipt",
+            )
+        )
+    return out
+
+
 def transactions_table(
     rows: pd.DataFrame,
     currency: str,
     sort: str = "date",
     receipts: dict[str, pd.DataFrame] | None = None,
+    letters: dict[str, dict] | None = None,
 ) -> html.Div:
     if rows.empty:
         return html.Div("Немає транзакцій.", className="text-muted small")
@@ -416,6 +442,7 @@ def transactions_table(
                             receipt_details(receipts[r.id])
                             if receipts and r.id in receipts
                             else None,
+                            *(letter_details(letters[r.id]) if letters and r.id in letters else []),
                         ]
                     ),
                     html.Td(
@@ -637,6 +664,7 @@ def layout():
 
 def register(app, data):
     receipts = S.items_by_transaction(data.silpo)
+    letters = G.details_by_transaction(data.gmail)
     tx = data.transactions
 
     @app.callback(
@@ -791,4 +819,4 @@ def register(app, data):
                 "Увесь вибраний період · клік по стовпчику - один місяць", className="text-muted"
             )
             reset = hidden
-        return fig, transactions_table(rows, f.currency, sort, receipts), label, reset
+        return fig, transactions_table(rows, f.currency, sort, receipts, letters), label, reset
