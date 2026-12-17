@@ -67,6 +67,8 @@ def check_demo_only(
         paths["mono_statements_dir"] = settings.mono_statements_dir
     if settings.silpo_dir is not None:
         paths["silpo_dir"] = settings.silpo_dir
+    if settings.gmail_dir is not None:
+        paths["gmail_dir"] = settings.gmail_dir
     outside = [name for name, path in paths.items() if not _inside(path, demo_dir)]
     if outside:
         raise NotDemoDataError("Шляхи поза demo/: " + ", ".join(outside))

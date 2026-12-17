@@ -20,6 +20,7 @@ from .autolabel import (
     read_csv_optional,
 )
 from .config import Settings, load_settings
+from .gmail import Gmail, build_gmail
 from .label_layer import apply_merchant_labels, attach_label_names, drop_hidden
 from .loading import clean_transactions, explode_labels, read_spendee
 from .merchants import ALIAS_COLUMNS, apply_aliases
@@ -43,6 +44,7 @@ class Dataset:
     # cashback_usd); empty without statements
     mono_statements: pd.DataFrame = field(default_factory=pd.DataFrame)
     silpo: Silpo = field(default_factory=Silpo)  # Silpo receipts; empty without them
+    gmail: Gmail = field(default_factory=Gmail)  # receipts, tickets, bookings from e-mails
 
 
 def build(settings: Settings | None = None) -> Dataset:
@@ -103,6 +105,7 @@ def build(settings: Settings | None = None) -> Dataset:
     silpo = build_silpo(
         settings.silpo_dir, ref, statements, tx, rates, settings.silpo_merchant, report
     )
+    gmail = build_gmail(settings.gmail_dir, statements, tx, rates, settings.timezone, report)
 
     report.stats = {
         "Транзакцій": len(tx),
@@ -110,7 +113,7 @@ def build(settings: Settings | None = None) -> Dataset:
         "Гаманців": tx["wallet"].nunique(),
         **report.stats,
     }
-    return Dataset(tx, labels, label_dictionary, wallets, rules, report, statements, silpo)
+    return Dataset(tx, labels, label_dictionary, wallets, rules, report, statements, silpo, gmail)
 
 
 def save_cache(data: Dataset, settings: Settings | None = None) -> None:

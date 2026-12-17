@@ -14,7 +14,8 @@ seasonality and sudden jumps, so nothing follows the owner's real data.
 Output (``--out``, default ``demo/``, ignored by git): Spendee exports (one CSV per
 wallet), a rates file in NBU format, Mono card statements, reference files
 (wallets, labels, one-off expenses, label rules, merchant aliases, product categories),
-Silpo receipts (``demo_silpo.py``) and config.yaml.
+Silpo receipts (``demo_silpo.py``), letters with receipts, tickets and bookings
+(``demo_gmail.py``) and config.yaml.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from demo_gmail import Letters
 from demo_silpo import Receipts, categories_rows
 
 KYIV = ZoneInfo("Europe/Kyiv")
@@ -197,6 +199,7 @@ class Tx:
     raw_date: str | None = (
         None  # broken date text written instead of ``when`` (demo of a data error)
     )
+    mcc: int | None = None  # MCC for the Mono statement; None = by category
 
 
 class Generator:
@@ -693,6 +696,9 @@ class Generator:
                 if t.wallet == CARD and t.type == "Expense" and t.category == "Food & Drink"
             ]
         )
+        self.letters = Letters(self, Tx, CARD, CASH)
+        self.letters.make()
+        self.tx.sort(key=lambda t: t.when)
 
     def balance(self) -> None:
         """Keep spending believable next to income: random trends stay, but over any half-year
@@ -726,7 +732,7 @@ class Generator:
 
     # ---------- writing ----------
     def write(self, out: Path) -> None:
-        for sub in ("spendee", "mono-statements", "reference", "silpo"):
+        for sub in ("spendee", "mono-statements", "reference", "silpo", "gmail"):
             (out / sub).mkdir(parents=True, exist_ok=True)
             for old in (out / sub).glob("*.*"):
                 old.unlink()
@@ -773,6 +779,7 @@ class Generator:
         self.write_rates(out / "nbu_rates_usd_eur.csv")
         self.write_statements(out / "mono-statements")
         self.silpo.write(out / "silpo")
+        self.letters.write(out / "gmail")
         self.write_reference(out / "reference", currency)
         self.write_config(out)
 
@@ -821,7 +828,8 @@ class Generator:
             bank = t.bank_when or t.when - timedelta(minutes=self.r.randint(0, 300))
             balance += t.amount
             if t.type == "Expense":
-                shop, mcc = t.shop or self.r.choice(PEOPLE), MCC.get(t.category, 5999)
+                shop = t.shop or self.r.choice(PEOPLE)
+                mcc = t.mcc or MCC.get(t.category, 5999)
                 cashback = f"{abs(t.amount) * 0.01:.2f}" if self.r.random() < 0.4 else "—"
             elif t.type == "Income":
                 shop, mcc, cashback = t.shop or "Зарахування", 4829, "—"
@@ -918,6 +926,7 @@ class Generator:
             f"mono_statements_dir: {base}/mono-statements\n"
             f"mono_wallet: {CARD}\n"
             f"silpo_dir: {base}/silpo\n"
+            f"gmail_dir: {base}/gmail\n"
             f"cache_dir: {base}/cache\n"
             "timezone: Europe/Kyiv\n",
             encoding="utf-8",
