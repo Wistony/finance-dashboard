@@ -190,11 +190,20 @@ def _share_delta(now: float | None, before: float | None) -> html.Span:
     return _delta(f"{'+' if pp > 0 else ''}{pp} п.п.", pp < 0, pp > 0)
 
 
+def picked_words(f: Filters) -> tuple[str, str]:
+    """What the filter picked, for titles: ("вибрані категорії", "вибраних категорій") and the like for tags."""
+    if f.categories and f.labels:
+        return "вибрані категорії й теги", "вибраних категорій і тегів"
+    if f.labels:
+        return "вибрані теги", "вибраних тегів"
+    return "вибрані категорії", "вибраних категорій"
+
+
 def expense_kpi_cards(c: Comparison, now: Shares, before: Shares | None, currency: str,
-                      monthly_avg: float | None, full_months: int) -> list:
+                      monthly_avg: float | None, full_months: int, what: str = "вибрані категорії") -> list:
     prev = c.previous
     return [
-        _card("Витрати на вибрані категорії", fmt.money(c.current.expense, currency, compact=True),
+        _card(f"Витрати на {what}", fmt.money(c.current.expense, currency, compact=True),
               _money_delta(c.current.expense, prev.expense if prev else None, currency, up_is_good=False),
               "", "overview-kpi-expense"),
         _card("Частка від усіх витрат", fmt.percent(now.of_expenses),
@@ -236,12 +245,13 @@ def monthly_title(table: pd.DataFrame, partial_month: pd.Timestamp | None) -> st
     return f"Витрати перевищили доходи в {negative} з {n} повних місяців"
 
 
-def expense_monthly_title(table: pd.DataFrame, partial_month: pd.Timestamp | None, currency: str) -> str:
+def expense_monthly_title(table: pd.DataFrame, partial_month: pd.Timestamp | None, currency: str,
+                          what: str = "вибрані категорії") -> str:
     full = table if partial_month is None else table[table["month"] != partial_month]
     if full.empty:
-        return "Витрати на вибрані категорії по місяцях"
+        return f"Витрати на {what} по місяцях"
     top = full.loc[full["expense"].idxmax()]
-    return (f"Витрати на вибрані категорії: найбільше в {month_label(top.month)} "
+    return (f"Витрати на {what}: найбільше в {month_label(top.month)} "
             f"({fmt.money(top.expense, currency)})")
 
 
@@ -340,11 +350,11 @@ def share_table(table: pd.DataFrame, all_rows: pd.DataFrame, currency: str) -> p
     return table.assign(share=table["expense"] / total.where(total > 0))
 
 
-def share_title(table: pd.DataFrame, partial_month: pd.Timestamp | None) -> str:
+def share_title(table: pd.DataFrame, partial_month: pd.Timestamp | None, whose: str = "вибраних категорій") -> str:
     full = table if partial_month is None else table[table["month"] != partial_month]
     full = full.dropna(subset=["share"])
     if len(full) < 2:
-        return "Частка вибраних категорій в усіх витратах"
+        return f"Частка {whose} в усіх витратах"
     best = full.loc[full["share"].idxmax()]
     worst = full.loc[full["share"].idxmin()]
     return (f"Частка в усіх витратах: від {fmt.percent(worst.share)} ({month_label(worst.month)}) "
@@ -541,18 +551,20 @@ def render(store: dict | None, tx: pd.DataFrame):
     caption = " · ".join(parts)
     top = top_categories(rows, c.previous_rows, f.currency)
     if expense_only(f, tx):
-        caption += " · вибрано лише категорії витрат, тому доходи, нетто і норма заощаджень не показуються"
+        what, whose = picked_words(f)
+        caption += f" · {what} - лише витрати, тому доходи, нетто і норма заощаджень не показуються"
         now = shares(f, tx, f.start, f.end)
         before = shares(f, tx, c.prev_start, c.prev_end) if c.previous is not None else None
         table = share_table(table, cache.rows(tx, f.start, f.end, None, f.wallets, f.exclude_one_offs), f.currency)
         full = table if partial_month is None else table[table["month"] != partial_month]
         avg = float(full["expense"].mean()) if len(full) else None
-        return (caption, expense_kpi_cards(c, now, before, f.currency, avg, len(full)),
-                expense_monthly_title(table, partial_month, f.currency),
+        return (caption, expense_kpi_cards(c, now, before, f.currency, avg, len(full), what),
+                expense_monthly_title(table, partial_month, f.currency, what),
                 monthly_figure(table, f.currency, partial_month, last_date, expense_mode=True),
                 table_view(table, f.currency, partial_month, expense_mode=True),
-                share_title(table, partial_month), share_figure(table, partial_month),
-                "Вибрані категорії" if len(top) < TOP_N else f"Топ-{TOP_N} з вибраних категорій",
+                share_title(table, partial_month, whose), share_figure(table, partial_month),
+                ("Вибрані категорії" if len(top) < TOP_N else f"Топ-{TOP_N} з вибраних категорій") if not f.labels
+                else ("Категорії" if len(top) < TOP_N else f"Топ-{TOP_N} категорій") + f" {whose}",
                 top_categories_view(top, f.currency, c.previous_rows is not None), "")
     st = savings_table(table)
     return (caption, kpi_cards(c, f.currency), monthly_title(table, partial_month),

@@ -114,7 +114,7 @@ def test_page_renders_and_respects_currency(tmp_path):
 def test_page_with_expense_categories_only(tmp_path):
     tx = _tx(tmp_path, _body(months=35))
     out = page.render(_store("2024-01-01", "2024-12-31", "2024-11-30", categories=["Food"]), tx)
-    assert "лише категорії витрат" in out[0]
+    assert "лише витрати" in out[0]
 
 
 def test_page_with_no_data_in_period(tmp_path):

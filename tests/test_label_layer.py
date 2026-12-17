@@ -129,3 +129,13 @@ def test_other_tags_average_only_from_first_use(tmp_path, basic_rates):
     assert t.loc["Кава", "per_month"] == pytest.approx(50.0)      # 100 over Feb-Mar, not over 3 months
     assert t.loc["Кава", "mean"] == pytest.approx(50.0) and t.loc["Кава", "count"] == 2
     assert other_tags_table(t.reset_index(), "uah") is not None
+
+
+def test_overview_titles_name_tags():
+    from findash.dashboard.pages.overview import picked_words
+
+    base = {"start": "2024-03-01", "end": "2024-03-31", "wallets": [], "currency": "uah", "exclude_one_offs": False}
+    assert picked_words(Filters.from_store({**base, "categories": ["A"]}))[0] == "вибрані категорії"
+    assert picked_words(Filters.from_store({**base, "categories": [], "labels": ["Кава"]}))[0] == "вибрані теги"
+    assert picked_words(Filters.from_store({**base, "categories": ["A"], "labels": ["Кава"]}))[1] == \
+        "вибраних категорій і тегів"

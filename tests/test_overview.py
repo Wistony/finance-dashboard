@@ -221,7 +221,7 @@ def test_render_expense_view_has_no_income_or_net(tmp_path):
     out = ov.render(_store_cats("2024-11-01", "2024-12-31", "2024-12-10", ["Food"]), tx)
     caption, cards, title, fig, _, s_title, s_fig, top_title, _, note = out
     assert note == ""
-    assert "лише категорії витрат" in caption
+    assert "лише витрати" in caption
     assert [c.id for c in cards] == ["overview-kpi-expense", "overview-kpi-share",
                                      "overview-kpi-income-share", "overview-kpi-avg"]
     assert [t.name for t in fig.data] == ["Витрати"]
