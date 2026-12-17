@@ -105,3 +105,27 @@ def test_habits_picker_offers_tags_after_categories(tmp_path, basic_rates):
     assert list(page.narrow(rows, "tag:Кава")["amount"]) == [-90.0]
     assert page.narrow(rows, "Restaurant") is rows            # categories are narrowed by the calculations
     assert page._scope("tag:Кава") == "Тег «Кава»" and page._category("tag:Кава") is None
+
+
+def test_other_tags_average_only_from_first_use(tmp_path, basic_rates):
+    from findash.dashboard import cache
+    from findash.dashboard.pages.labels import other_tags_table
+    from findash.label_metrics import other_tags
+
+    body = ("2024-01-10T10:00:00+00:00,Card,Expense,Transport,-100.0,UAH,,Taxi,A\n"
+            "2024-02-10T10:00:00+00:00,Card,Expense,Restaurant,-60.0,UAH,,Coffee,A\n"
+            "2024-03-10T10:00:00+00:00,Card,Expense,Restaurant,-40.0,UAH,,Coffee,A\n"
+            "2024-03-11T10:00:00+00:00,Card,Expense,Transport,-200.0,UAH,,Taxi,A\n"
+            "2024-03-12T10:00:00+00:00,Card,Expense,Leisure,-500.0,UAH,,Sea trip,A\n")
+    rates = [(f"{d:%d.%m.%Y}", c, 40.0) for d in pd.date_range("2024-01-01", "2024-03-31") for c in ("USD", "EUR")]
+    data = build(make_settings(tmp_path, {"card": body}, rates))
+    f = Filters.from_store({"start": "2024-01-01", "end": "2024-03-31", "categories": [], "wallets": [],
+                            "currency": "uah", "exclude_one_offs": False, "first_date": "2024-01-01",
+                            "last_date": "2024-03-31"})
+    t = other_tags(f.rows(data.transactions), data.labels, data.label_dictionary, "uah",
+                   cache.rows(data.transactions), f.full_months()).set_index("name")
+    assert list(t.index) == ["Таксі", "Кава"]                    # the trip has its own block
+    assert t.loc["Таксі", "per_month"] == pytest.approx(100.0)    # 300 over Jan-Mar
+    assert t.loc["Кава", "per_month"] == pytest.approx(50.0)      # 100 over Feb-Mar, not over 3 months
+    assert t.loc["Кава", "mean"] == pytest.approx(50.0) and t.loc["Кава", "count"] == 2
+    assert other_tags_table(t.reset_index(), "uah") is not None

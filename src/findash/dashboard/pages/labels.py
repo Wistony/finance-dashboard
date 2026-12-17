@@ -5,6 +5,7 @@ Blocks, top to bottom:
 - Label coverage: by month and by category (labels are incomplete - the page says so first).
 - Trips and events: one table each, with an inline bar, days, cost per day and what it consisted of.
 - Subscriptions: service x month matrix (months without a payment are marked) and totals per year.
+- Other tags (coffee, taxi...): total, purchases, average check, average per month, first use.
 
 Calculations live in ``findash.label_metrics``. Global filters, currency and the one-off switch apply.
 """
@@ -17,7 +18,7 @@ import plotly.graph_objects as go
 from dash import Input, Output, html, no_update
 
 from ...label_metrics import (classify_gaps, coverage, coverage_by, group_categories, groups, subscription_gaps,
-                              subscription_matrix, subscriptions_by_year)
+                              other_tags, subscription_matrix, subscriptions_by_year)
 from ..components import card, empty_figure, graph, kpi_tile, layout_base
 from .. import cache
 from ..filters import Filters, _segmented, period_months
@@ -226,6 +227,35 @@ def yearly_table(by_year: pd.DataFrame, currency: str) -> html.Div:
                     className="labels-table-wrap")
 
 
+# ---------- other tags ----------
+
+OTHER_NOTE = ("Теги, які не є поїздками, подіями чи підписками, - окремий шар поруч із категоріями. "
+              "На місяць - сума за повні місяці від першого використання тегу, поділена на їх кількість.")
+
+
+def other_tags_table(table: pd.DataFrame, currency: str) -> html.Div:
+    if table.empty:
+        return html.Div("Немає витрат з іншими тегами за вибраний період.", className="text-muted small")
+    biggest = table["amount"].max()
+    body = [html.Tr([
+        html.Td(r.name, className="labels-name"),
+        html.Td(html.Div(className="labels-bar-track", children=html.Div(
+            className="labels-bar", style={"width": f"{100 * r.amount / biggest:.1f}%"})), className="labels-bar-cell"),
+        html.Td(money(r.amount, currency), className="text-end text-nowrap fw-semibold"),
+        html.Td(str(r.count), className="text-end"),
+        html.Td(money(r.mean, currency), className="text-end text-nowrap"),
+        html.Td("-" if pd.isna(r.per_month) else money(r.per_month, currency), className="text-end text-nowrap",
+                title="" if pd.isna(r.per_month) else f"за {r.months} повн. міс."),
+        html.Td(month_label(r.first_month), className="text-end text-nowrap text-muted"),
+    ]) for r in table.itertuples()]
+    head = html.Thead(html.Tr([html.Th("Тег"), html.Th(""), html.Th("Сума", className="text-end"),
+                               html.Th("Покупок", className="text-end"), html.Th("Середній чек", className="text-end"),
+                               html.Th("На місяць", className="text-end"),
+                               html.Th("Перше використання", className="text-end")]))
+    return html.Div(dbc.Table([head, html.Tbody(body)], size="sm", hover=True, className="labels-table mb-0"),
+                    className="labels-table-wrap")
+
+
 # ---------- KPI tiles ----------
 
 def kpi_tiles(cov, trips: pd.DataFrame, subs: pd.DataFrame, currency: str,
@@ -287,8 +317,11 @@ def layout():
             "labels", "Підписки по місяцях", "наведи на клітинку - сума",
             html.Div([graph("labels-subs-matrix", 180),
                       html.Div(id="labels-subs-note", className="small text-muted")]))),
-        card("labels", "Підписки за рік", "за календарний рік, у межах вибраного періоду",
-             html.Div(id="labels-subs-years")),
+        html.Div(className="mb-3", children=card(
+            "labels", "Підписки за рік", "за календарний рік, у межах вибраного періоду",
+            html.Div(id="labels-subs-years"))),
+        card("labels", "Інші теги", "кава, таксі тощо · за сумою",
+             html.Div([html.Div(id="labels-other"), html.Div(OTHER_NOTE, className="small text-muted mt-1")])),
     ])
 
 
@@ -340,6 +373,16 @@ def register(app, data):
             return groups_table(table, comp, f.currency, dict(zip(full["name"], full["amount"])), sort or "date",
                                 kind)
         return update
+
+    @app.callback(Output("labels-other", "children"), Input("filters", "data"))
+    @cache.memo
+    @themed
+    def update_other(store):
+        if not store:
+            return no_update
+        f = Filters.from_store(store)
+        table = other_tags(f.rows(tx), labels, dictionary, f.currency, _all_time(f), f.full_months())
+        return other_tags_table(table, f.currency)
 
     _groups_callback("labels-trips", "labels-trips-sort", "trip", "поїздок")
     _groups_callback("labels-events", "labels-events-sort", "event", "подій")
