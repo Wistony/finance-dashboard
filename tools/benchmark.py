@@ -99,9 +99,9 @@ def store_for(data, recorder, **choice) -> dict:
     """The filters store as the filter bar fills it (``collect_filters``) for the given choice."""
     collect = next(c for c in recorder.callbacks if c["outputs"][0].component_id == "filters")["func"]
     values = {"preset": "12m", "d_start": None, "d_end": None, "categories": None, "wallets": None,
-              "currency": "uah", "one_offs": "include", "theme": None, **choice}
+              "labels": None, "currency": "uah", "one_offs": "include", "theme": None, **choice}
     return collect(values["preset"], values["d_start"], values["d_end"], values["categories"], values["wallets"],
-                   values["currency"], values["one_offs"], values["theme"])
+                   values["labels"], values["currency"], values["one_offs"], values["theme"])
 
 
 def run_page(recorder, path: str, page, store: dict, hashes: dict | None, step: str) -> float:

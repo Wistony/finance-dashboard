@@ -33,6 +33,7 @@ class Filters:
     exclude_one_offs: bool
     last_date: pd.Timestamp | None = None  # the last date in the data (marks an unfinished period)
     first_date: pd.Timestamp | None = None  # the first date in the data (no averages over empty months)
+    labels: tuple[str, ...] = ()  # label names; empty = no label filter (unlabeled rows count too)
 
     @classmethod
     def from_store(cls, store: dict) -> Filters:
@@ -40,11 +41,13 @@ class Filters:
                    tuple(store.get("categories") or ()), tuple(store.get("wallets") or ()),
                    store.get("currency", "uah"), bool(store.get("exclude_one_offs")),
                    pd.Timestamp(store["last_date"]) if store.get("last_date") else None,
-                   pd.Timestamp(store["first_date"]) if store.get("first_date") else None)
+                   pd.Timestamp(store["first_date"]) if store.get("first_date") else None,
+                   tuple(store.get("labels") or ()))
 
     def rows(self, tx: pd.DataFrame) -> pd.DataFrame:
         """Income and expense rows for the selected period, categories, wallets and one-off switch."""
-        return cache.rows(tx, self.start, self.end, self.categories, self.wallets, self.exclude_one_offs)
+        return cache.rows(tx, self.start, self.end, self.categories, self.wallets, self.exclude_one_offs,
+                          self.labels)
 
     def data_start(self) -> pd.Timestamp:
         """The start of the period, or the first date in the data if the period starts earlier."""
@@ -74,7 +77,7 @@ class Filters:
         start, end = self.previous_period()
         if not data_covers(start, tx["date"].min()):
             return None
-        return cache.rows(tx, start, end, self.categories, self.wallets, self.exclude_one_offs)
+        return cache.rows(tx, start, end, self.categories, self.wallets, self.exclude_one_offs, self.labels)
 
 
 def period_months(f: Filters, last_date: pd.Timestamp | None) -> list[pd.Timestamp]:
@@ -139,9 +142,25 @@ def _segmented(id_: str, options: list[dict], value: str, class_name: str = "") 
                           labelClassName="seg-btn", labelCheckedClassName="active")
 
 
+def label_options(tx: pd.DataFrame) -> list[str]:
+    """Every tag name on income and expense rows, A to Z (case ignored)."""
+    if "label_names" not in tx:
+        return []
+    rows = tx[tx["kind"].isin(["income", "expense"])]
+    return sorted({n for names in rows["label_names"] for n in names}, key=str.casefold)
+
+
+def tags_state(value) -> tuple[dict, str]:
+    """Tags filter: nothing picked means no filter at all (untagged rows count too), so it reads "Усі теги"."""
+    if not value:
+        return {**DROPDOWN_LABELS, "selected_count": "Усі теги"}, "select-none"
+    return {**DROPDOWN_LABELS, "selected_count": "Теги: {num_selected}"}, ""
+
+
 def filter_bar(tx: pd.DataFrame, one_off_names: list[str]) -> html.Div:
     rows = tx[tx["kind"].isin(["income", "expense"])]
     categories = sorted(rows["category"].dropna().unique())
+    tags = label_options(tx)
     wallets = sorted(tx["wallet"].unique())
     one_off_text = (", ".join(one_off_names) if one_off_names
                     else "список порожній, напиши Claude, щоб він додав пункти")
@@ -166,6 +185,10 @@ def filter_bar(tx: pd.DataFrame, one_off_names: list[str]) -> html.Div:
                 id="f-wallets", options=wallets, value=wallets, multi=True, className="select-all",
                 placeholder="Усі гаманці", maxHeight=360,
                 labels=select_labels(wallets, wallets, "Усі гаманці", "Гаманці"))),
+            # Tags are a layer of their own, next to categories: empty = every transaction, tagged or not.
+            html.Div(className="filter-select", children=dcc.Dropdown(
+                id="f-labels", options=tags, value=[], multi=True, placeholder="Усі теги", maxHeight=360,
+                labels=tags_state([])[0])),
             # The list of one-offs is shown right next to the toggle, never hidden.
             html.Div(className="filter-oneoff", children=[
                 html.Span(f"Разові витрати ({len(one_off_names)})", className="filter-oneoff-title"),

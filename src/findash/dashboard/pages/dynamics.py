@@ -441,7 +441,7 @@ def render(store: dict | None, tx: pd.DataFrame):
     first_date = pd.Timestamp(tx["date"].min()).normalize()
     end = min(f.end, last_date)
     # the whole history with the same categories, wallets and one-off switch
-    history = cache.rows(tx, None, None, f.categories, f.wallets, f.exclude_one_offs)
+    history = cache.rows(tx, None, None, f.categories, f.wallets, f.exclude_one_offs, f.labels)
     expense_only = not (history["kind"] == "income").any() and not history.empty
     rows = f.rows(tx)
 
@@ -474,7 +474,7 @@ def render(store: dict | None, tx: pd.DataFrame):
     if trend_start < f.start.replace(day=1):
         parts.append(f"період коротший за {MIN_TREND_MONTHS} міс., тому графіки трендів - з {month_label(trend_start)}")
     if expense_only:
-        parts.append("вибрано лише категорії витрат, тому доходи і норма заощаджень не показуються")
+        parts.append("у вибірці лише витрати, тому доходи і норма заощаджень не показуються")
     caption = " · ".join(parts)
 
     cool, warm = ("синій", "теракотовий") if T.name == "editorial" else ("бірюзовий", "помаранчевий")

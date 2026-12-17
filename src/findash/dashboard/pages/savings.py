@@ -25,7 +25,7 @@ from ..fmt import money, percent, signed_money
 
 TITLE = "Де зекономити"
 
-LEVEL_WORDS = {"category": "Категорія", "label": "Мітка", "subscription": "Підписка"}
+LEVEL_WORDS = {"category": "Категорія", "label": "Тег", "subscription": "Підписка"}
 
 
 def _per_month(value: float, currency: str) -> str:
@@ -76,7 +76,7 @@ def _bars(before: float, now: float, currency: str) -> html.Div:
 
 
 def _growth_card(rec, currency: str) -> html.Div:
-    title = rec.item if rec.level == "category" else f"{rec.item} (мітка, у {rec.category})"
+    title = rec.item if rec.level == "category" else f"{rec.item} (тег, у {rec.category})"
     why = [html.Div(f"Було {_per_month(rec.before.amount, currency)}, стало {_per_month(rec.now.amount, currency)} "
                     f"({percent(rec.growth, signed=True)}).")]
     if rec.count_effect is not None:
@@ -191,7 +191,7 @@ def layout():
 
 
 def compute(data, f: Filters, last_date: pd.Timestamp | None) -> Savings:
-    return cache.savings(data, f.categories, f.wallets, f.currency, f.start, f.end, last_date)
+    return cache.savings(data, f.categories, f.wallets, f.currency, f.start, f.end, last_date, f.labels)
 
 
 def register(app, data):

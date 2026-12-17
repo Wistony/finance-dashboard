@@ -217,3 +217,38 @@ def subscriptions_by_year(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: 
     piv = (lab.assign(value=lab[col].abs(), year=lab["date"].dt.year)
            .pivot_table(index="name", columns="year", values="value", aggfunc="sum").fillna(0.0))
     return piv.loc[piv.sum(axis=1).sort_values(ascending=False).index]
+
+
+# ---------- other tags (not trips, events or subscriptions) ----------
+
+OTHER_EXCLUDED = ("trip", "event", "subscription", "income_source", "cashback", "hidden")
+OTHER_COLUMNS = ["name", "amount", "count", "mean", "per_month", "months", "first_month"]
+
+
+def other_tags(rows: pd.DataFrame, labels: pd.DataFrame, dictionary: pd.DataFrame, currency: str,
+               history: pd.DataFrame, full_months: list[pd.Timestamp]) -> pd.DataFrame:
+    """Expense tags that are not trips, events or subscriptions (e.g. coffee, taxi), largest total first.
+
+    ``history`` - the same selection over all time: it tells when a tag was first used.
+    ``per_month`` - the total of the whole months (``full_months``) from that first month on, divided by
+    their number; empty when there is no such month. A tag used for only a part of the period is not
+    averaged over months when it was not used yet.
+    """
+    lab = labeled_expenses(rows, labels, dictionary)
+    lab = lab[~lab["label_type"].isin(OTHER_EXCLUDED)].assign(name=lambda d: d["name"].fillna(d["label"]))
+    if lab.empty:
+        return pd.DataFrame(columns=OTHER_COLUMNS)
+    lab = lab.drop_duplicates(["id", "name"]).assign(_a=lambda d: d[f"amount_{currency}"].abs())
+    hist = labeled_expenses(history, labels, dictionary)
+    hist = hist.assign(name=hist["name"].fillna(hist["label"]))
+    first = hist.groupby("name")["month"].min()
+    full = pd.DatetimeIndex(full_months)
+    out = []
+    for name, g in lab.groupby("name"):
+        start = first.get(name, g["month"].min())
+        months = full[full >= start]
+        in_full = g.loc[g["month"].isin(months), "_a"].sum()
+        out.append({"name": name, "amount": float(g["_a"].sum()), "count": len(g), "mean": float(g["_a"].mean()),
+                    "per_month": float(in_full / len(months)) if len(months) else None,
+                    "months": len(months), "first_month": start})
+    return pd.DataFrame(out, columns=OTHER_COLUMNS).sort_values("amount", ascending=False, ignore_index=True)

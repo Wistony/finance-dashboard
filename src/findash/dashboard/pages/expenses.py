@@ -249,7 +249,7 @@ def transactions_table(rows: pd.DataFrame, currency: str, sort: str = "date") ->
             html.Td(money(r.abs_amount, currency), className="text-end text-nowrap fw-semibold"),
         ]))
     head = html.Thead(html.Tr([html.Th("Дата"), html.Th("Категорія"), html.Th("Гаманець"), html.Th("Нотатка"),
-                               html.Th("Мітки"), html.Th("Оригінал", className="text-end"),
+                               html.Th("Теги"), html.Th("Оригінал", className="text-end"),
                                html.Th("Сума", className="text-end")]))
     note = (f"Показано {len(shown)} з {len(rows)} транзакцій." if len(rows) > len(shown)
             else f"Транзакцій: {len(rows)}, разом {money(rows['abs_amount'].sum(), currency)}.")
@@ -404,6 +404,8 @@ def register(app, data):
             scope = ["У категоріях, вибраних у фільтрі."]
         else:
             scope = ["Усі категорії."]
+        if f.labels:
+            scope.append(" Лише транзакції з тегами, вибраними у фільтрі.")
         if not f.exclude_one_offs:
             scope.append(" Разові витрати світліші.")
         return top_expenses_bars(top_expenses(rows, f.currency), f.currency), scope

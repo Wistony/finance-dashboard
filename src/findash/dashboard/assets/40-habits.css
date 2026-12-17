@@ -8,6 +8,8 @@
 .habits-picker { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .habits-picker-label { font-size: .85rem; color: var(--text-2); }
 .habits-picker-select { width: 17rem; }
+.habits-picker-group { font-size: .72rem; font-weight: 600; text-transform: uppercase; letter-spacing: .06em;
+                       color: var(--text-2); border-top: 1px solid var(--border); display: block; padding-top: .35rem; }
 .habits-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 768px) { .habits-kpis { grid-template-columns: 1fr; } }
 .habits-delta { font-weight: 600; white-space: nowrap; }
