@@ -36,6 +36,8 @@ DATA_SUFFIXES = {
     ".bundle",
 }
 ALLOWED_DATA_DIRS = ("config/examples",)
+# Tool settings that hold no data (shared Claude Code permissions and hooks).
+ALLOWED_FILES = (".claude/settings.json",)
 
 
 def problems(paths: list[str]) -> list[str]:
@@ -46,7 +48,11 @@ def problems(paths: list[str]) -> list[str]:
             found.append(f"{raw}: папка з особистими або згенерованими даними")
         elif path.name in FORBIDDEN_FILES:
             found.append(f"{raw}: локальні налаштування")
-        elif path.suffix.lower() in DATA_SUFFIXES and not raw.startswith(ALLOWED_DATA_DIRS):
+        elif (
+            path.suffix.lower() in DATA_SUFFIXES
+            and not raw.startswith(ALLOWED_DATA_DIRS)
+            and raw not in ALLOWED_FILES
+        ):
             found.append(f"{raw}: файл даних поза config/examples")
     return found
 
