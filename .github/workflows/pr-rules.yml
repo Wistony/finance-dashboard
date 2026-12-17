@@ -1,0 +1,46 @@
+name: pr-rules
+
+# Repository rules for every pull request (tools/check_pr.py). Re-runs when the
+# title or labels change, so a fix of the title does not need a new commit.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+concurrency:
+  group: pr-rules-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Title, branch name, commit messages, PR size, personal data in added lines.
+      # PRIVATE_TERMS (optional secret): extra words that must never reach the repo.
+      - run: >-
+          python tools/check_pr.py
+          --base "$BASE" --head "$HEAD"
+          --title "$TITLE" --branch "$BRANCH" --labels "$LABELS"
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          TITLE: ${{ github.event.pull_request.title }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          PRIVATE_TERMS: ${{ secrets.PRIVATE_TERMS }}
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Leaked passwords, tokens and keys in the PR's commits.
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
