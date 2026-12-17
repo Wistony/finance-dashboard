@@ -96,15 +96,27 @@ def test_subscription_gap_without_similar_payment_is_pause(tmp_path):
     fig = page.subscriptions_heatmap(matrix, gaps, "uah")
     assert fig.data[0].text[0] == ["40", page.PAUSE_MARK, "40"]
     note = page.gaps_note(gaps)
-    assert "пауза" in note and "серп 2024" in note and "схоже, мітку пропущено" not in note
+    assert "пауза" in note and "схоже, мітку пропущено" not in note
+    assert "серп 2024" not in note  # the note explains the mark only, months are in the matrix
+    assert page.gaps_note(gaps, short=True).startswith("«п» - пауза")
 
 
 def test_subscription_gap_with_unlabeled_similar_payment(tmp_path):
     body = BODY + "2024-08-05T09:00:00+00:00,Card,Expense,Fun,-41.0,UAH,,,A\n"
     d = build(make_settings(tmp_path, {"card": body}, RATES))
     matrix, gaps = _gaps(d, _filters())
-    assert page.subscriptions_heatmap(matrix, gaps, "uah").data[0].text[0] == ["40", page.GAP_MARK, "40"]
-    assert "05.08" in page.gaps_note(gaps) and "41" in page.gaps_note(gaps)
+    fig = page.subscriptions_heatmap(matrix, gaps, "uah")
+    assert fig.data[0].text[0] == ["40", page.GAP_MARK, "40"]
+    assert "05.08" in fig.data[0].hovertext[0][1] and "41" in fig.data[0].hovertext[0][1]
+    assert "05.08" not in page.gaps_note(gaps) and "мітку пропущено" in page.gaps_note(gaps)
+
+
+def test_heat_scale_keeps_cheap_services_visible():
+    color, zmin, zmax = page.heat_scale([[25.0, 0.0, 30.0], [200.0, 6000.0, 210.0]] + [[100.0] * 3] * 10)
+    assert color[0][1] is None                      # no payment stays empty
+    assert zmin < color[0][0] < zmax                # the cheapest still gets a tint above the bottom
+    assert color[1][1] > zmax                       # a rare peak is capped (just the darkest)
+    assert page.heat_scale([[0.0, 0.0]])[0] == [[None, None]]
 
 
 def test_yearly_table_and_coverage_figures(tmp_path):
@@ -115,6 +127,14 @@ def test_yearly_table_and_coverage_figures(tmp_path):
     assert [t.name for t in fig.data] == ["з міткою", "без мітки"]
     months = page.coverage_months_figure(coverage_by(rows, d.labels, "uah", "month"), "uah")
     assert len(months.data[0].x) == 3
+
+
+def test_long_coverage_axis_is_not_crowded():
+    months = pd.date_range("2022-12-01", periods=49, freq="MS")
+    by_month = pd.DataFrame({"month": months, "share": 0.4, "amount": 100.0, "labeled": 40.0,
+                             "labeled_transactions": 2, "transactions": 5})
+    axis = page.coverage_months_figure(by_month, "uah").layout.xaxis
+    assert axis.tickangle == 0 and list(axis.ticktext) == ["2023", "2024", "2025", "2026"]
 
 
 def test_empty_period_gives_messages(tmp_path):

@@ -278,7 +278,7 @@ def kpi_tiles(now: h.CheckStats, before: h.CheckStats | None, dec: h.Decompositi
 # ---------- captions ----------
 
 def count_check_caption(table: pd.DataFrame, freq: str, scope: str) -> str:
-    text = f"{scope}, {FREQ_TEXT[freq]}. Витрати = кількість покупок × середній чек."
+    text = f"{scope}, {FREQ_TEXT[freq]}."
     if not table.empty and table["partial"].any():
         text += " * неповний період (світліший)."
     return text
@@ -288,12 +288,13 @@ def prices_caption(table: pd.DataFrame, freq: str, scope: str) -> str:
     if len(table) < 2:
         return ""
     base = table[table["is_base"]].iloc[0]
-    text = (f"{scope}, {FREQ_TEXT[freq]}. Медіанний чек як індекс: {h.bucket_label(base['period'])} = 100. "
-            "Якщо в гривнях ріст більший, ніж у доларах, різниця - це здешевлення гривні, а не ціни. "
-            "Перемикач UAH/USD тут не діє: показано обидві валюти.")
+    text = (f"{scope}, {FREQ_TEXT[freq]}. Медіанний чек (типова покупка) як індекс: "
+            f"{h.bucket_label(base['period'])} = 100. Він залежить не лише від цін, а й від того, що і якими "
+            "порціями купуєш: більші разові покупки теж піднімають чек. Якщо гривнева лінія вища за доларову, "
+            "різниця - це вплив курсу, а не цін. Перемикач UAH/USD тут не діє.")
     if table["partial"].any():
         text += " * неповний період."
-    text += " Період, у якому даних менше ніж на половину, не показано."
+    text += " Періоди, де даних менше половини, не показано."
     if (table["count"] < 10).any():
         text += " У періодах з малою кількістю покупок (до 10) медіана ненадійна."
     return text
@@ -323,12 +324,12 @@ def layout():
         html.Div(className="habits-row", children=[
             card("habits", "Середній чек за категоріями", "клік по категорії - аналіз нижче",
                  graph("habits-check-by-category", 410)),
-            card("habits", "Кількість × чек", "", html.Div([
+            card("habits", "Частота покупок і середній чек", "", html.Div([
                 html.Div(id="habits-count-check-caption", className="small text-muted mb-1"),
                 graph("habits-count-check", 380)])),
         ]),
         html.Div(className="habits-row", children=[
-            card("habits", "Подорожчання: гривня проти долара", "", html.Div([
+            card("habits", "Медіанний чек: гривня vs долар", "", html.Div([
                 html.Div(id="habits-prices-caption", className="small text-muted mb-1"),
                 graph("habits-prices", 300)])),
             card("habits", "Дні тижня", "", html.Div([
