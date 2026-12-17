@@ -372,10 +372,9 @@ def share_figure(table: pd.DataFrame, partial_month: pd.Timestamp | None) -> go.
     fig.update_layout(hovermode="x unified", showlegend=False)
     fig.update_yaxes(tickformat=".0%", rangemode="tozero")
     fig.update_xaxes(tickangle=0, nticks=7)
-    if len(x) < 6:
-        pad = (6 - len(x)) / 2
-        fig.update_xaxes(range=[-0.5 - pad, len(x) - 0.5 + pad])
-    return framed(fig, 300)
+    # Categories fill the whole width at any period length; the height follows the card (CSS).
+    fig.update_xaxes(range=[-0.5, len(x) - 0.5])
+    return framed(fig, None)
 
 
 # ---------------------------------------------------------------- savings rate
@@ -436,7 +435,7 @@ def savings_figure(st: pd.DataFrame, partial_month: pd.Timestamp | None) -> go.F
                            font={"color": COLORS["text"]})
         fig.update_xaxes(visible=False)
         fig.update_yaxes(visible=False)
-        return framed(fig, 300)
+        return framed(fig, None)
     x = [month_label(m) for m in st["month"]]
     partial = [partial_month is not None and m == partial_month for m in st["month"]]
     has_avg = bool(st["avg3"].notna().any())
@@ -467,10 +466,9 @@ def savings_figure(st: pd.DataFrame, partial_month: pd.Timestamp | None) -> go.F
     fig.update_layout(hovermode="x unified")
     fig.update_yaxes(tickformat=".0%", zeroline=True)
     fig.update_xaxes(tickangle=0, nticks=7)
-    if len(x) < 6:
-        pad = (6 - len(x)) / 2
-        fig.update_xaxes(range=[-0.5 - pad, len(x) - 0.5 + pad])
-    return framed(fig, 300)
+    # Categories fill the whole width at any period length; the height follows the card (CSS).
+    fig.update_xaxes(range=[-0.5, len(x) - 0.5])
+    return framed(fig, None)
 
 
 # ---------------------------------------------------------------- top categories
@@ -603,9 +601,9 @@ def layout():
             ]),
         ]),
         html.Div(className="overview-row", children=[
-            html.Div(className="overview-panel", children=[
+            html.Div(className="overview-panel overview-panel-fill", children=[
                 html.H6(id="overview-savings-title", className="overview-chart-title"),
-                graph("overview-savings", 300),
+                html.Div(graph("overview-savings", 300), className="overview-fill"),
                 html.Div(id="overview-savings-note", className="overview-caption"),
             ]),
             html.Div(className="overview-panel", children=[

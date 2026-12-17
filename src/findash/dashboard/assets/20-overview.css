@@ -33,3 +33,9 @@
 .overview-economy-link { white-space: nowrap; font-weight: 600; color: var(--text); text-decoration: none; }
 .overview-economy-link:hover { text-decoration: underline; }
 .theme-clean .overview-economy { background: var(--surface); border-radius: var(--radius); box-shadow: var(--card-shadow); }
+
+/* Chart panel that stretches to its row neighbour: the chart takes all the free height. */
+.overview-panel-fill { display: flex; flex-direction: column; }
+.overview-fill { flex: 1 1 auto; min-height: 300px; display: flex; }
+.overview-fill > .dash-graph { flex: 1 1 auto; height: auto; min-height: 300px; }
+.overview-fill .js-plotly-plot, .overview-fill .plot-container { height: 100% !important; }

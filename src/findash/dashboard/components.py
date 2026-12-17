@@ -64,7 +64,7 @@ def delta(text: str, good: bool | None, up: bool | None, base_class: str, state_
     return html.Span(arrow + text, className=f"{base_class} {state_class}-{state}")
 
 
-def framed(fig: go.Figure, height: int) -> go.Figure:
+def framed(fig: go.Figure, height: int | None) -> go.Figure:
     """The shared chart look (``style_figure``) with room for a title line above the plot."""
     return style_figure(fig, height=height, margin={"l": 10, "r": 10, "t": 30, "b": 10})
 
