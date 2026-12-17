@@ -1,0 +1,24 @@
+/* Trips page ("trips-" ids and classes only). KPI values reuse the shared .kpi-card / .kpi-value. */
+.trips-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem; }
+@media (max-width: 992px) { .trips-row { grid-template-columns: 1fr; } }
+.trips-card { height: 100%; }
+.trips-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+                   margin-bottom: .5rem; flex-wrap: wrap; }
+.trips-card-head h6 { font-size: 1.2rem; font-weight: 700; font-family: var(--heading-font); }
+.trips-table-wrap { overflow-x: auto; }
+.trips-table { font-size: .85rem; font-variant-numeric: tabular-nums; }
+.trips-table th { font-weight: 600; color: var(--text-2); font-size: .8rem; background: none; white-space: nowrap; }
+.trips-table td, .trips-table th { background: none; vertical-align: top; }
+
+
+/* editorial: rules instead of boxes */
+.theme-editorial .trips-card { border-top: 2px solid var(--text); padding: .9rem 0 .5rem; }
+.theme-editorial #trips-kpis .row { border-top: 2px solid var(--text); border-bottom: 1px solid var(--border);
+                                    margin-left: 0; margin-right: 0; gap: 0; }
+.theme-editorial #trips-kpis .row > * { padding: 0; }
+.theme-editorial #trips-kpis .row > :first-child .kpi-card { border-left: 0; padding-left: 0; }
+
+/* clean: white cards */
+.theme-clean .trips-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--card-shadow);
+                           padding: 1.1rem 1.35rem .7rem; }
+.trips-row-wide { grid-template-columns: 1fr; }
