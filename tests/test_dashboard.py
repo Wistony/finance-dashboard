@@ -106,8 +106,14 @@ def test_quality_issues_open_in_a_window(tmp_path, basic_rates):
         "2024-03-11T12:00:00+00:00,Card,Expense,Food,-5.0,UAH,,,A\n"
     )
     app = create_app(build(make_settings(tmp_path, {"card": body}, basic_rates)))
-    badge = _find(app.layout, "quality-open")
-    assert badge is not None and "неточностей у\u00a0даних" in badge.children[1].children
+    # The sidebar button «Про дані» says how many issues there are; the list opens from its window.
+    button = _find(app.layout, "data-open")
+    assert (
+        "Про дані" in str(button)
+        and "неточност" in str(button)
+        and "quality-warning" in button.className
+    )
+    assert _find(_find(app.layout, "data-window"), "data-quality-open") is not None
     window = _find(app.layout, "quality-window")
     assert "d-none" in window.className
     assert _find(window, "quality-close") is not None
@@ -119,7 +125,11 @@ def test_no_quality_window_without_issues(tmp_path, basic_rates):
     data = build(make_settings(tmp_path, {"card": body}, basic_rates))
     data.report.issues = [i for i in data.report.issues if i.severity == "info"]
     app = create_app(data)
-    assert _find(app.layout, "quality-open") is None and _find(app.layout, "quality-window") is None
+    assert (
+        _find(app.layout, "quality-window") is None
+        and _find(app.layout, "data-quality-open") is None
+    )
+    assert "Дані без неточностей" in str(_find(app.layout, "data-open"))
 
 
 def test_zero_one_off_months_draw_no_bar():

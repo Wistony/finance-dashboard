@@ -233,14 +233,6 @@ def filter_bar(tx: pd.DataFrame, one_off_names: list[str]) -> html.Div:
                         "uah",
                         "seg-currency",
                     ),
-                    # The whole dataset at a glance (wallets, dates, Mono statements); the window lives in app.py.
-                    html.Button(
-                        "Про дані",
-                        id="data-open",
-                        type="button",
-                        className="data-open",
-                        title="Скільки записів, з якої дати, які гаманці й теги",
-                    ),
                 ],
             ),
             html.Div(
