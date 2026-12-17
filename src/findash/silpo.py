@@ -454,9 +454,11 @@ def coverage(s: Silpo) -> pd.DataFrame:
     return out.reset_index()[cols]
 
 
-def receipt_items(s: Silpo, tx_id: str) -> pd.DataFrame:
-    """Products of the receipt linked to a Spendee transaction (empty if none)."""
+def items_by_transaction(s: Silpo) -> dict[str, pd.DataFrame]:
+    """Products of each receipt, keyed by the Spendee transaction the receipt is linked to."""
     if s.empty:
-        return pd.DataFrame()
-    ids = s.receipts.loc[s.receipts["tx_id"] == tx_id, "receipt_id"]
-    return s.items[s.items["receipt_id"].isin(ids)]
+        return {}
+    linked = s.receipts.dropna(subset=["tx_id"])
+    tx_of = dict(zip(linked["receipt_id"], linked["tx_id"]))
+    items = s.items[s.items["receipt_id"].isin(tx_of)]
+    return {tx_of[rid]: part for rid, part in items.groupby("receipt_id", sort=False)}
