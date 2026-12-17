@@ -110,6 +110,7 @@ def _check_script():
 def test_repo_check_flags_data_files():
     check = _check_script()
     assert check.problems(["src/findash/app.py", "config/examples/labels.csv", "README.md"]) == []
+    assert check.problems([".claude/settings.json"]) == []
     flagged = check.problems(
         [
             "data/spendee/mono.csv",
@@ -118,6 +119,7 @@ def test_repo_check_flags_data_files():
             "notes/export.csv",
             "wedding.pdf",
             "src/x/.env",
+            ".claude/settings.local.json",
         ]
     )
-    assert len(flagged) == 6
+    assert len(flagged) == 7

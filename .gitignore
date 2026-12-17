@@ -229,3 +229,6 @@ config.yaml
 
 # demo data from tools/make_demo_data.py
 demo/
+
+# Claude Code: personal settings stay local
+.claude/settings.local.json

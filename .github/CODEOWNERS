@@ -1,0 +1,9 @@
+# Checks and guardrails: changes here are reviewed by the owner.
+# Merges are not blocked by this file: the "main" ruleset keeps
+# require_code_owner_review off (PRs are authored as the owner, who
+# cannot approve their own PR).
+/tests/      @Wistony
+/tools/      @Wistony
+/scripts/    @Wistony
+/.github/    @Wistony
+/.claude/    @Wistony
