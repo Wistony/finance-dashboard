@@ -70,11 +70,25 @@ body { margin: 0; }
 .quality-tag-error { --warn: var(--bad); }
 .quality-details { margin: 0; padding-left: 1rem; color: var(--text-2); font-size: .8rem; }
 .quality-more { list-style: none; margin-left: -1rem; font-style: italic; }
-/* «Про дані»: button in the filter bar + window that reuses the quality-window frame */
-.data-open { border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: .85rem;
-  font-weight: 600; padding: .35rem .8rem; line-height: 1.2; white-space: nowrap; }
-.data-open:hover { background: var(--surface-2); }
-.data-open:focus-visible, .data-link:focus-visible { outline: 2px solid var(--expense); outline-offset: 1px; }
+/* «Про дані»: sidebar button (in place of the old quality badge) + window on the quality-window frame */
+.data-badge-text { display: flex; flex-direction: column; gap: .15rem; min-width: 0; }
+.data-badge-title { font-size: .85rem; font-weight: 700; }
+.data-badge-status { display: flex; align-items: center; gap: .4rem; font-weight: 500; color: var(--text-2); }
+.quality-badge.quality-ok { --warn: var(--border); background: var(--surface); border-color: var(--border); }
+.quality-badge.quality-ok:hover { background: var(--surface-2); }
+.data-alert { display: flex; align-items: center; gap: .9rem; flex-wrap: wrap; margin-bottom: 1rem;
+  padding: .85rem 1rem; background: color-mix(in srgb, var(--warn) 14%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--warn) 55%, var(--surface)); border-left-width: 4px; border-left-color: var(--warn); }
+.data-alert.quality-error { --warn: var(--bad); }
+.data-alert.quality-ok { --warn: var(--good); gap: .5rem; font-size: .85rem; }
+.data-alert-icon { font-size: 1.5rem; line-height: 1; color: var(--warn); }
+.data-alert-text { flex: 1 1 16rem; }
+.data-alert-title { font-size: 1.05rem; font-weight: 700; }
+.data-alert-note { font-size: .82rem; color: var(--text-2); margin-top: .15rem; }
+.data-alert-button { border: 0; background: var(--warn); color: #fff; font-weight: 600; font-size: .85rem;
+  padding: .5rem .9rem; cursor: pointer; white-space: nowrap; }
+.data-alert-button:hover { filter: brightness(1.08); }
+.data-alert-button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .data-dialog { width: min(56rem, 100%); }
 .data-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: .75rem; margin-bottom: 1rem; }
 .data-stat { padding: .6rem .75rem; background: var(--surface-2); }
@@ -86,8 +100,6 @@ body { margin: 0; }
 .data-table { margin-bottom: .25rem; }
 .data-table .num { text-align: right; font-variant-numeric: tabular-nums; padding-right: 1.5rem; }
 .data-line-label { width: 40%; font-weight: 600; }
-.data-quality { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; font-size: .85rem; }
-.data-link { border: 0; background: none; padding: 0; color: var(--text); font-weight: 600; text-decoration: underline; }
 .sidebar-label { text-transform: uppercase; letter-spacing: .08em; font-size: .66rem; font-weight: 600; margin-bottom: .35rem; }
 .seg-theme { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }  /* three styles in one row */
 .seg-theme .seg-btn { padding: .25rem .2rem; font-size: .75rem; text-align: center; }
@@ -163,7 +175,6 @@ body { margin: 0; }
 .theme-editorial .quality-badge { border-width: 0 0 0 3px; border-color: var(--warn); }
 .theme-editorial .quality-dialog { border-top: 3px solid var(--text); }
 .theme-editorial .quality-title { font-family: var(--heading-font); }
-.theme-editorial .data-open { border-color: var(--text); }
 .theme-editorial .data-stat { background: none; border-left: 3px solid var(--text); }
 .theme-editorial .data-stat-value { font-family: var(--heading-font); }
 .theme-editorial .seg { border: 1px solid var(--border); background: var(--surface); }
@@ -196,7 +207,7 @@ body { margin: 0; }
 .theme-clean .quality-badge { border-radius: 8px; }
 .theme-clean .quality-dialog { border-radius: calc(var(--radius) * 1.5); }
 .theme-clean .quality-tag { border-radius: 4px; }
-.theme-clean .data-open { border-radius: 8px; }
+.theme-clean .data-alert, .theme-clean .data-alert-button { border-radius: 8px; }
 .theme-clean .data-stat { border-radius: var(--radius); }
 .theme-clean .seg-btn.active { background: var(--surface); color: var(--text); font-weight: 600;
                                box-shadow: 0 1px 2px rgba(16,24,40,.1), 0 0 0 1px var(--border); }

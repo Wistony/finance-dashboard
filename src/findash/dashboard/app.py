@@ -31,23 +31,32 @@ def _quality_issues(data: Dataset) -> list:
     return errors + warnings
 
 
-def _quality_badge(data: Dataset) -> html.Div | html.Button:
-    """One line in the sidebar; the full list opens in a window, so the sidebar stays short."""
+def _data_button(data: Dataset) -> html.Button:
+    """«Про дані» in the sidebar; the second line says at once whether the data has issues."""
     issues = _quality_issues(data)
-    if not issues:
-        return html.Div(
-            [html.Span(className="dot-ok"), "Дані без неточностей"], className="sidebar-status"
-        )
-    level = "error" if any(i.severity == "error" for i in issues) else "warning"
-    n = len(issues)
-    return html.Button(
-        id="quality-open",
-        type="button",
-        className=f"quality-badge quality-{level}",
-        title="Показати неточності в даних",
-        children=[
+    if issues:
+        level = "error" if any(i.severity == "error" for i in issues) else "warning"
+        n = len(issues)
+        status = [
             html.Span("⚠", className="quality-icon", **{"aria-hidden": "true"}),
-            html.Span(f"{n} {_plural(n, 'неточність', 'неточності', 'неточностей')} у\u00a0даних"),
+            f"{n} {_plural(n, 'неточність', 'неточності', 'неточностей')} у\u00a0даних",
+        ]
+    else:
+        level = "ok"
+        status = [html.Span(className="dot-ok"), "Дані без неточностей"]
+    return html.Button(
+        id="data-open",
+        type="button",
+        className=f"quality-badge data-badge quality-{level}",
+        title="Скільки записів, з якої дати, які гаманці й теги, і що не так з даними",
+        children=[
+            html.Span(
+                className="data-badge-text",
+                children=[
+                    html.Span("Про дані", className="data-badge-title"),
+                    html.Span(status, className="data-badge-status"),
+                ],
+            ),
             html.Span("→", className="quality-arrow"),
         ],
     )
@@ -229,25 +238,41 @@ def _data_window(o: DatasetOverview) -> html.Div:
     errors, warnings = o.issues.get("error", 0), o.issues.get("warning", 0)
     if errors or warnings:
         n = errors + warnings
+        level = "error" if errors else "warning"
         quality = html.Div(
-            className="data-quality",
+            className=f"data-alert quality-{level}",
             children=[
-                html.Span(
-                    f"Знайдено {n} {_plural(n, 'неточність', 'неточності', 'неточностей')} "
-                    f"(помилок: {errors}, попереджень: {warnings})."
+                html.Span("⚠", className="data-alert-icon", **{"aria-hidden": "true"}),
+                html.Div(
+                    className="data-alert-text",
+                    children=[
+                        html.Div(
+                            f"{n} {_plural(n, 'неточність', 'неточності', 'неточностей')} у даних",
+                            className="data-alert-title",
+                        ),
+                        html.Div(
+                            f"Помилок: {errors}, попереджень: {warnings}. "
+                            + (
+                                "Поки помилки не виправлено, частина цифр може бути неправильною."
+                                if errors
+                                else "Цифри пораховано, але з припущеннями."
+                            ),
+                            className="data-alert-note",
+                        ),
+                    ],
                 ),
                 html.Button(
-                    "Показати неточності →",
+                    "Переглянути неточності →",
                     id="data-quality-open",
                     type="button",
-                    className="data-link",
+                    className="data-alert-button",
                 ),
             ],
         )
     else:
         quality = html.Div(
             [html.Span(className="dot-ok"), "Неточностей у даних не знайдено."],
-            className="data-quality",
+            className="data-alert quality-ok",
         )
     return html.Div(
         id="data-window",
@@ -274,6 +299,7 @@ def _data_window(o: DatasetOverview) -> html.Div:
                     html.Div(
                         className="quality-scroll",
                         children=[
+                            quality,
                             html.Div(stats, className="data-stats"),
                             html.H4("Гаманці", className="data-heading"),
                             html.Table(
@@ -295,8 +321,6 @@ def _data_window(o: DatasetOverview) -> html.Div:
                             ),
                             html.H4("Що і як враховано", className="data-heading"),
                             html.Table(html.Tbody(lines), className="quality-table data-table"),
-                            html.H4("Якість даних", className="data-heading"),
-                            quality,
                         ],
                     ),
                 ],
@@ -347,7 +371,7 @@ def create_app(data: Dataset) -> Dash:
                     html.Div("Стиль", className="sidebar-label"),
                     _theme_switch(),
                     html.Div(f"Дані: {first:%d.%m.%Y} - {last:%d.%m.%Y}", className="mt-3"),
-                    _quality_badge(data),
+                    _data_button(data),
                 ],
             ),
         ],
@@ -485,14 +509,13 @@ def create_app(data: Dataset) -> Dash:
         # The data window links to the list of issues, so all about the data is one click away.
         @app.callback(
             Output("quality-window", "className"),
-            Input("quality-open", "n_clicks"),
             Input("data-quality-open", "n_clicks"),
             Input("quality-close", "n_clicks"),
             Input("quality-backdrop", "n_clicks"),
             prevent_initial_call=True,
         )
         def toggle_quality(*_):
-            hidden = "" if ctx.triggered_id in ("quality-open", "data-quality-open") else " d-none"
+            hidden = "" if ctx.triggered_id == "data-quality-open" else " d-none"
             return "quality-window" + hidden
 
     for page in PAGES.values():
