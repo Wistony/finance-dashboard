@@ -76,7 +76,7 @@ def test_missing_folder_gives_empty(tmp_path):
     assert s.empty
     assert S.select(s, pd.Timestamp("2026-01-01"), pd.Timestamp("2026-12-31")).empty
     assert S.coverage(s).empty
-    assert S.receipt_items(s, "t1").empty
+    assert S.items_by_transaction(s) == {}
 
 
 def test_missing_columns_or_items_are_errors(tmp_path):
@@ -153,7 +153,8 @@ def test_products_sizes_stores_coverage(tmp_path):
     cov = S.coverage(s).set_index("month")
     assert cov.loc["2026-01-01", "payments"] == 2 and cov.loc["2026-01-01", "with_receipt"] == 1
     assert cov.loc["2026-02-01", "amount_with_receipt_uah"] == pytest.approx(190)
-    assert len(S.receipt_items(s, "t1")) == 2
+    by_tx = S.items_by_transaction(s)
+    assert set(by_tx) == {"t1", "t2"} and len(by_tx["t1"]) == 2
 
 
 def test_select_cuts_by_date(tmp_path):

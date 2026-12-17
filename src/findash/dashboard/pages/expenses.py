@@ -6,7 +6,8 @@ Blocks, top to bottom:
 - Top 10 single expenses (whole selection, or one category once it is picked in the drill-down).
 - Category x month heat map.
 - Drill-down: monthly expenses of one category and its transactions. Opened by a click on a bar
-  or a heat-map cell, or chosen in the dropdown.
+  or a heat-map cell, or chosen in the dropdown. A transaction with a Silpo receipt can be unfolded
+  to its products.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ import plotly.graph_objects as go
 from dash import Input, Output, State, ctx, dcc, html, no_update
 from plotly.subplots import make_subplots
 
+from ... import silpo as S
 from ...metrics import by_category, category_change, category_month, totals
 from ...metrics import full_months as _full_months
 from .. import cache
@@ -373,7 +375,24 @@ def original_amount(value: float, code: str) -> str:
     return f"{value:,.0f}".replace(",", "\u00a0") + f"\u00a0{code}"
 
 
-def transactions_table(rows: pd.DataFrame, currency: str, sort: str = "date") -> html.Div:
+def receipt_details(items: pd.DataFrame) -> html.Details:
+    """A folded list of a Silpo receipt's products under the transaction's note."""
+    lines = [
+        html.Li(f"{r.name} · {str(r.quantity).removesuffix('.0')} × {money(r.price_uah, 'uah')}")
+        for r in items.itertuples(index=False)
+    ]
+    return html.Details(
+        [html.Summary(f"чек Сільпо · {len(lines)} позицій"), html.Ul(lines)],
+        className="silpo-receipt",
+    )
+
+
+def transactions_table(
+    rows: pd.DataFrame,
+    currency: str,
+    sort: str = "date",
+    receipts: dict[str, pd.DataFrame] | None = None,
+) -> html.Div:
     if rows.empty:
         return html.Div("Немає транзакцій.", className="text-muted small")
     col = f"amount_{currency}"
@@ -391,7 +410,14 @@ def transactions_table(rows: pd.DataFrame, currency: str, sort: str = "date") ->
                     html.Td(f"{r.date:%d.%m.%Y}", className="text-nowrap"),
                     html.Td(r.category),
                     html.Td(r.wallet),
-                    html.Td(r.note if isinstance(r.note, str) else ""),
+                    html.Td(
+                        [
+                            r.note if isinstance(r.note, str) else "",
+                            receipt_details(receipts[r.id])
+                            if receipts and r.id in receipts
+                            else None,
+                        ]
+                    ),
                     html.Td(
                         r.labels_raw if isinstance(r.labels_raw, str) else "",
                         className="text-muted",
@@ -610,6 +636,7 @@ def layout():
 
 
 def register(app, data):
+    receipts = S.items_by_transaction(data.silpo)
     tx = data.transactions
 
     @app.callback(
@@ -764,4 +791,4 @@ def register(app, data):
                 "Увесь вибраний період · клік по стовпчику - один місяць", className="text-muted"
             )
             reset = hidden
-        return fig, transactions_table(rows, f.currency, sort), label, reset
+        return fig, transactions_table(rows, f.currency, sort, receipts), label, reset

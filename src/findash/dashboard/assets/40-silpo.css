@@ -1,0 +1,28 @@
+/* Silpo page ("silpo-" ids and classes only). KPI values reuse the shared .kpi-card / .kpi-value. */
+.silpo-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem; }
+@media (max-width: 992px) { .silpo-row { grid-template-columns: 1fr; } }
+.silpo-card { height: 100%; }
+.silpo-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem;
+                   margin-bottom: .5rem; flex-wrap: wrap; }
+.silpo-card-head h6 { font-size: 1.2rem; font-weight: 700; font-family: var(--heading-font); }
+.silpo-table-wrap { overflow-x: auto; }
+.silpo-table { font-size: .85rem; font-variant-numeric: tabular-nums; }
+.silpo-table th { font-weight: 600; color: var(--text-2); font-size: .8rem; background: none; white-space: nowrap; }
+.silpo-table td, .silpo-table th { background: none; vertical-align: top; }
+.silpo-up { color: var(--bad); font-weight: 600; }
+.silpo-down { color: var(--good); font-weight: 600; }
+
+/* receipt contents in the Expenses drill-down table */
+.silpo-receipt summary { cursor: pointer; color: var(--text-2); font-size: .8rem; }
+.silpo-receipt ul { margin: .25rem 0 0; padding-left: 1rem; font-size: .8rem; color: var(--text-2); }
+
+/* editorial: rules instead of boxes */
+.theme-editorial .silpo-card { border-top: 2px solid var(--text); padding: .9rem 0 .5rem; }
+.theme-editorial #silpo-kpis .row { border-top: 2px solid var(--text); border-bottom: 1px solid var(--border);
+                                    margin-left: 0; margin-right: 0; gap: 0; }
+.theme-editorial #silpo-kpis .row > * { padding: 0; }
+.theme-editorial #silpo-kpis .row > :first-child .kpi-card { border-left: 0; padding-left: 0; }
+
+/* clean: white cards */
+.theme-clean .silpo-card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--card-shadow);
+                           padding: 1.1rem 1.35rem .7rem; }
