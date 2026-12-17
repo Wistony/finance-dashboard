@@ -10,6 +10,7 @@ for tests and one-off runs:
 - ``FINDASH_REFERENCE_DIR``
 - ``FINDASH_MONO_STATEMENTS_DIR``
 - ``FINDASH_SILPO_DIR``
+- ``FINDASH_GMAIL_DIR``
 
 ``FINDASH_CONFIG`` points to another settings file instead of ``config.yaml``
 (for example ``demo/config.yaml`` with invented demo data).
@@ -39,6 +40,7 @@ _DEFAULTS = {
     "mono_wallet": "Mono",
     "silpo_dir": "data/silpo",
     "silpo_merchant": "сільпо|silpo",
+    "gmail_dir": "data/gmail",
 }
 
 _ENV = {
@@ -48,6 +50,7 @@ _ENV = {
     "reference_dir": "FINDASH_REFERENCE_DIR",
     "mono_statements_dir": "FINDASH_MONO_STATEMENTS_DIR",
     "silpo_dir": "FINDASH_SILPO_DIR",
+    "gmail_dir": "FINDASH_GMAIL_DIR",
 }
 
 
@@ -64,6 +67,9 @@ class Settings:
         None  # Silpo receipts (receipts.csv, items.csv); None or missing = skip
     )
     silpo_merchant: str = "сільпо|silpo"  # whole Mono merchant name of the chain (regex, any case)
+    gmail_dir: Path | None = (
+        None  # files prepared from e-mails (findash.gmail); None or missing = skip
+    )
 
 
 def _resolve(value: str) -> Path:
@@ -96,4 +102,5 @@ def load_settings(config_file: Path | None = None) -> Settings:
         mono_wallet=values["mono_wallet"],
         silpo_dir=_resolve(values["silpo_dir"]),
         silpo_merchant=values["silpo_merchant"],
+        gmail_dir=_resolve(values["gmail_dir"]),
     )

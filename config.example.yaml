@@ -23,3 +23,7 @@ silpo_dir: data/silpo
 # Mono statement merchant of the chain: regular expression for the whole merchant name, any case
 # (so "Видача готівки Сільпо", a cash withdrawal at the till, is not a purchase).
 silpo_merchant: "сільпо|silpo"
+# Purchases from e-mails (receipts.jsonl, uz_tickets.csv, events.csv, bookings.jsonl), optional.
+# Claude prepares them from the mailbox. They add the "Поїздки й події" page and receipt contents
+# and event names in the Expenses drill-down.
+gmail_dir: data/gmail
