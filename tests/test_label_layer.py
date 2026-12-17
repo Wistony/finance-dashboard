@@ -88,3 +88,20 @@ def test_hidden_type_in_reference_file(tmp_path, basic_rates):
     assert "Taxi" not in set(data.labels["label"])
     assert not data.report.by_code("bad_label_type")
     assert label_options(data.transactions) == ["Side project", "Кава"]
+
+
+def test_habits_picker_offers_tags_after_categories(tmp_path, basic_rates):
+    from findash.dashboard.pages import habits as page
+
+    data = build(make_settings(tmp_path, {"card": BODY}, basic_rates))
+    f = Filters.from_store({"start": "2024-03-01", "end": "2024-03-31", "categories": [], "wallets": [],
+                            "currency": "uah", "exclude_one_offs": False})
+    rows = f.rows(data.transactions)
+    options = page.category_options(rows, page.picker_tags(data))
+    values = [o["value"] for o in options]
+    assert values[:3] == [page.ALL, "Restaurant", "Transport"]
+    assert values[4:] == ["tag:Кава", "tag:Таксі"]          # income tag "Side project" is not offered
+    assert options[3]["disabled"]
+    assert list(page.narrow(rows, "tag:Кава")["amount"]) == [-90.0]
+    assert page.narrow(rows, "Restaurant") is rows            # categories are narrowed by the calculations
+    assert page._scope("tag:Кава") == "Тег «Кава»" and page._category("tag:Кава") is None

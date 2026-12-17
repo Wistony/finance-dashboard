@@ -1,8 +1,9 @@
 """Habits & prices page: how often and how much per purchase, and how prices change.
 
 Blocks, top to bottom:
-- Category picker ("Усі витрати" or one category; Food & Drink by default) - drives every block below
+- Picker ("Усі витрати", one category, or one tag; Food & Drink by default) - drives every block below
   except the "average check by category" chart, which shows all categories and picks one on click.
+  Tags are their own group after the categories (a layer next to categories, not inside them).
 - KPI tiles: average check, number of purchases, and why spending changed (more purchases vs pricier ones),
   each against the previous period of the same length.
 - Average check by category.
@@ -24,6 +25,7 @@ from dash import Input, Output, State, ctx, dcc, html, no_update
 from plotly.subplots import make_subplots
 
 from ... import habits as h
+from ...label_layer import GROUP_TYPES, display_names, matches
 from ..components import GAP, bar_label_font, card, empty_figure, graph, kpi_card, layout_base
 from .. import cache
 from ..filters import Filters
@@ -37,12 +39,41 @@ DEFAULT_CATEGORY = "Food & Drink"
 FREQ_TEXT = {"Y": "роками", "Q": "кварталами", "M": "місяцями"}
 
 
+TAG = "tag:"
+# Tag types that make sense here: one trip, event or subscription payment has no "habit" to look at,
+# and income tags are not purchases.
+PICKER_TAG_EXCLUDED = (*GROUP_TYPES, "income_source", "cashback", "hidden")
+
+
+def _tag(value) -> str | None:
+    return value[len(TAG):] if isinstance(value, str) and value.startswith(TAG) else None
+
+
 def _category(value) -> str | None:
-    return None if not value or value == ALL else value
+    return None if not value or value == ALL or _tag(value) else value
 
 
-def _scope(category: str | None) -> str:
-    return category or "Усі витрати"
+def _scope(value) -> str:
+    tag = _tag(value)
+    return f"Тег «{tag}»" if tag else (_category(value) or "Усі витрати")
+
+
+def narrow(rows: pd.DataFrame | None, value) -> pd.DataFrame | None:
+    """Only the rows of the picked tag (categories are narrowed inside the calculations)."""
+    tag = _tag(value)
+    if rows is None or not tag:
+        return rows
+    return rows[matches(rows["label_names"], [tag])] if "label_names" in rows else rows.iloc[0:0]
+
+
+def picker_tags(data) -> set[str]:
+    """Names of the tags offered in the picker (by type in the tag dictionary)."""
+    dictionary = data.label_dictionary
+    if dictionary is None or dictionary.empty:
+        return set()
+    names = display_names(dictionary)
+    keep = dictionary.loc[~dictionary["type"].isin(PICKER_TAG_EXCLUDED), "label"]
+    return {names[label] for label in keep}
 
 
 # ---------- shared chart bits ----------
@@ -351,9 +382,16 @@ def layout():
     ])
 
 
-def category_options(rows: pd.DataFrame) -> list[dict]:
-    cats = sorted(h.expenses(rows)["category"].dropna().unique())
-    return [{"label": "Усі витрати", "value": ALL}] + [{"label": c, "value": c} for c in cats]
+def category_options(rows: pd.DataFrame, tags: set[str] | None = None) -> list[dict]:
+    exp = h.expenses(rows)
+    cats = sorted(exp["category"].dropna().unique())
+    options = [{"label": "Усі витрати", "value": ALL}] + [{"label": c, "value": c} for c in cats]
+    present = sorted({n for names in exp.get("label_names", []) for n in names} & (tags or set()), key=str.casefold)
+    if present:
+        options.append({"label": html.Span("Теги", className="habits-picker-group"), "value": "__tags__",
+                        "disabled": True, "search": ""})
+        options += [{"label": t, "value": TAG + t, "search": t} for t in present]
+    return options
 
 
 def pick_category(options: list[dict], current, clicked=None) -> str:
@@ -368,6 +406,7 @@ def pick_category(options: list[dict], current, clicked=None) -> str:
 def register(app, data):
     tx = data.transactions
     statements = data.mono_statements
+    tags = picker_tags(data)
     # Wallets that have statements (the Mono card): cashback shows only when one of them is selected.
     statement_wallets = set(tx.loc[tx["merchant"].notna(), "wallet"]) if "merchant" in tx else set()
 
@@ -377,7 +416,7 @@ def register(app, data):
     def choose(store, click, current):
         if not store:
             return no_update, no_update
-        options = category_options(Filters.from_store(store).rows(tx))
+        options = category_options(Filters.from_store(store).rows(tx), tags)
         clicked = click["points"][0]["customdata"] if click and ctx.triggered_id == "habits-check-by-category" else None
         return options, pick_category(options, current, clicked)
 
@@ -395,9 +434,10 @@ def register(app, data):
         f = Filters.from_store(store)
         last = f.last_date
         cur, category = f.currency, _category(value)
-        scope = _scope(category)
-        rows = f.rows(tx)
-        prev = f.previous_rows(tx)
+        scope = _scope(value)
+        all_rows = f.rows(tx)
+        rows = narrow(all_rows, value)
+        prev = narrow(f.previous_rows(tx), value)
         start, end = f.data_start(), f.shown_end()
         freq = h.period_freq(start, end)
 
@@ -411,7 +451,7 @@ def register(app, data):
             "Порівняння - з попереднім періодом такої ж довжини"
             + (" (обрізаним до тієї ж кількості днів, бо поточний ще не завершився)."
                if last is not None and last < f.end else "."))
-        return (kpi_tiles(now, before, dec, cur), check_bars(h.check_by_category(rows, cur), cur, category),
+        return (kpi_tiles(now, before, dec, cur), check_bars(h.check_by_category(all_rows, cur), cur, category),
                 count_check_figure(cc, cur), count_check_caption(cc, freq, scope),
                 prices_figure(prices), prices_caption(prices, freq, scope),
                 weekday_figure(week, cur), weekday_caption(week, scope), note)
@@ -427,12 +467,12 @@ def register(app, data):
             return (no_update,) * 6
         f = Filters.from_store(store)
         cur, category = f.currency, _category(value)
-        rows = f.rows(tx)
+        rows = narrow(f.rows(tx), value)
         start, end = f.data_start(), f.shown_end()
         freq = h.period_freq(start, end)
 
         cov = h.merchant_coverage(rows, cur, category)
-        merchants_caption = (f"{_scope(category)}. Продавець відомий лише для покупок карткою Mono, "
+        merchants_caption = (f"{_scope(value)}. Продавець відомий лише для покупок карткою Mono, "
                              f"знайдених у виписці: {percent(cov)} суми." if cov is not None else "")
         if f.wallets and not set(f.wallets) & statement_wallets:
             cb = h.cashback(None, tx, start, end, freq, cur)
