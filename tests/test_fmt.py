@@ -1,6 +1,6 @@
 import pandas as pd
 
-from findash.dashboard.fmt import NBSP, money, percent
+from findash.dashboard.fmt import NBSP, kpi_money, money, percent
 
 
 def test_money_uah():
@@ -70,3 +70,16 @@ def test_month_ticks_long_period_labels_years_only():
     idx, text = month_ticks(months)
     assert text == ["2023", "2024", "2025", "2026"]
     assert [months[i].month for i in idx] == [1, 1, 1, 1]
+
+
+def test_kpi_money_is_short_only_from_a_million():
+    assert kpi_money(5_377_195, "uah") == f"5,4{NBSP}млн{NBSP}грн"
+    assert kpi_money(456_686, "uah") == f"456{NBSP}686{NBSP}грн"
+    assert kpi_money(2_100_000, "uah", signed=True) == f"+2,1{NBSP}млн{NBSP}грн"
+    assert kpi_money(-220_000, "uah", signed=True) == f"-220{NBSP}000{NBSP}грн"
+    assert kpi_money(None, "uah") == "-"
+
+
+def test_percent_with_decimals_keeps_small_shares():
+    assert percent(0.004) == "0%"
+    assert percent(0.004, decimals=1) == "0,4%"

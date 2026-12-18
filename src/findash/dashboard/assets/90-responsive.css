@@ -71,3 +71,13 @@
   .content { margin-left: 0; padding: 0 1.25rem 2rem; }
   .filter-bar { margin: 0 -1.25rem; padding: .75rem 1.25rem; }
 }
+
+/* ---------- phone width or strong zoom: nothing wider than the screen ---------- */
+@media (max-width: 992px) {
+  .silpo-row, .trips-row { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .seg-period { flex-wrap: wrap; }
+  /* a table wider than the screen scrolls inside its block, not the whole page */
+  .page table { display: block; max-width: 100%; overflow-x: auto; }
+}

@@ -1,7 +1,8 @@
 import pandas as pd
 from conftest import make_settings
 
-from findash.dashboard.filters import PRESETS, filter_bar
+from findash.dashboard.filters import PRESET_HINTS, PRESETS, filter_bar, ignored_state
+from findash.dashboard.pages import PAGES
 from findash.pipeline import build
 
 
@@ -101,3 +102,42 @@ def test_untick_all_keeps_boxes_empty():
     assert select_state(["A", "B", "C"], everything, "Усі", "Кат")[1] == "select-all"
     labels, cls = select_state(["A"], everything, "Усі", "Кат")
     assert cls == "" and labels["selected_count"] == "Кат: {num_selected}"
+
+
+def test_every_preset_explains_itself_on_hover(tmp_path, basic_rates):
+    preset = _ids(_bar(tmp_path, basic_rates))["f-preset"]
+    assert set(PRESET_HINTS) == set(PRESETS)
+    assert [o["label"].title for o in preset.options] == [PRESET_HINTS[k] for k in PRESETS]
+
+
+def test_filter_wrappers_have_ids_for_dimming(tmp_path, basic_rates):
+    ids = _ids(_bar(tmp_path, basic_rates))
+    for cid in ("fw-categories", "fw-wallets", "fw-labels", "fw-one-offs", "f-off-note"):
+        assert cid in ids, cid
+
+
+def test_ignored_filters_are_dimmed_and_named():
+    classes, titles, note, note_class = ignored_state({"wallets", "one_offs"})
+    assert classes == [
+        "filter-select",
+        "filter-select filter-off",
+        "filter-select",
+        "filter-oneoff filter-off",
+    ]
+    assert titles[0] is None and titles[1] and titles[3]
+    assert note == "На цій сторінці не діють: гаманці, разові витрати"
+    assert note_class == "filter-off-note"
+
+
+def test_page_without_ignored_filters_hides_the_note():
+    classes, titles, note, note_class = ignored_state(())
+    assert "filter-off" not in " ".join(classes) and not any(titles)
+    assert note == "" and "d-none" in note_class
+
+
+def test_pages_declare_only_known_filters():
+    known = {"categories", "wallets", "labels", "one_offs"}
+    for page in PAGES.values():
+        assert set(getattr(page, "IGNORED_FILTERS", ())) <= known
+    assert known == PAGES["/silpo"].IGNORED_FILTERS
+    assert {"one_offs"} == PAGES["/savings"].IGNORED_FILTERS

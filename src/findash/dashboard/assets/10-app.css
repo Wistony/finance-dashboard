@@ -246,3 +246,15 @@ body { margin: 0; }
 #overview-economy:empty { min-height: 100px; }
 #dynamics-kpis:empty, #habits-kpis:empty { min-height: 136px; }
 #expenses-kpis:empty, #labels-kpis:empty, #savings-kpis:empty { min-height: 152px; }
+
+/* ---------- filters a page ignores: dimmed, still clickable (the choice counts on other pages) ---------- */
+.filter-off { opacity: .4; transition: opacity .15s; }
+.filter-off:hover, .filter-off:focus-within { opacity: .8; }
+.filter-off-note { margin-top: .35rem; font-size: .75rem; color: var(--text-2); }
+
+/* ---------- «Як рахується»: the method of a block, folded ---------- */
+.method-note { margin-top: .5rem; font-size: .8rem; color: var(--text-2); }
+.method-note summary { cursor: pointer; width: fit-content; }
+.method-note summary:hover { color: var(--text); }
+.method-note-body { margin-top: .35rem; line-height: 1.45; }
+.dynamics-caption .method-note { display: inline-block; margin-top: 0; vertical-align: top; }

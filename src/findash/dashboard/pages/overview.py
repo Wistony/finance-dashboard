@@ -192,27 +192,27 @@ def kpi_cards(c: Comparison, currency: str) -> list:
     return [
         _card(
             "Доходи",
-            fmt.money(cur.income, currency, compact=True),
+            fmt.kpi_money(cur.income, currency),
             _money_delta(cur.income, prev.income if prev else None, currency, up_is_good=True),
             hint,
             "overview-kpi-income",
         ),
         _card(
             "Витрати",
-            fmt.money(cur.expense, currency, compact=True),
+            fmt.kpi_money(cur.expense, currency),
             _money_delta(cur.expense, prev.expense if prev else None, currency, up_is_good=False),
             hint,
             "overview-kpi-expense",
         ),
         _card(
             "Нетто (доходи - витрати)",
-            fmt.money(cur.net, currency, compact=True),
+            fmt.kpi_money(cur.net, currency),
             _money_delta(cur.net, prev.net if prev else None, currency, up_is_good=True),
             hint,
             "overview-kpi-net",
         ),
         _card(
-            "Норма заощаджень",
+            "Норма заощаджень за період",
             fmt.percent(cur.savings_rate),
             _rate_delta(cur.savings_rate, prev.savings_rate if prev else None),
             hint,
@@ -253,7 +253,7 @@ def expense_kpi_cards(
     return [
         _card(
             f"Витрати на {what}",
-            fmt.money(c.current.expense, currency, compact=True),
+            fmt.kpi_money(c.current.expense, currency),
             _money_delta(
                 c.current.expense, prev.expense if prev else None, currency, up_is_good=False
             ),
@@ -276,7 +276,7 @@ def expense_kpi_cards(
         ),
         _card(
             "У середньому за місяць",
-            fmt.money(monthly_avg, currency, compact=True),
+            fmt.kpi_money(monthly_avg, currency),
             _delta(f"за {full_months} повн. міс." if full_months else "немає повних місяців"),
             "",
             "overview-kpi-avg",

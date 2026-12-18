@@ -14,10 +14,13 @@ Blocks, top to bottom:
 - Mono cashback (from the statements; never added to income).
 - Charity: donations per period and as a share of income.
 
-All calculations live in ``findash.habits``.
+All calculations live in ``findash.habits``. The global category filter does not apply here:
+the picker above is the only choice of category, so two controls never disagree.
 """
 
 from __future__ import annotations
+
+from dataclasses import replace
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -33,6 +36,8 @@ from ..fmt import money, percent, signed_money
 from ..theme import T, money_axis, themed
 
 TITLE = "Звички й ціни"
+# global filters with no effect on this page: dimmed in the filter bar (see ``filters.ignored_state``)
+IGNORED_FILTERS = frozenset({"categories"})
 
 ALL = "__all__"
 DEFAULT_CATEGORY = "Food & Drink"
@@ -255,15 +260,13 @@ def prices_figure(table: pd.DataFrame) -> go.Figure:
 
 
 def weekday_figure(table: pd.DataFrame, currency: str) -> go.Figure:
-    """Spending per weekday (bars) with the average check of that day as the label."""
+    """Spending per weekday (bars) with the share of the week as the label; the average check of
+    the day is in the hover (two lines over a narrow bar got shrunk to unreadable size)."""
     if not table["count"].sum():
         return empty_figure("Немає покупок за вибраний період", height=300)
     peak = table["amount"].max()
     colors = [T.expense if a == peak else T.muted for a in table["amount"]]
-    labels = [
-        f"{percent(s)}<br>чек {money(m, currency)}" if n else ""
-        for s, m, n in zip(table["share"], table["mean"], table["count"])
-    ]
+    labels = [percent(s) if n else "" for s, n in zip(table["share"], table["count"])]
     hover = [
         f"<b>{d}</b><br>Разом: {money(a, currency)} ({percent(s)})<br>Покупок: {n}<br>"
         f"Середній чек: {money(m, currency)}"
@@ -279,13 +282,13 @@ def weekday_figure(table: pd.DataFrame, currency: str) -> go.Figure:
             text=labels,
             textposition="outside",
             cliponaxis=False,
-            textfont=dict(color=T.text, size=11),
+            textfont=dict(color=T.text, size=12),
             hovertext=hover,
             hoverinfo="text",
         )
     )
-    fig.update_layout(layout_base(height=300, bargap=0.3, margin=dict(l=8, r=8, t=36, b=8)))
-    fig.update_yaxes(visible=False, range=[0, peak * 1.3])
+    fig.update_layout(layout_base(height=300, bargap=0.3, margin=dict(l=8, r=8, t=24, b=8)))
+    fig.update_yaxes(visible=False, range=[0, peak * 1.2])
     fig.update_xaxes(ticks="", tickfont=dict(color=T.text, size=12, weight=500))
     return fig
 
@@ -399,7 +402,7 @@ def cashback_caption(cb: h.Cashback, currency: str) -> list:
     parts.append(
         html.Div(
             "Кешбек не додається до доходів дашборда, тож двічі не рахується. Джерело - виписки "
-            "Mono, тому фільтри категорій і вибір вище тут не діють.",
+            "Mono, тому вибір вище тут не діє.",
             className="text-muted",
         )
     )
@@ -411,7 +414,8 @@ def charity_figure(t: pd.DataFrame, currency: str, start=None, end=None) -> go.F
         return empty_figure(f"Немає витрат у категорії {h.CHARITY} за вибраний період", height=240)
     x = _period_ticks(t["period"], start, end)
     labels = [
-        money(a, currency, compact=True) + (f"<br>{percent(s)} доходу" if pd.notna(s) else "")
+        money(a, currency, compact=True)
+        + (f"<br>{percent(s, decimals=1)} доходу" if pd.notna(s) else "")
         for a, s in zip(t["amount"], t["share"])
     ]
     fig = go.Figure(
@@ -559,7 +563,8 @@ def weekday_caption(table: pd.DataFrame, scope: str) -> str:
     weekend = table.loc[table["weekday"] >= 5, "share"].sum()
     return (
         f"{scope}. Найбільше - {top['day']} ({percent(top['share'])}). "
-        f"Вихідні (сб-нд) - {percent(weekend)} суми. День - за датою транзакції (за Києвом)."
+        f"Вихідні (сб-нд) - {percent(weekend)} суми. Середній чек дня - при наведенні. "
+        "День - за датою транзакції (за Києвом)."
     )
 
 
@@ -694,6 +699,11 @@ def layout():
     )
 
 
+def _filters(store: dict) -> Filters:
+    """The global filters without the category choice: the picker on this page decides the category."""
+    return replace(Filters.from_store(store), categories=())
+
+
 def category_options(rows: pd.DataFrame, tags: set[str] | None = None) -> list[dict]:
     exp = h.expenses(rows)
     cats = sorted(exp["category"].dropna().unique())
@@ -741,7 +751,7 @@ def register(app, data):
     def choose(store, click, current):
         if not store:
             return no_update, no_update
-        options = category_options(Filters.from_store(store).rows(tx), tags)
+        options = category_options(_filters(store).rows(tx), tags)
         clicked = (
             click["points"][0]["customdata"]
             if click and ctx.triggered_id == "habits-check-by-category"
@@ -767,7 +777,7 @@ def register(app, data):
     def update(store, value):
         if not store or value is None:
             return (no_update,) * 9
-        f = Filters.from_store(store)
+        f = _filters(store)
         last = f.last_date
         cur, category = f.currency, _category(value)
         scope = _scope(value)
@@ -822,7 +832,7 @@ def register(app, data):
     def update_more(store, value):
         if not store or value is None:
             return (no_update,) * 6
-        f = Filters.from_store(store)
+        f = _filters(store)
         cur, category = f.currency, _category(value)
         rows = narrow(f.rows(tx), value)
         start, end = f.data_start(), f.shown_end()
@@ -848,8 +858,7 @@ def register(app, data):
         if (f.categories and h.CHARITY not in f.categories) or f.labels:
             charity = charity.iloc[0:0]
         charity_caption = (
-            f"Категорія {h.CHARITY}, {FREQ_TEXT[freq]}. Частка - від усіх доходів того ж періоду "
-            "(фільтр категорій на доходи тут не діє)."
+            f"Категорія {h.CHARITY}, {FREQ_TEXT[freq]}. Частка - від усіх доходів того ж періоду."
         )
         return (
             merchants_table(

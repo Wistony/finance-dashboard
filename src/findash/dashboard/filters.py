@@ -129,6 +129,18 @@ def resolve_period(
     return pd.Timestamp(first_date).replace(day=1), month_end
 
 
+# Shown on hover: what each preset means ("12 міс" and "Цей рік" can give the same dates in December).
+PRESET_HINTS = {
+    "month": "Поточний календарний місяць",
+    "3m": "Поточний місяць і 2 попередні, цілими місяцями",
+    "6m": "Поточний місяць і 5 попередніх, цілими місяцями",
+    "12m": "Поточний місяць і 11 попередніх, цілими місяцями (з 1-го числа)",
+    "ytd": "З 1 січня поточного року",
+    "last_year": "Увесь минулий рік, з 1 січня по 31 грудня",
+    "all": "Усі дані, з першого місяця",
+    "custom": "Свої дати початку й кінця",
+}
+
 DROPDOWN_LABELS = {
     "select_all": "Вибрати всі",
     "deselect_all": "Зняти всі",
@@ -192,6 +204,32 @@ def tags_state(value) -> tuple[dict, str]:
     return {**DROPDOWN_LABELS, "selected_count": "Теги: {num_selected}"}, ""
 
 
+# Filter wrappers that a page can dim when the filter has no effect there (page.IGNORED_FILTERS).
+FILTER_WRAPPERS = {
+    "categories": ("fw-categories", "filter-select", "категорії"),
+    "wallets": ("fw-wallets", "filter-select", "гаманці"),
+    "labels": ("fw-labels", "filter-select", "теги"),
+    "one_offs": ("fw-one-offs", "filter-oneoff", "разові витрати"),
+}
+OFF_TITLE = "На цій сторінці цей фільтр не діє"
+
+
+def ignored_state(ignored) -> tuple[list[str], list[str | None], str, str]:
+    """Classes and hover titles of the filter wrappers, plus the note, for a page that ignores
+    some filters. The filters stay clickable: the choice still counts on the other pages."""
+    ignored = set(ignored or ())
+    classes, titles, names = [], [], []
+    for key, (_, base, name) in FILTER_WRAPPERS.items():
+        off = key in ignored
+        classes.append(f"{base} filter-off" if off else base)
+        titles.append(OFF_TITLE if off else None)
+        if off:
+            names.append(name)
+    if not names:
+        return classes, titles, "", "filter-off-note d-none"
+    return classes, titles, "На цій сторінці не діють: " + ", ".join(names), "filter-off-note"
+
+
 def filter_bar(tx: pd.DataFrame, one_off_names: list[str]) -> html.Div:
     rows = tx[tx["kind"].isin(["income", "expense"])]
     categories = sorted(rows["category"].dropna().unique())
@@ -210,7 +248,10 @@ def filter_bar(tx: pd.DataFrame, one_off_names: list[str]) -> html.Div:
                 children=[
                     _segmented(
                         "f-preset",
-                        [{"label": v, "value": k} for k, v in PRESETS.items()],
+                        [
+                            {"label": html.Span(v, title=PRESET_HINTS[k]), "value": k}
+                            for k, v in PRESETS.items()
+                        ],
                         "12m",
                         "seg-period",
                     ),
@@ -239,6 +280,7 @@ def filter_bar(tx: pd.DataFrame, one_off_names: list[str]) -> html.Div:
                 className="filter-row",
                 children=[
                     html.Div(
+                        id="fw-categories",
                         className="filter-select",
                         children=dcc.Dropdown(
                             id="f-categories",
@@ -254,6 +296,7 @@ def filter_bar(tx: pd.DataFrame, one_off_names: list[str]) -> html.Div:
                         ),
                     ),
                     html.Div(
+                        id="fw-wallets",
                         className="filter-select",
                         children=dcc.Dropdown(
                             id="f-wallets",
@@ -268,6 +311,7 @@ def filter_bar(tx: pd.DataFrame, one_off_names: list[str]) -> html.Div:
                     ),
                     # Tags are a layer of their own, next to categories: empty = every transaction, tagged or not.
                     html.Div(
+                        id="fw-labels",
                         className="filter-select",
                         children=dcc.Dropdown(
                             id="f-labels",
@@ -281,6 +325,7 @@ def filter_bar(tx: pd.DataFrame, one_off_names: list[str]) -> html.Div:
                     ),
                     # The list of one-offs is shown right next to the toggle, never hidden.
                     html.Div(
+                        id="fw-one-offs",
                         className="filter-oneoff",
                         children=[
                             html.Span(
@@ -303,6 +348,7 @@ def filter_bar(tx: pd.DataFrame, one_off_names: list[str]) -> html.Div:
                     ),
                 ],
             ),
+            html.Div(id="f-off-note", className="filter-off-note d-none"),
             dcc.Store(id="filters"),
         ],
     )

@@ -10,6 +10,7 @@ import dash_bootstrap_components as dbc
 import plotly.graph_objects as go
 from dash import dcc, html
 
+from .fmt import month_ticks
 from .theme import T, style_figure
 
 # No plotly toolbar; Ukrainian month names and number format in charts.
@@ -101,6 +102,23 @@ def card(page: str, title: str, hint, body) -> html.Div:
             ),
             body,
         ],
+    )
+
+
+def month_axis(fig: go.Figure, months, x: list[str]) -> go.Figure:
+    """Horizontal month labels on a category x axis (``x`` - the labels the traces use, one per
+    month): every month up to a year, quarters up to 3 years, else years (``fmt.month_ticks``)."""
+    idx, text = month_ticks(months)
+    fig.update_xaxes(tickmode="array", tickvals=[x[i] for i in idx], ticktext=text, tickangle=0)
+    return fig
+
+
+def method_details(text, class_name: str = "") -> html.Details:
+    """How a block is calculated, folded under «Як рахується»: the page shows one short line,
+    the method is one click away."""
+    return html.Details(
+        className=f"method-note {class_name}".strip(),
+        children=[html.Summary("Як рахується"), html.Div(text, className="method-note-body")],
     )
 
 

@@ -25,7 +25,7 @@ from dash.exceptions import PreventUpdate
 
 from ... import dynamics as dyn
 from .. import cache, fmt
-from ..components import delta, framed, graph, kpi_card
+from ..components import delta, framed, graph, kpi_card, method_details
 from ..filters import Filters
 from ..fmt import MONTHS, month_label
 from ..theme import T, _mix, money_axis, style_figure, themed
@@ -104,7 +104,7 @@ def kpi_cards(
         cards.append(
             _kpi(
                 "Накопичене нетто за період",
-                _signed_money(summary.end, currency),
+                fmt.kpi_money(summary.end, currency, signed=True),
                 sub,
                 "dynamics-kpi-cum",
             )
@@ -115,7 +115,7 @@ def kpi_cards(
     if expense_only or rate is None:
         cards.append(
             _kpi(
-                "Норма заощаджень за 12 міс.",
+                "Норма заощаджень, ковзні 12 міс.",
                 "-",
                 no_income if expense_only else "замало даних",
                 "dynamics-kpi-rate",
@@ -134,7 +134,7 @@ def kpi_cards(
                 )
             )
         cards.append(
-            _kpi("Норма заощаджень за 12 міс.", fmt.percent(rate), sub, "dynamics-kpi-rate")
+            _kpi("Норма заощаджень, ковзні 12 міс.", fmt.percent(rate), sub, "dynamics-kpi-rate")
         )
 
     row = yoy.iloc[-1] if len(yoy) >= 2 else None
@@ -649,23 +649,24 @@ def render(store: dict | None, tx: pd.DataFrame):
         else pd.DataFrame()
     )
 
-    parts = [f"{f.start:%d.%m.%Y} - {end:%d.%m.%Y}"]
+    # one short line on top; how the trends pick their months is folded under «Як рахується»
+    short = [f"{f.start:%d.%m.%Y} - {end:%d.%m.%Y}"]
+    method = []
     if partial_month is not None and end >= partial_month:
-        parts.append(f"дані по {last_date:%d.%m.%Y}, ковзні 12 міс. - по {month_label(full_end)}")
-    parts.append(
-        "ковзні 12 місяців і порівняння з минулим роком беруть і місяці до початку періоду"
+        short.append(f"дані по {last_date:%d.%m.%Y}")
+        method.append(f"Ковзні 12 місяців - по {month_label(full_end)}, останній повний місяць.")
+    method.append(
+        "Ковзні 12 місяців і порівняння з минулим роком беруть і місяці до початку періоду."
     )
     if trend_start < f.start.replace(day=1):
-        parts.append(
-            f"період коротший за {MIN_TREND_MONTHS} міс., тому графіки трендів - з {month_label(trend_start)}"
+        method.append(
+            f"Період коротший за {MIN_TREND_MONTHS} міс., тому графіки трендів - з {month_label(trend_start)}."
         )
     if expense_only:
-        parts.append("у вибірці лише витрати, тому доходи і норма заощаджень не показуються")
-    caption = " · ".join(parts)
+        short.append("у вибірці лише витрати, тому доходи і норма заощаджень не показуються")
+    caption = [html.Span(" · ".join(short)), method_details(" ".join(method), "ms-2")]
 
-    cool, warm = (
-        ("синій", "теракотовий") if T.name == "editorial" else ("бірюзовий", "помаранчевий")
-    )
+    cool, warm = "зелений", ("теракотовий" if T.name == "editorial" else "помаранчевий")
     years_note = (
         f"Роки, які перетинає період ({years[0]}-{years[-1]})"
         if len(years) > 1
