@@ -175,3 +175,35 @@ def test_every_page_chart_starts_with_an_empty_placeholder():
         assert layout["xaxis"]["visible"] is False and layout["yaxis"]["visible"] is False, g.id
         assert layout["paper_bgcolor"] == "rgba(0,0,0,0)", g.id
         assert layout["height"] >= 80, g.id
+
+
+def test_glass_themes_classes():
+    """Glass themes reuse the clean layout and add .theme-glass (assets/50-glass.css)."""
+    from findash.dashboard.theme import GLASS, GLASS_DARK, THEME_LABELS, THEMES
+
+    assert GLASS.css_class == "app theme-clean theme-glass"
+    assert GLASS_DARK.css_class == "app theme-clean theme-glass-dark theme-glass theme-dark"
+    assert set(THEME_LABELS) == set(THEMES)
+
+
+def test_glass_themes_contrast():
+    """Cards are translucent; ``surface`` is what a card looks like over the backdrop."""
+    from findash.dashboard.theme import GLASS, GLASS_DARK
+
+    for theme in (GLASS, GLASS_DARK):
+        for bg in (theme.surface, theme.bg):
+            assert _contrast(theme.text, bg) >= 4.5, theme.name
+            assert _contrast(theme.text_2, bg) >= 4.5, theme.name
+            for colour in (theme.income, theme.expense, theme.good, theme.bad):
+                assert _contrast(colour, bg) >= 3, (theme.name, colour)
+
+
+def test_glass_css_has_fallbacks():
+    """Without backdrop blur or with reduced transparency the cards turn solid."""
+    from pathlib import Path
+
+    import findash.dashboard
+
+    css = (Path(findash.dashboard.__file__).parent / "assets" / "50-glass.css").read_text("utf-8")
+    assert "prefers-reduced-transparency" in css
+    assert "@supports not" in css
