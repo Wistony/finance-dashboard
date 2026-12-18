@@ -62,7 +62,7 @@ class Theme:
     accent_text: str  # text on top of accent
     good: str  # better than before (KPI deltas)
     bad: str  # worse than before
-    less: str  # diverging: spent less than before
+    less: str  # diverging: spent less than before (same hue as `good`, never the income colour)
     more: str  # diverging: spent more than before
     # type and shape
     font: str
@@ -163,7 +163,7 @@ EDITORIAL = Theme(
     accent_text="#fbf8f3",
     good="#2f7d32",
     bad="#b3361b",
-    less="#2a64a6",
+    less="#2f7d32",
     more="#cf5f3a",
     font="'Inter', system-ui, 'Segoe UI', sans-serif",
     heading_font="'Source Serif 4', Georgia, 'Times New Roman', serif",
@@ -191,7 +191,7 @@ CLEAN = Theme(
     accent_text="#ffffff",
     good="#067647",
     bad="#d92d20",
-    less="#0c9a8a",
+    less="#067647",
     more="#e8590c",
     font="'Inter', system-ui, 'Segoe UI', sans-serif",
     heading_font="'Inter', system-ui, sans-serif",
@@ -221,7 +221,7 @@ DUSK = Theme(
     accent_text="#1a2033",
     good="#5cc98a",
     bad="#f27b6b",
-    less="#5aa9f5",
+    less="#5cc98a",
     more="#f0a04b",
     font="'Inter', system-ui, 'Segoe UI', sans-serif",
     heading_font="'Inter', system-ui, sans-serif",

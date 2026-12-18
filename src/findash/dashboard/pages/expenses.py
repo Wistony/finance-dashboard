@@ -25,7 +25,7 @@ from ...metrics import full_months as _full_months
 from .. import cache
 from ..components import GAP, bar_label_font, card, empty_figure, graph, kpi_tile, layout_base
 from ..filters import Filters, _segmented, period_months
-from ..fmt import money, month_label, percent
+from ..fmt import kpi_money, money, month_label, percent
 from ..theme import T, money_axis, themed
 
 TITLE = "Витрати"
@@ -215,7 +215,7 @@ def heatmap(
             showscale=False,
             text=text if show_text else None,
             texttemplate="%{text}" if show_text else None,
-            textfont=dict(size=10),
+            textfont=dict(size=11),
         ),
         **({"row": 1, "col": 1} if with_avg else {}),
     )
@@ -539,8 +539,8 @@ def kpi_tiles(
     return dbc.Row(
         className="g-3 mb-3",
         children=[
-            kpi_tile("Витрати за період", money(now, cur), cmp, "expenses-kpi-total"),
-            kpi_tile("В середньому на місяць", money(avg, cur), avg_sub, "expenses-kpi-avg"),
+            kpi_tile("Витрати за період", kpi_money(now, cur), cmp, "expenses-kpi-total"),
+            kpi_tile("В середньому на місяць", kpi_money(avg, cur), avg_sub, "expenses-kpi-avg"),
             kpi_tile("Найбільша категорія", top_value, top_sub, "expenses-kpi-top"),
         ],
     )

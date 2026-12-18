@@ -32,10 +32,20 @@ def signed_money(value: float, currency: str, compact: bool = False) -> str:
     return ("+" if value > 0 else "") + money(value, currency, compact=compact)
 
 
-def percent(value: float | None, signed: bool = False) -> str:
+def kpi_money(value: float | None, currency: str, signed: bool = False) -> str:
+    """The big number of a KPI card, the same rule on every page: from a million it is short
+    ("5,4 млн грн"), below that exact ("456 686 грн")."""
+    big = value is not None and not (isinstance(value, float) and math.isnan(value))
+    compact = big and abs(value) >= 1_000_000
+    text = money(value, currency, compact=compact)
+    return ("+" + text) if signed and big and value > 0 else text
+
+
+def percent(value: float | None, signed: bool = False, decimals: int = 0) -> str:
+    """ "28%"; ``decimals=1`` gives "0,4%" for small shares that would round to 0%."""
     if value is None or (isinstance(value, float) and math.isnan(value)):
         return "-"
-    text = _group(value * 100, 0) + "%"
+    text = _group(value * 100, decimals) + "%"
     return ("+" + text) if signed and value > 0 else text
 
 
