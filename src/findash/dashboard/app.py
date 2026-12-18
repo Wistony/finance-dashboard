@@ -8,7 +8,16 @@ from dash import Dash, Input, Output, ctx, dcc, html, no_update
 
 from ..dataset_overview import DatasetOverview, Share, summarize
 from ..pipeline import Dataset
-from .filters import _segmented, filter_bar, resolve_period, select_state, selection, tags_state
+from .filters import (
+    FILTER_WRAPPERS,
+    _segmented,
+    filter_bar,
+    ignored_state,
+    resolve_period,
+    select_state,
+    selection,
+    tags_state,
+)
 from .pages import PAGES
 from .theme import DEFAULT_THEME, THEME_LABELS, get_theme
 
@@ -491,6 +500,20 @@ def create_app(data: Dataset) -> Dash:
     def route(path):
         page = PAGES.get(path or "/", PAGES["/"])
         return page.layout()
+
+    wrapper_ids = [wid for wid, _, _ in FILTER_WRAPPERS.values()]
+
+    @app.callback(
+        *[Output(wid, "className") for wid in wrapper_ids],
+        *[Output(wid, "title") for wid in wrapper_ids],
+        Output("f-off-note", "children"),
+        Output("f-off-note", "className"),
+        Input("url", "pathname"),
+    )
+    def dim_ignored_filters(path):
+        page = PAGES.get(path or "/", PAGES["/"])
+        classes, titles, note, note_class = ignored_state(getattr(page, "IGNORED_FILTERS", ()))
+        return *classes, *titles, note, note_class
 
     has_issues = bool(_quality_issues(data))
     data_inputs = [

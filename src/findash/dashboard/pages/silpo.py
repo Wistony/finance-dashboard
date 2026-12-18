@@ -21,12 +21,24 @@ from dash import Input, Output, html, no_update
 
 from ... import silpo as S
 from .. import cache
-from ..components import GAP, bar_label_font, card, empty_figure, graph, kpi_tile, layout_base
+from ..components import (
+    GAP,
+    bar_label_font,
+    card,
+    empty_figure,
+    graph,
+    kpi_tile,
+    layout_base,
+    method_details,
+    month_axis,
+)
 from ..filters import Filters
-from ..fmt import money, month_label, percent
+from ..fmt import kpi_money, money, month_label, percent
 from ..theme import T, money_axis, themed
 
 TITLE = "Сільпо"
+# receipts have no Spendee category, wallet, tag or one-off mark: these filters are dimmed here
+IGNORED_FILTERS = frozenset({"categories", "wallets", "labels", "one_offs"})
 TOP = 10
 PRICE_ROWS = 12
 
@@ -44,20 +56,20 @@ def kpi_tiles(t: dict, currency: str) -> dbc.Row:
         children=[
             kpi_tile(
                 "Витрачено в Сільпо",
-                money(t["paid"], currency),
+                kpi_money(t["paid"], currency),
                 f"{_n(t['receipts'])} чеків · середній чек {money(t['check'], currency)} · "
                 f"{t['items_per_receipt']:.1f} позицій".replace(".", ","),
                 "silpo-kpi-paid",
             ),
             kpi_tile(
                 "Знижки",
-                money(t["discount"], currency),
+                kpi_money(t["discount"], currency),
                 f"{percent(t['discount_rate'])} від цін без знижок",
                 "silpo-kpi-discount",
             ),
             kpi_tile(
                 "Бали",
-                money(t["bonuses_used"], currency),
+                kpi_money(t["bonuses_used"], currency),
                 f"оплачено балами · нараховано {_n(t['bonuses_earned'])} балів",
                 "silpo-kpi-bonuses",
             ),
@@ -133,7 +145,7 @@ def category_heatmap(table: pd.DataFrame, currency: str) -> go.Figure:
         autorange="reversed", automargin=True, ticks="", tickfont=dict(color=T.text, size=12)
     )
     fig.update_xaxes(ticks="", tickfont=dict(color=T.text_2, size=11))
-    return fig
+    return month_axis(fig, months, x)
 
 
 def index_figure(idx: pd.DataFrame) -> go.Figure:
@@ -176,7 +188,7 @@ def index_figure(idx: pd.DataFrame) -> go.Figure:
     fig.update_layout(layout_base(height=300, margin=dict(l=8, r=130, t=8, b=8)))
     fig.update_yaxes(gridcolor=T.grid, zeroline=False, tickfont=dict(color=T.text_2, size=11))
     fig.update_xaxes(ticks="", showgrid=False, tickfont=dict(color=T.text_2))
-    return fig
+    return month_axis(fig, idx["month"], x)
 
 
 def discount_figure(m: pd.DataFrame, currency: str) -> go.Figure:
@@ -216,7 +228,7 @@ def discount_figure(m: pd.DataFrame, currency: str) -> go.Figure:
     money_axis(fig, 0, top, currency)
     fig.update_yaxes(gridcolor=T.grid, tickfont=dict(color=T.text_2, size=11))
     fig.update_xaxes(ticks="", tickfont=dict(color=T.text_2))
-    return fig
+    return month_axis(fig, m["month"], x)
 
 
 def coverage_figure(cov: pd.DataFrame) -> go.Figure:
@@ -251,7 +263,7 @@ def coverage_figure(cov: pd.DataFrame) -> go.Figure:
     )
     fig.update_yaxes(gridcolor=T.grid, tickfont=dict(color=T.text_2, size=11))
     fig.update_xaxes(ticks="", tickfont=dict(color=T.text_2))
-    return fig
+    return month_axis(fig, cov["month"], x)
 
 
 # ---------- tables ----------
@@ -353,8 +365,7 @@ METHOD = (
     "знижка й бали відомі лише на весь чек. Індекс цін: для кожного товару, купленого щонайменше у 3 місяцях, "
     "медіанна ціна місяця ділиться на його ж середню ціну, а місяць - зважене за витратами середнє цих відношень "
     "(перший місяць = 100). Тож новий дорогий товар не видається за подорожчання, а акції знижують ціну місяця. "
-    "Категорії товарів - за першим словом назви; нерозпізнані йдуть в «Інше» (напиши Claude, щоб доповнити розкладку). "
-    "Фільтри категорій, гаманців і тегів тут не діють."
+    "Категорії товарів - за першим словом назви; нерозпізнані йдуть в «Інше» (напиши Claude, щоб доповнити розкладку)."
 )
 
 
@@ -424,7 +435,7 @@ def layout():
                 ),
                 card("silpo", "Магазини", "", html.Div(id="silpo-stores")),
             ),
-            html.Div(METHOD, className="small text-muted"),
+            method_details(METHOD),
         ],
     )
 

@@ -18,12 +18,22 @@ from dash import Input, Output, html, no_update
 
 from ... import gmail as G
 from .. import cache
-from ..components import card, empty_figure, graph, kpi_tile, layout_base
+from ..components import (
+    card,
+    empty_figure,
+    graph,
+    kpi_tile,
+    layout_base,
+    method_details,
+    month_axis,
+)
 from ..filters import Filters
-from ..fmt import money, month_label
+from ..fmt import kpi_money, money, month_label
 from ..theme import T, themed
 
 TITLE = "Поїздки й події"
+# e-mails have no Spendee category, wallet, tag or one-off mark: these filters are dimmed here
+IGNORED_FILTERS = frozenset({"categories", "wallets", "labels", "one_offs"})
 ROUTES = 12
 STAYS = 12
 
@@ -55,7 +65,7 @@ def kpi_tiles(t: dict, stays: pd.DataFrame, currency: str) -> dbc.Row:
             ),
             kpi_tile(
                 "Витрачено на квитки",
-                money(t["spent"], currency),
+                kpi_money(t["spent"], currency),
                 f"середній лист {_money(t['average'], currency)}{refunds}",
                 "trips-kpi-spent",
             ),
@@ -88,7 +98,7 @@ def rides_figure(trains: pd.DataFrame) -> go.Figure:
         go.Bar(
             x=x,
             y=total.values,
-            marker=dict(color=T.accent, cornerradius=2),
+            marker=dict(color=T.expense, cornerradius=2),
             hovertext=[
                 f"<b>{lab}</b><br>поїздок: {n}" + (f"<br>{detail[m]}" if m in detail.index else "")
                 for lab, n, m in zip(x, total.values, months)
@@ -99,7 +109,7 @@ def rides_figure(trains: pd.DataFrame) -> go.Figure:
     fig.update_layout(layout_base(height=280, bargap=0.3))
     fig.update_yaxes(gridcolor=T.grid, tickfont=dict(color=T.text_2, size=11), dtick=1)
     fig.update_xaxes(ticks="", tickfont=dict(color=T.text_2))
-    return fig
+    return month_axis(fig, months, x)
 
 
 # ---------- tables ----------
@@ -211,7 +221,7 @@ METHOD = (
     "прибуття й ціни: тому «Напрямок потяга» - його кінцева станція, а сума - оплата Укрзалізниці в "
     "виписці Mono, найближча до часу листа. «На кількох» - лист із кількома квитками. Бронювання - "
     "підтверджені в Booking (скасовані не враховано); сума - з листа, хоча на місці могли взяти трохи "
-    "іншу. Фільтри категорій, гаманців і тегів тут не діють."
+    "іншу."
 )
 
 
@@ -243,7 +253,7 @@ def layout():
                     "trips", "Події", "на що купували квитки", html.Div(id="trips-events")
                 ),
             ),
-            html.Div(METHOD, className="small text-muted"),
+            method_details(METHOD),
         ],
     )
 

@@ -132,3 +132,16 @@ def test_empty_selection_does_not_crash(rows):
     assert page.weekday_figure(h.by_weekday(none, "uah"), "uah").layout.annotations
     assert page.check_bars(h.check_by_category(none, "uah"), "uah").layout.annotations
     page.kpi_tiles(h.check_stats(none, "uah"), None, None, "uah")
+
+
+def test_global_category_filter_does_not_narrow_habits():
+    store = {
+        "start": "2024-01-01",
+        "end": "2024-12-31",
+        "categories": ["Rent"],
+        "wallets": ["mono"],
+        "currency": "uah",
+    }
+    f = page._filters(store)
+    assert f.categories == () and f.wallets == ("mono",)
+    assert {"categories"} == page.IGNORED_FILTERS

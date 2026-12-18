@@ -19,11 +19,13 @@ from dash import Input, Output, html, no_update
 
 from ...savings import MIN_GROWTH, MIN_SHARE, Savings
 from .. import cache
-from ..components import card, kpi_tile
+from ..components import card, kpi_tile, method_details
 from ..filters import Filters
-from ..fmt import money, percent, signed_money
+from ..fmt import kpi_money, money, percent, signed_money
 
 TITLE = "Де зекономити"
+# one-offs never count here (they are not habits), so the one-off switch is dimmed
+IGNORED_FILTERS = frozenset({"one_offs"})
 
 LEVEL_WORDS = {"category": "Категорія", "label": "Тег", "subscription": "Підписка"}
 
@@ -66,9 +68,9 @@ def kpi_tiles(res: Savings, currency: str) -> dbc.Row:
             ),
             kpi_tile("Рекомендацій", str(n), count_sub, "savings-kpi-count"),
             kpi_tile(
-                "Витрати на місяць",
-                money(res.monthly_expense, currency),
-                "у середньому за вибраний період, без разових",
+                "Витрати на місяць без разових",
+                kpi_money(res.monthly_expense, currency),
+                "у середньому за повні місяці вибраного періоду",
                 "savings-kpi-monthly",
             ),
         ],
@@ -253,7 +255,8 @@ def method_note(res: Savings) -> str:
         f"Рекомендація з'являється, коли стаття виросла щонайменше на {percent(MIN_GROWTH)} і на "
         f"{percent(MIN_SHARE)} середніх витрат на місяць. Економія - це скільки на місяць дасть повернення до "
         f"рівня порівняння, нічого понад це не припускається. Усі категорії - на однакових правилах "
-        f"(це підказка, де варто придивитися, а не вимога). Разові витрати не враховуються ніколи. Дублі підписок - з колонки includes у labels.csv."
+        f"(це підказка, де варто придивитися, а не вимога). Разові витрати не враховуються ніколи. Дублі підписок - "
+        f"сервіси, які вже входять у пакет (щоб додати пакет, напиши Claude)."
     )
 
 
@@ -297,7 +300,7 @@ def layout():
                     html.Div(id="savings-facts"),
                 ),
             ),
-            html.Div(id="savings-method", className="small text-muted"),
+            html.Div(id="savings-method"),
         ],
     )
 
@@ -339,5 +342,5 @@ def register(app, data):
             kpi_tiles(res, cur),
             recommendations(res, cur),
             facts(res, cur),
-            method_note(res),
+            method_details(method_note(res)),
         )

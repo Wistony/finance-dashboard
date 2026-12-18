@@ -32,7 +32,7 @@ from ...label_metrics import (
 from .. import cache
 from ..components import card, empty_figure, graph, kpi_tile, layout_base
 from ..filters import Filters, _segmented, period_months
-from ..fmt import money, month_label, month_ticks, percent
+from ..fmt import kpi_money, money, month_label, month_ticks, percent
 from ..theme import T, themed
 
 TITLE = "Теги"
@@ -338,7 +338,7 @@ def subscriptions_heatmap(
             showscale=False,
             text=text,
             texttemplate="%{text}",
-            textfont=dict(size=10, color=T.text),
+            textfont=dict(size=11, color=T.text),
         )
     )
     fig.update_layout(
@@ -527,8 +527,8 @@ def kpi_tiles(
         className="g-3 mb-3",
         children=[
             kpi_tile("Покриття тегами", cov_value, cov_sub, "labels-kpi-coverage"),
-            kpi_tile("Поїздки", money(trips_total, currency), trips_sub, "labels-kpi-trips"),
-            kpi_tile("Підписки", money(subs_total, currency), subs_sub, "labels-kpi-subs"),
+            kpi_tile("Поїздки", kpi_money(trips_total, currency), trips_sub, "labels-kpi-trips"),
+            kpi_tile("Підписки", kpi_money(subs_total, currency), subs_sub, "labels-kpi-subs"),
         ],
     )
 
@@ -549,8 +549,8 @@ def _sort_control(id_: str) -> dbc.RadioItems:
 
 
 DAYS_NOTE = (
-    "Сума - платежі з тегом у вибраному періоді (за датою оплати). Дні - скільки тривала поїздка чи подія "
-    "(колонка days у словнику тегів); якщо їх не вказано, вартість за день не рахується."
+    "Сума - платежі з тегом у вибраному періоді (за датою оплати). Вартість за день - лише коли відомо, "
+    "скільки днів тривала поїздка чи подія: щоб додати дні, напиши Claude."
 )
 
 
