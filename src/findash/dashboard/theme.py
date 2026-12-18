@@ -1,8 +1,8 @@
 """Design tokens: one place for colours, fonts and chart styling.
 
-Three themes, switchable at runtime: "editorial" (default), "clean" and the dark "dusk". The CSS
-reads the same tokens as CSS variables (set on the app's root element), so a
-chart and the card around it never disagree.
+Five themes, switchable at runtime: "editorial" (default), "clean", the dark "dusk" and two
+"liquid glass" ones, "glass" and "glass-dark". The CSS reads the same tokens as CSS variables
+(set on the app's root element), so a chart and the card around it never disagree.
 
 ``T`` always points at the active theme. A callback picks it with
 ``use_theme(name)``; it is a context variable, so parallel requests with
@@ -19,7 +19,7 @@ import contextvars
 import functools
 import math
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import plotly.graph_objects as go
 
@@ -72,15 +72,17 @@ class Theme:
     card_shadow: str
     extra_css: dict = field(default_factory=dict)
     look: str = ""  # CSS layout family (editorial / clean); defaults to the name
+    glass: bool = False  # frosted translucent surfaces over a colourful backdrop (CSS .theme-glass)
 
     @property
     def css_class(self) -> str:
         base = self.look or self.name
-        return (
-            f"app theme-{base}"
-            + (f" theme-{self.name}" if base != self.name else "")
-            + (" theme-dark" if self.dark else "")
-        )
+        classes = ["app", f"theme-{base}", f"theme-{self.name}"]
+        if self.glass:
+            classes.append("theme-glass")
+        if self.dark:
+            classes.append("theme-dark")
+        return " ".join(dict.fromkeys(classes))
 
     @property
     def one_off(self) -> str:
@@ -230,8 +232,53 @@ DUSK = Theme(
     card_shadow="0 2px 10px rgba(0,0,0,.25)",
 )
 
-THEMES = {"editorial": EDITORIAL, "clean": CLEAN, "dusk": DUSK}
-THEME_LABELS = {"editorial": "Теплий", "clean": "Світлий", "dusk": "Темний"}
+# Glass: Apple-style "liquid glass" - frosted translucent cards over a soft colourful backdrop
+# (assets/50-glass.css). Charts keep the clean / dusk series colours. Cards are translucent, so
+# ``surface`` here is the colour a card ends up looking like over the backdrop: chart fills and
+# colour mixes are computed against it, and contrast is checked against it.
+GLASS = replace(
+    CLEAN,
+    name="glass",
+    look="clean",
+    glass=True,
+    bg="#eef1f7",
+    surface="#f7f8fc",
+    surface_2="#e9edf5",
+    border="#dde2ec",
+    text_2="#4f586c",  # darker than clean's: it also sits on the coloured backdrop (>= 4.4:1 there)
+    grid="#e6e9f0",
+    radius=22,
+    card_border=True,
+)
+
+# Dark glass: the dusk palette on smoked glass over a navy / violet / teal backdrop.
+GLASS_DARK = replace(
+    DUSK,
+    name="glass-dark",
+    glass=True,
+    bg="#121829",
+    surface="#1f2740",
+    surface_2="#2a3350",
+    border="#343e5c",
+    text_2="#a7b1ca",  # lighter than dusk's, for the same reason
+    grid="#2a3350",
+    radius=22,
+)
+
+THEMES = {
+    "editorial": EDITORIAL,
+    "clean": CLEAN,
+    "dusk": DUSK,
+    "glass": GLASS,
+    "glass-dark": GLASS_DARK,
+}
+THEME_LABELS = {
+    "editorial": "Теплий",
+    "clean": "Світлий",
+    "dusk": "Темний",
+    "glass": "Скло",
+    "glass-dark": "Темне скло",
+}
 DEFAULT_THEME = "editorial"
 
 _active: contextvars.ContextVar[Theme] = contextvars.ContextVar("findash_theme", default=EDITORIAL)
