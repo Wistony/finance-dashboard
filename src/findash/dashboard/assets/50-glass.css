@@ -1,0 +1,90 @@
+/* "Liquid glass" themes (.theme-glass on top of the clean layout): frosted translucent cards over a
+   soft colourful backdrop. Light = .theme-glass, dark = .theme-glass.theme-dark.
+   Theme tokens stay opaque (charts and colour mixes need real colours); the glass-only values live
+   in --g-* variables below. */
+.app.theme-glass {
+  --g-fill: rgba(255, 255, 255, .58);         /* card */
+  --g-fill-strong: rgba(255, 255, 255, .74);  /* sidebar, filter bar, active pill: text sits right on it */
+  --g-track: rgba(255, 255, 255, .45);        /* segmented control track, dropdown */
+  --g-edge: rgba(255, 255, 255, .75);         /* thin light rim */
+  --g-hi: rgba(255, 255, 255, .9);            /* highlight along the top edge */
+  --g-shadow: 0 8px 32px rgba(31, 38, 80, .12), 0 1px 2px rgba(31, 38, 80, .06);
+  --g-blur: blur(22px) saturate(170%);
+  --sidebar-bg: transparent;
+  background:
+    radial-gradient(60rem 40rem at 8% 0%, #b3ccff 0%, transparent 60%),
+    radial-gradient(50rem 40rem at 95% 15%, #ffc9b0 0%, transparent 60%),
+    radial-gradient(60rem 50rem at 60% 100%, #c2eee2 0%, transparent 60%),
+    radial-gradient(40rem 30rem at 30% 60%, #dccbff 0%, transparent 65%),
+    var(--bg);
+  /* the backdrop stays put while the page scrolls: glass over a static picture is cheap to redraw */
+  background-attachment: fixed;
+}
+.app.theme-glass.theme-dark {
+  --g-fill: rgba(34, 42, 66, .50);
+  --g-fill-strong: rgba(34, 42, 66, .70);
+  --g-track: rgba(255, 255, 255, .06);
+  --g-edge: rgba(255, 255, 255, .14);
+  --g-hi: rgba(255, 255, 255, .22);
+  --g-shadow: 0 10px 36px rgba(0, 0, 0, .40);
+  background:
+    radial-gradient(55rem 40rem at 5% 0%, #27407a 0%, transparent 60%),
+    radial-gradient(50rem 40rem at 100% 10%, #4a2f6e 0%, transparent 60%),
+    radial-gradient(60rem 45rem at 55% 105%, #12505a 0%, transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+
+/* ---------- glass surfaces ---------- */
+.app.theme-glass .sidebar, .app.theme-glass .filter-bar, .app.theme-glass .quality-dialog,
+.app.theme-glass .overview-panel, .app.theme-glass .overview-kpi, .app.theme-glass .overview-economy,
+.app.theme-glass .expenses-card, .app.theme-glass .kpi-card, .app.theme-glass .labels-card,
+.app.theme-glass .dynamics-panel, .app.theme-glass .dynamics-kpi,
+.app.theme-glass .habits-card, .app.theme-glass .habits-kpi,
+.app.theme-glass .savings-card, .app.theme-glass .silpo-card, .app.theme-glass .trips-card {
+  background: linear-gradient(180deg, var(--g-hi) 0, transparent 1.5px), var(--g-fill);
+  -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur);
+  border: 1px solid var(--g-edge); border-radius: var(--radius);
+  box-shadow: var(--g-shadow), inset 0 1px 0 var(--g-hi);
+}
+
+/* the sidebar floats as a separate glass slab */
+.app.theme-glass .sidebar { inset: .75rem auto .75rem .75rem; width: 12.75rem; border-radius: 26px;
+                            background: linear-gradient(180deg, var(--g-hi) 0, transparent 1.5px), var(--g-fill-strong); }
+.app.theme-glass .content { margin-left: 14.25rem; padding: .75rem 1.75rem 3rem; }
+/* filter bar: a floating rounded strip instead of a full-width band */
+.app.theme-glass .filter-bar { top: .75rem; margin: 0; padding: .8rem 1.25rem .7rem; border-radius: 22px;
+                               background: linear-gradient(180deg, var(--g-hi) 0, transparent 1.5px), var(--g-fill-strong); }
+
+/* sticky table headers: frosted too, so rows scrolling under them blur instead of showing through */
+.app.theme-glass .expenses-table th, .app.theme-glass .labels-table th {
+  background: var(--g-fill-strong); -webkit-backdrop-filter: var(--g-blur); backdrop-filter: var(--g-blur); }
+
+/* ---------- pills: navigation, segmented controls, dropdowns ---------- */
+.app.theme-glass .side-nav .nav-link { border-radius: 999px; }
+.app.theme-glass .side-nav .nav-link:hover { background: var(--g-track); }
+.app.theme-glass .side-nav .nav-link.active { background: var(--g-fill-strong); box-shadow: inset 0 1px 0 var(--g-hi), 0 2px 8px rgba(0, 0, 0, .08); }
+.app.theme-glass .seg { background: var(--g-track); border: 1px solid var(--border); border-radius: 999px; }
+.app.theme-glass .seg-theme { border-radius: 16px; }
+.app.theme-glass .seg-btn { border-radius: 999px; }
+.app.theme-glass .seg-btn.active { background: var(--g-fill-strong); box-shadow: inset 0 1px 0 var(--g-hi), 0 2px 10px rgba(0, 0, 0, .12); }
+.app.theme-glass.theme-dark .seg-btn.active { background: rgba(255, 255, 255, .16); color: var(--text); }
+.app.theme-glass .dash-dropdown { border-radius: 14px; background: var(--g-track); }
+.app.theme-glass .quality-badge { border-radius: 14px; }
+.app.theme-glass .data-alert, .app.theme-glass .data-alert-button, .app.theme-glass .data-stat { border-radius: 14px; }
+
+/* ---------- fallbacks ---------- */
+/* No backdrop blur (old browser) or the OS asks for less transparency: solid cards, same layout. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .app.theme-glass { --g-fill: var(--surface); --g-fill-strong: var(--surface); --g-track: var(--surface-2); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .app.theme-glass { --g-fill: var(--surface); --g-fill-strong: var(--surface); --g-track: var(--surface-2); }
+}
+
+/* Narrow screen: the sidebar is a top bar there (90-responsive.css) - keep it a glass strip. */
+@media (max-width: 900px) {
+  .app.theme-glass .sidebar { width: auto; margin: .75rem .75rem 0; border-radius: 22px; }
+  .app.theme-glass .content { margin-left: 0; padding: .75rem 1.25rem 2rem; }
+  .app.theme-glass .side-nav .nav-link.active { box-shadow: inset 0 1px 0 var(--g-hi), 0 2px 8px rgba(0, 0, 0, .08); }
+}
